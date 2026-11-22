@@ -13,6 +13,7 @@
     "shuffleOn": "隨機播放已開啟：以隨機順序播放本劇的集數",
     "shuffleOff": "隨機播放已關閉：依序播放接下來的集數",
     "nothingToShuffle": "這部劇沒有其他集數可隨機播放。",
+    "previousEpisode": "上一集",
     "fullscreen": "全螢幕",
     "exitFullscreen": "離開全螢幕",
     "fullscreenShortcut": "全螢幕 (f)",
@@ -25,6 +26,8 @@
     "subtitlesNotLoaded": "無法載入這些字幕。",
     "lastInQueue": "這是最後一個",
     "lastEpisode": "這是最後一集",
+    "firstInQueue": "這是第一個",
+    "firstEpisode": "這是第一集",
     "qualityLowered": "畫質已降至 {{quality}}",
     "remotePlaying": "正在播放",
     "remotePaused": "已暫停",
@@ -89,6 +92,15 @@
   "chapters": {
     "title": "章節",
     "numbered": "第 {{number}} 章"
+  },
+  "episodes": {
+    "title": "單集",
+    "queue": "播放佇列",
+    "position": "第 {{n}} 個，共 {{count}} 個",
+    "season": "季",
+    "loading": "正在載入…",
+    "playing": "正在播放",
+    "watched": "已看過"
   },
   "details": {
     "method": {
