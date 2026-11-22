@@ -9,6 +9,10 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Fixed
+
+- Full screen works in Live TV on an iPhone.
+
 ## [0.1.20] - 2026-12-01
 
 ### Added
