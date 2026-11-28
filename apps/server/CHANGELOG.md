@@ -9,6 +9,15 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Fixed
+
+- Rockchip in Docker decodes HEVC, VP9 and AV1 on the chip on a host with
+  AppArmor too, Ubuntu among them: Docker's AppArmor profile denies reading
+  the device tree that `compose.rockchip.yaml` shows, and
+  `compose.rockchip.apparmor.yaml` runs Pley without that profile.
+  `setup.sh` adds it on a first run; an installation set up before adds it
+  to `COMPOSE_FILE` in `.env` (`setup.sh` says when).
+
 ## [0.1.19] - 2026-11-28
 
 ### Added
