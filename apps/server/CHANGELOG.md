@@ -9,6 +9,12 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Where Rockchip's MPP can't read the device tree, the log's warning names
+  the Docker option that is missing: `systempaths=unconfined` where Docker
+  hides it, `apparmor=unconfined` where AppArmor refuses it.
+
 ### Fixed
 
 - Rockchip in Docker decodes HEVC, VP9 and AV1 on the chip on a host with

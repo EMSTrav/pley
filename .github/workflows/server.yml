@@ -685,7 +685,8 @@ jobs:
           docker exec as-root pley health || fail "pley health, run as root, failed"
       # What Rockchip's add-ons lift, on a file the runner has: Docker hides
       # /sys/firmware, where the device tree is, and where it is shown
-      # AppArmor's profile for Docker refuses reading it.
+      # AppArmor's profile for Docker refuses reading it. The transcoder
+      # tells the two by the error (apps/transcoder/src/devices.rs).
       - name: Check what keeps /sys/firmware from a container
         run: |
           fail() { echo "::error::$*"; exit 1; }
