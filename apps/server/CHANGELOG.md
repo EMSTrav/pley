@@ -14,6 +14,9 @@ describes how they are made.
 - Where Rockchip's MPP can't read the device tree, the log's warning names
   the Docker option that is missing: `systempaths=unconfined` where Docker
   hides it, `apparmor=unconfined` where AppArmor refuses it.
+- The Docker image warns in its log when Pley runs as the host's root
+  (`PUID=0` outside rootless Docker) where it could change the host's
+  kernel settings: with Rockchip's add-on, or in a privileged container.
 
 ### Fixed
 

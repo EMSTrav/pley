@@ -243,7 +243,10 @@ work.
   can do neither, and its image stays read-only. The profile is also the
   layer that would still hold if Pley ran as root, and root could change
   the host's kernel settings: with Rockchip, never run Pley as root
-  (`PLEY_UID=0` or `PUID=0`) outside rootless Docker.
+  (`PLEY_UID=0` or `PUID=0`) outside rootless Docker. The image warns in
+  its log when it starts as the host's root where Docker hasn't mounted
+  the kernel's settings read-only, as it hasn't in a privileged container
+  either.
 - **Bounded.** Processes are capped and Docker's log is rotated. On a machine
   that does other work, also cap memory and CPU in `compose.override.yaml`
   (`mem_limit: 8g`, `cpus: 6`; each transcode takes about 1 GB).
