@@ -269,8 +269,9 @@ pub fn similar_artists(seeds: &[i64], genres: &HashMap<i64, HashSet<String>>, mo
 
 /// A mix of `length` tracks from `candidates` (each artist's in the order
 /// given) without an AI service: about two in three by the chosen artists,
-/// taken in turn, the rest by the others, and one artist twice in a row
-/// only when nothing else is left.
+/// taken in turn, the rest by the others (about half and half when one
+/// artist is chosen, as it can't play twice in a row), and one artist twice
+/// in a row only when no one else is left.
 pub fn interleave(candidates: &[Candidate], seeds: &[i64], length: usize) -> Vec<i64> {
     let mut by_artist: Vec<(i64, std::collections::VecDeque<i64>)> = Vec::new();
     for c in candidates {
@@ -284,15 +285,19 @@ pub fn interleave(candidates: &[Candidate], seeds: &[i64], length: usize) -> Vec
     let mut turns = [0usize, 0usize];
     let mut mix: Vec<i64> = Vec::with_capacity(length);
     let mut last: Option<i64> = None;
+    // Whether the last track was another artist's, the chosen ones' being the last.
+    let mut last_was_other = false;
     while mix.len() < length {
-        // Every third track is another artist's, while there are some.
-        let order = if mix.len() % 3 == 2 { [1, 0] } else { [0, 1] };
+        // Every third track is another artist's, while there are some, unless
+        // the one before already was.
+        let order = if mix.len() % 3 == 2 && !last_was_other { [1, 0] } else { [0, 1] };
         // Someone other than the last artist, else anyone.
         let picked = [last, None]
             .into_iter()
             .find_map(|not| order.into_iter().find_map(|g| next_artist(&groups[g], turns[g], not).map(|i| (g, i))));
         let Some((g, i)) = picked else { break };
         turns[g] = i + 1;
+        last_was_other = g == 1;
         let (artist, tracks) = &mut groups[g][i];
         mix.extend(tracks.pop_front());
         last = Some(*artist);
@@ -428,6 +433,15 @@ mod tests {
         assert_eq!(artists, [1, 2, 3, 1, 2, 3, 1, 2, 3]);
         assert_eq!(&mix[..3], &[100, 200, 300], "each artist's tracks in the order given");
         assert!(artists.windows(2).all(|w| w[0] != w[1]), "never one artist twice in a row");
+    }
+
+    #[test]
+    fn a_mix_of_one_artist_is_about_half_theirs() {
+        let mut candidates: Vec<Candidate> = (0..10).map(|n| track(100 + n, 1)).collect();
+        candidates.extend((0..6).map(|n| track(200 + n, 2)));
+        candidates.extend((0..6).map(|n| track(300 + n, 3)));
+        let artists: Vec<i64> = interleave(&candidates, &[1], 12).iter().map(|id| id / 100).collect();
+        assert_eq!(artists, [1, 2, 1, 3, 1, 2, 1, 3, 1, 2, 1, 3]);
     }
 
     #[test]

@@ -2340,8 +2340,9 @@ their ids, titles, albums, artists and years. The request's `prompt` goes
 with it; nothing else does. Only tracks of the list are kept, each once.
 Without a service, or when it fails or answers with too few tracks, Pley
 makes the mix: about two in three tracks by the artists picked, in turn,
-the rest by the others, an artist twice in a row only when no one else is
-left, named "*Artists* Mix" in the user's language.
+the rest by the others (about half and half for one artist picked), an
+artist twice in a row only when no one else is left, named "*Artists* Mix"
+in the user's language.
 
 | Method | Path | Who | What |
 |---|---|---|---|
