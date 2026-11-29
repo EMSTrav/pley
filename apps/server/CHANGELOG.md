@@ -26,6 +26,10 @@ describes how they are made.
   `compose.rockchip.apparmor.yaml` runs Pley without that profile.
   `setup.sh` adds it on a first run; an installation set up before adds it
   to `COMPOSE_FILE` in `.env` (`setup.sh` says when).
+- The web app no longer stops loading, for up to a minute, after Pley's
+  address is opened several times in a row in one browser: each page the
+  browser kept for Back held one of the six connections it opens to a
+  server.
 
 ## [0.1.19] - 2026-11-28
 
