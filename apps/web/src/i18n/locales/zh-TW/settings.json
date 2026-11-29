@@ -68,7 +68,7 @@
       "nfoToggle": "讀取 NFO 檔案",
       "language": "標題和簡介",
       "languageHint": "適用於 TMDB 和 TheTVDB。TVmaze 僅提供英文。",
-      "attribution": "本產品使用 TMDB API，但未獲得 TMDB 的認可或認證。影集中介資料來自 <tvdb>TheTVDB</tvdb>。TVmaze 的影集資料採用 <license>CC BY-SA</license> 許可；MusicBrainz 的音樂資料屬於公有領域。"
+      "attribution": "本產品使用 TMDB API，但未獲得 TMDB 的認可或認證。影集中介資料來自 <tvdb>TheTVDB</tvdb>。TVmaze 的影集資料採用 <license>CC BY-SA</license> 許可；MusicBrainz 的音樂資料屬於公有領域；來自 fanart.tv 和 TheAudioDB 的藝人圖片歸其所有者所有。"
     },
     "subtitles": {
       "title": "字幕",
