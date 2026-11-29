@@ -19,6 +19,9 @@ Everything Pley does. The [README](../README.md) has the short version.
   editions, `S01E02`, `1x02`, date-based and anime episodes, extras, and
   looser episode names like `04 - Title` in a `Season 1` folder
   ([example layout](../deploy/docker/media/README.md)).
+- A show spread over a library's folders, a season on each drive, is one
+  show. Different shows whose folders have the same name are told apart by
+  the ids in their folders' names (`{tvdb-123}`) or `tvshow.nfo` files.
 - Copies of a movie matched to the same TMDB title become one movie with
   several versions, even when their file names differ. Fix Match splits
   them again.
@@ -38,8 +41,11 @@ In the web and desktop apps only, for now.
   `Author/Series/Book` layouts.
 - Titles, authors, narrators and series come from tags first, then folder
   names, then Open Library and Audnexus.
+- Administrators can edit a book's details, authors, narrators and series,
+  fix its match (an Open Library work, or an Audible recording by its
+  ASIN) and choose its cover, as for movies and shows.
 - `.m4b` chapters, resume across parts, and Continue Listening on Home.
-- Skip back 15 s and forward 30 s, 0.75× to 3× speed, and a sleep timer.
+- Skip back 15 s and forward 30 s, and 0.75× to 3× speed.
 
 ## Metadata
 
@@ -57,8 +63,8 @@ In the web and desktop apps only, for now.
   shown ([QUALITY.md](QUALITY.md)).
 - Automatic quality adjusts to your connection while you watch, stepping
   down when playback stalls and back up when it recovers.
-- Hardware transcoding (NVENC, Quick Sync, AMF, VAAPI, VideoToolbox) and
-  GPU tone mapping for HDR10, HLG and Dolby Vision.
+- Hardware transcoding (NVENC, Quick Sync, AMF, VAAPI, VideoToolbox,
+  Rockchip MPP) and GPU tone mapping for HDR10, HLG and Dolby Vision.
 - Image subtitles (PGS, VobSub, DVB) drawn by the apps instead of burned
   in, and subtitle timing adjustment on every player.
 - Audio and subtitle defaults per profile, carried over to the next
@@ -92,8 +98,10 @@ In the web and desktop apps only, for now.
 - One connection per channel however many people watch, within the
   provider's limit. A channel several sources carry can play on another's
   connection when its own source's are all in use.
-- Channels play straight from the provider when the device can, through
-  the transcoder when it can't.
+- Channels play straight from the provider when the device decodes them
+  (HEVC, 10-bit, MPEG-2 and others), through the transcoder when it
+  can't; the transcode starts only for a player that needs it. Playback
+  details on the Live TV player say which, the codecs and the bitrate.
 - Groups in the provider's order, or A to Z for a provider that lists them
   in none.
 

@@ -143,9 +143,7 @@ public struct PlaybackEnvironment {
 ///   after more than 60 s, the session is checked and started again,
 ///   paused, if the server forgot it.
 /// - **Speed** (0.5× to 2×, the pitch kept) holds for this title, its new
-///   sessions included; the next one plays at 1×. **The sleep timer**
-///   pauses after the minutes chosen or at the end of this episode, whose
-///   Up Next then waits, with Keep watching in its last 30 s.
+///   sessions included; the next one plays at 1×.
 /// - **Subtitles found online** (Find Subtitles…, `addedSubtitle`) join
 ///   the file's tracks and show as one picked.
 /// - **Downloads.** A title downloaded plays from this device (`local`),
@@ -271,14 +269,14 @@ public final class PlaybackController: ObservableObject {
     var reconnectPending: Bool { reconnectAt != nil }
     /// The speed, 1 normal, for this title.
     private var speed: Double = 1
-    /// The sleep timer, made with the controller (it calls back into it).
-    private lazy var sleep: SleepTimer = makeSleepTimer()
     /// Follows what the device plays, for a screen that changes (`followsScreen`).
     private var capsWatch: AnyCancellable?
 
     /// The intro and credits of the file playing.
     private var markers: [Marker] = []
     private var credits = CreditsGate()
+    /// Skip's first 8 seconds in a segment, when it shows by itself.
+    private var skipWindow = SkipWindow()
     /// What plays next, once looked up; the look-up under way.
     private var next: ItemSummary?
     private var nextLookup: Task<Void, Never>?
@@ -355,7 +353,6 @@ public final class PlaybackController: ObservableObject {
     public func play() {
         guard !closed, !stopped else { return }
         wantPlay = true
-        sleep.resumed()
         if let due = schedule.wantsToPlay(true, at: env.clock.now()) { report(due) }
         if ended || expired || session == nil && item != nil && sessionTask == nil {
             restart(at: ended ? 0 : lastPositionMs)
@@ -519,6 +516,9 @@ public final class PlaybackController: ObservableObject {
     /// back with no countdown only if asked for again (`playNext`).
     public func cancelUpNext() {
         hideUpNext()
+        // Skip Credits, which the card covered, appears now: its 8 seconds start.
+        guard !ended, !state.isFailed else { return }
+        followSkip(Markers.active(markers, positionMs: livePosition()))
     }
 
     /// Jumps to the start of chapter `index` (`state.chapters`).
@@ -673,18 +673,6 @@ public final class PlaybackController: ObservableObject {
         state.subtitleStyle = next
     }
 
-    /// The sleep timer: off, after some minutes, or at the end of this
-    /// episode (or movie), whose Up Next then waits.
-    public func setSleep(_ choice: SleepChoice) {
-        guard !closed, !stopped else { return }
-        sleep.set(choice)
-    }
-
-    /// Keep watching, in the sleep timer's last 30 s: the same time again.
-    public func keepWatching() {
-        sleep.extend()
-    }
-
     /// A subtitle track added on the server for the file playing (Find
     /// Subtitles…): it joins the Subtitles menu and shows, as one picked
     /// there (saved for the movie or show).
@@ -705,11 +693,6 @@ public final class PlaybackController: ObservableObject {
         publishSubtitles()
         selectSubtitle(track.index)
         state.notice = PlayerTexts.subtitleAdded
-    }
-
-    /// Looks at the sleep timer now, as its own clock would (for the tests).
-    func tickSleepTimer() {
-        sleep.tick()
     }
 
     /// The notice was shown: it goes.
@@ -768,7 +751,6 @@ public final class PlaybackController: ObservableObject {
         guard !closed else { return }
         let position = livePosition()
         closed = true
-        sleep.cancel()
         capsWatch = nil
         startTask?.cancel()
         sessionTask?.cancel()
@@ -871,7 +853,6 @@ public final class PlaybackController: ObservableObject {
             state.subtitle = nil
         }
         state.itemId = item.id
-        state.sleepItem = item.kind == .episode ? "episode" : "movie"
         state.canFindSubtitles = true
         state.durationMs = file.durationMs ?? item.durationMs ?? 0
         lastPositionMs = PlaybackPlan.startMs(item, request)
@@ -1276,22 +1257,19 @@ public final class PlaybackController: ObservableObject {
     private func onEnded() {
         guard !ended else { return }
         ended = true
-        // The sleep timer ends with this one: what comes next waits for Play Next.
-        let sleeping = sleep.itemEnded(item.map { AnyHashable($0.id) })
-        if sleeping { stopCountdown() }
         let duration = session.map { $0.info.durationMs > 0 ? $0.info.durationMs : 0 } ?? 0
         let end = duration > 0 ? duration : max(engine?.sample().durationMs ?? 0, lastPositionMs)
         lastPositionMs = end
         endSession(at: end)
         state.positionMs = end
-        state.skipLabel = nil
+        clearSkip()
         updateCues()
         setPhase(.ended)
         // What comes next, with its countdown (again, when its card was canceled).
         guard let item, NextUp.hasNext(item.kind, queue: request.queue), !closed, !stopped else { return }
         lookUpNext { [weak self] found in
             guard let self, let found, self.ended else { return }
-            self.showUpNext(found, countdown: !sleeping && self.countdownLeftMs == nil)
+            self.showUpNext(found, countdown: self.countdownLeftMs == nil)
         }
     }
 
@@ -1369,8 +1347,7 @@ public final class PlaybackController: ObservableObject {
     /// The skip button, the credits' Up Next, the look-up at 90 % and the chapter playing, at `position`.
     private func followMarkers(_ position: Int) {
         let marker = state.isFailed ? nil : Markers.active(markers, positionMs: position)
-        let label = marker.map(Markers.label)
-        if state.skipLabel != label { state.skipLabel = label }
+        followSkip(marker)
         // Only credits that run to the end bring up Up Next: its countdown
         // would skip what follows other credits, which only offer Skip Credits.
         if let marker, reachesEnd(marker), credits.entered(marker) != nil { onCredits() }
@@ -1379,6 +1356,25 @@ public final class PlaybackController: ObservableObject {
             lookUpNext { _ in }
         }
         followChapters(position)
+    }
+
+    /// Skip for `marker`, the segment the playhead is in: offered while it
+    /// is, by itself for its first 8 seconds (`SkipWindow`), which start
+    /// when the Up Next card doesn't cover it.
+    private func followSkip(_ marker: Marker?) {
+        let label = marker.map(Markers.label)
+        if state.skipLabel != label { state.skipLabel = label }
+        let now = env.clock.now()
+        skipWindow.offered(state.upNext == nil ? marker.map(Markers.key) : nil, at: now)
+        let alone = skipWindow.alone(at: now)
+        if state.skipAlone != alone { state.skipAlone = alone }
+    }
+
+    /// No Skip: the item ended, or another one starts.
+    private func clearSkip() {
+        skipWindow.reset()
+        state.skipLabel = nil
+        state.skipAlone = false
     }
 
     /// Marks the chapter `position` is in.
@@ -1401,8 +1397,7 @@ public final class PlaybackController: ObservableObject {
         guard let item, NextUp.hasNext(item.kind, queue: request.queue), state.upNext == nil else { return }
         lookUpNext { [weak self] found in
             guard let self, let found, !self.closed, !self.stopped else { return }
-            // The sleep timer ends with this one: no countdown.
-            self.showUpNext(found, countdown: !self.sleep.endsWith(AnyHashable(item.id)))
+            self.showUpNext(found, countdown: true)
         }
     }
 
@@ -1434,8 +1429,7 @@ public final class PlaybackController: ObservableObject {
 
     private func showUpNext(_ found: ItemSummary, countdown: Bool) {
         next = found
-        var card = UpNextCard(itemId: found.id, title: found.title, heading: NextUp.heading(found),
-                              imagePath: found.thumbUrl ?? found.backdropUrl)
+        var card = UpNextCard(itemId: found.id, title: found.title, heading: NextUp.heading(found))
         // With autoplay off (Settings), the card waits for Play Next.
         if countdown && env.autoplayNext {
             countdownLeftMs = NextUp.countdownSeconds * 1000
@@ -1448,12 +1442,6 @@ public final class PlaybackController: ObservableObject {
     private func hideUpNext() {
         countdownLeftMs = nil
         state.upNext = nil
-    }
-
-    /// The card stays, waiting for Play Next.
-    private func stopCountdown() {
-        countdownLeftMs = nil
-        if state.upNext?.secondsLeft != nil { state.upNext?.secondsLeft = nil }
     }
 
     /// The countdown, counted while it is meant to play (or after the end),
@@ -1518,7 +1506,7 @@ public final class PlaybackController: ObservableObject {
         state.reasons = []
         state.videoRange = nil
         state.videoOut = nil
-        state.skipLabel = nil
+        clearSkip()
         state.chapters = []
         state.audio = []
         state.subtitles = []
@@ -1975,27 +1963,7 @@ public final class PlaybackController: ObservableObject {
         session?.progress(positionMs: livePosition(), state: state)
     }
 
-    // MARK: Sleep timer and the screen
-
-    private func makeSleepTimer() -> SleepTimer {
-        let timer = SleepTimer(
-            clock: env.clock,
-            // In time watched: at 2×, a minute of the episode is half a minute.
-            itemLeftMs: { [weak self] in
-                guard let self, self.mediaShown, !self.ended, self.state.durationMs > 0 else { return nil }
-                return Int(Double(max(self.state.durationMs - self.livePosition(), 0)) / self.speed)
-            },
-            itemKey: { [weak self] in self?.state.itemId.map(AnyHashable.init) },
-            onFire: { [weak self] in
-                guard let self else { return }
-                self.stopCountdown()
-                self.pause()
-            })
-        timer.onChange = { [weak self] sleep in
-            if self?.state.sleep != sleep { self?.state.sleep = sleep }
-        }
-        return timer
-    }
+    // MARK: The screen
 
     /// What the device plays changed (the Mac's window moved to another
     /// screen): the next sessions ask with it, and an HDR video whose

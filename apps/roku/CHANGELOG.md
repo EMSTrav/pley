@@ -8,6 +8,59 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-11-28
+
+### Added
+
+- Themes and accents in Settings → Appearance, as on the web, kept for each
+  profile on this TV.
+
+### Changed
+
+- The profile's avatar on the rail, in Settings and in "Who's watching?" is
+  its picture, or its initial on its own color, the same color as on the
+  other apps, whatever the theme.
+- Up Next's card shows the next title's name without its picture, so it
+  covers less of the credits.
+- Skip Intro and Skip Credits show on their own for 8 seconds, then only
+  with the player's controls, so they no longer sit over the whole intro
+  or credits and hold the remote's OK.
+
+### Removed
+
+- The player's controls no longer say "Ends at" with a time under the
+  clock while paused: the time left stays by the scrubber.
+- The sleep timer is gone, from videos and music.
+
+### Fixed
+
+- Home chosen on the rail after the language changed comes in the new
+  language.
+
+## [0.1.15] - 2026-11-27
+
+### Added
+
+- Live TV has Playback details on the Replay key, and its banner shows
+  how the channel plays, as the player does for a film.
+- A transcode's Playback details name its encoder.
+
+### Fixed
+
+- A title whose size isn't known yet shows none, not "0 B".
+
+## [0.1.14] - 2026-11-25
+
+### Fixed
+
+- The player's Playback details scroll with Up and Down, as on Android TV:
+  lines below the panel's foot couldn't be reached. While a conversion's
+  figures change every 2 seconds, they stay where they are scrolled to and
+  only the figures that changed are drawn again, where the whole panel was
+  laid out anew each time.
+
+## [0.1.13] - 2026-11-24
+
 ### Changed
 
 - Movies, shows and music without a picture show Pley's mark instead of
@@ -654,7 +707,11 @@ describes how they are made.
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-22...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-28...HEAD
+[0.1.16]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
+[0.1.15]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
+[0.1.14]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-25
+[0.1.13]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-24
 [0.1.12]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-22
 [0.1.11]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-20
 [0.1.10]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-18

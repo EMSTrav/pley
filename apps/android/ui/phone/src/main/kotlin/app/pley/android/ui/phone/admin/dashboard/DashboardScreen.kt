@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -97,6 +96,7 @@ import app.pley.android.ui.phone.admin.adminWidth
 import app.pley.android.ui.phone.kit.Avatar
 import app.pley.android.ui.phone.kit.ConfirmDialog
 import app.pley.android.ui.phone.kit.DelayedSpinner
+import app.pley.android.ui.phone.kit.PleyAlertDialog
 import app.pley.android.ui.phone.kit.PleyIconButton
 import app.pley.android.ui.phone.kit.PleyTopAppBar
 import app.pley.android.ui.phone.kit.TonalButton
@@ -260,11 +260,11 @@ internal fun StaleBanner(stale: DashboardStale, modifier: Modifier = Modifier) {
             .adminWidth
             .padding(bottom = 8.dp)
             .clip(PleyShape.Card)
-            .background(PleyColors.Amber.copy(alpha = 0.08f))
+            .background(PleyColors.Warning.copy(alpha = 0.08f))
             .padding(16.dp)
             .testTag(STALE_BANNER),
     ) {
-        Icon(PleyIcons.ServerOff, contentDescription = null, size = 18.dp, tint = PleyColors.Amber)
+        Icon(PleyIcons.ServerOff, contentDescription = null, size = 18.dp, tint = PleyColors.Warning)
         Spacer(Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.admin_dashboard_stale_title, time), style = MaterialTheme.typography.bodyMedium, color = PleyColors.Fg)
@@ -499,7 +499,7 @@ private fun sizeWords(): (Int, Int) -> String {
 internal fun StopDialog(session: DashboardSession, onStop: (String) -> Unit, onDismiss: () -> Unit) {
     val words = formatWords()
     val state = rememberTextFieldState()
-    AlertDialog(
+    PleyAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(

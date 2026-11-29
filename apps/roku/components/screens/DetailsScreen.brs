@@ -1,4 +1,7 @@
 sub init()
+    m.c = uiColors()
+    ' The page dimmed behind the panel, in the theme's shade.
+    m.top.findNode("dim").color = themeShade(m.c, 0.5)
     m.backdrop = m.top.findNode("backdrop")
     m.page = m.top.findNode("page")
     m.poster = m.top.findNode("poster")
@@ -729,6 +732,7 @@ sub showInfo()
     m.panelKind = "info"
     m.panelBack = "more"
     m.panelTitle.text = t("titles.page.mediaInfo")
+    m.facts.fromTop = true
     m.facts.lines = mediaInfoSheet(m.item)
     m.menu.visible = false
     m.choices.visible = false
