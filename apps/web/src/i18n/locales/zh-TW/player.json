@@ -9,6 +9,10 @@
   },
   "video": {
     "nextEpisode": "下一集",
+    "shuffle": "隨機播放",
+    "shuffleOn": "隨機播放已開啟：以隨機順序播放本劇的集數",
+    "shuffleOff": "隨機播放已關閉：依序播放接下來的集數",
+    "nothingToShuffle": "這部劇沒有其他集數可隨機播放。",
     "fullscreen": "全螢幕",
     "exitFullscreen": "離開全螢幕",
     "fullscreenShortcut": "全螢幕 (f)",

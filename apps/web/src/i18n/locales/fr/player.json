@@ -9,6 +9,10 @@
   },
   "video": {
     "nextEpisode": "Épisode suivant",
+    "shuffle": "Lecture aléatoire",
+    "shuffleOn": "Lecture aléatoire activée : les épisodes de la série dans le désordre",
+    "shuffleOff": "Lecture aléatoire désactivée : les épisodes suivants dans l’ordre",
+    "nothingToShuffle": "Cette série n’a pas d’autre épisode à mélanger.",
     "fullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
     "fullscreenShortcut": "Plein écran (f)",

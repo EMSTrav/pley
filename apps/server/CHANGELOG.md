@@ -12,7 +12,9 @@ describes how they are made.
 ### Added
 
 - Shows and seasons have a Shuffle button, which plays their episodes in a
-  random order, each once; a show's leaves out its Specials.
+  random order, each once; a show's leaves out its Specials. The player's
+  Shuffle does the same from the episode playing, and turned off goes on
+  with the next episodes in order.
 - Editions named in a movie's file or folder name without the
   `{edition-…}` tag, such as Director's Cut, Extended, Theatrical,
   Unrated, Remastered or IMAX, are versions of one movie with their names.

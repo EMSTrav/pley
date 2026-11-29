@@ -9,6 +9,10 @@
   },
   "video": {
     "nextEpisode": "Next episode",
+    "shuffle": "Shuffle",
+    "shuffleOn": "Shuffle on: the show's episodes in a random order",
+    "shuffleOff": "Shuffle off: the next episodes in order",
+    "nothingToShuffle": "This show has no other episodes to shuffle.",
     "fullscreen": "Fullscreen",
     "exitFullscreen": "Exit fullscreen",
     "fullscreenShortcut": "Fullscreen (f)",

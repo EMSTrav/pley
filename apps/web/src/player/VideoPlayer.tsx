@@ -13,6 +13,7 @@ import {
   Pause,
   Play,
   ServerOff,
+  Shuffle,
   SkipForward,
   TriangleAlert,
   Volume1,
@@ -57,7 +58,7 @@ import {
   type StoppedBy,
 } from "@/lib/progress";
 import { playUrl } from "@/lib/usePlayItem";
-import { nextInQueue, queuePlayUrl, type QueuePosition } from "@/lib/videoQueue";
+import { nextInQueue, queuePlayUrl, shuffleShowFrom, type QueuePosition } from "@/lib/videoQueue";
 import { AutoQuality, ORIGINAL_ID, storedMemory, type AutoMemory, type AutoStep } from "./autoQuality";
 import { autoLadder, chooseQuality, modeFor, namedFor, ORIGINAL, qualitiesFor, qualityById, qualityLabel } from "./quality";
 import { heardOriginalOnly, networkStart, reportCeiling, serverOriginalOnly } from "./network";
@@ -166,8 +167,26 @@ export interface VideoPlayerProps {
   fileId: number | null;
   audio: number | null;
   sub: number | null;
-  /** Playing through a playlist or collection: "next" is its next entry. */
+  /** Playing through a playlist, a collection or a shuffle: "next" is its next entry. */
   queue?: QueuePosition | null;
+}
+
+/**
+ * The player's address with the queue and the position given, in place:
+ * a reload plays on from there, the same way. Not through the router,
+ * which would start the player again.
+ */
+function replaceQueueInAddress(queue: QueuePosition | null, atMs: number) {
+  const url = new URL(window.location.href);
+  if (queue) {
+    url.searchParams.set("queue", queue.queue.key);
+    url.searchParams.set("qi", String(queue.index));
+  } else {
+    url.searchParams.delete("queue");
+    url.searchParams.delete("qi");
+  }
+  url.searchParams.set("t", String(Math.round(atMs)));
+  window.history.replaceState(window.history.state, "", url);
 }
 
 /**
@@ -278,7 +297,14 @@ function newAuto(file: MediaFile, afresh: boolean): AutoQuality {
   return auto;
 }
 
-export function VideoPlayer({ item, startMs, fileId, audio: initialAudio, sub: initialSub, queue }: VideoPlayerProps) {
+export function VideoPlayer({
+  item,
+  startMs,
+  fileId,
+  audio: initialAudio,
+  sub: initialSub,
+  queue: openedWith,
+}: VideoPlayerProps) {
   const { t } = useTranslation(["player", "common"]);
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -506,6 +532,12 @@ export function VideoPlayer({ item, startMs, fileId, audio: initialAudio, sub: i
 
   const duration = (info?.duration_ms ?? item.duration_ms ?? 0) / 1000 || mediaDuration;
   const isEpisode = item.kind === "episode";
+  // Shuffle in the player swaps the queue as it plays (`undefined`: the one it opened with).
+  const [shuffledHere, setShuffledHere] = useState<QueuePosition | null | undefined>(undefined);
+  const queue = shuffledHere === undefined ? openedWith : shuffledHere;
+  // An episode can be shuffled with its show, unless it plays in a playlist or collection.
+  const canShuffle = isEpisode && item.grandparent_id != null && (!queue || queue.queue.shuffled != null);
+  const shuffling = !!queue?.queue.shuffled;
   // The next episode, or the queue's next entry.
   const hasNext = isEpisode || !!queue;
   const findNext = () => (queue ? nextInQueue(qc, queue) : fetchNext(qc, item.id));
@@ -1847,6 +1879,34 @@ export function VideoPlayer({ item, startMs, fileId, audio: initialAudio, sub: i
   // up Up Next, and other credits leave it for the end.
   const markersFileId = info?.file_id ?? file?.id;
   const markers = useMemo(() => fileMarkers(item, markersFileId), [item, markersFileId]);
+  /**
+   * Shuffle on: the show's other episodes in a random order come after this
+   * one. Off: the episodes after this one, in order. It plays on either way.
+   */
+  const toggleShuffle = async () => {
+    const atMs = (videoRef.current?.currentTime ?? current) * 1000;
+    if (shuffling) {
+      setShuffledHere(null);
+      setUpNext(null);
+      replaceQueueInAddress(null, atMs);
+      toast.info(t("video.shuffleOff"));
+      return;
+    }
+    try {
+      const shuffled = await shuffleShowFrom(item);
+      if (!shuffled) {
+        toast.info(t("video.nothingToShuffle"));
+        return;
+      }
+      const position = { queue: shuffled, index: 0 };
+      setShuffledHere(position);
+      setUpNext(null);
+      replaceQueueInAddress(position, atMs);
+      toast.info(t("video.shuffleOn"));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
   const marker = useSkipMarkers({
     markers,
     seconds: current,
@@ -2197,6 +2257,21 @@ export function VideoPlayer({ item, startMs, fileId, audio: initialAudio, sub: i
                 </div>
               ) : null}
             </div>
+          ) : null}
+          {canShuffle ? (
+            <button
+              type="button"
+              aria-label={t("video.shuffle")}
+              aria-pressed={shuffling}
+              title={shuffling ? t("video.shuffleOn") : t("video.shuffleOff")}
+              onClick={() => void toggleShuffle()}
+              className={cn(
+                "flex size-10 items-center justify-center rounded-full transition hover:bg-white/15",
+                shuffling && "text-accent",
+              )}
+            >
+              <Shuffle className="size-5" />
+            </button>
           ) : null}
           {hasNext ? (
             <button

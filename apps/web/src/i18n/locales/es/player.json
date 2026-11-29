@@ -9,6 +9,10 @@
   },
   "video": {
     "nextEpisode": "Siguiente episodio",
+    "shuffle": "Aleatorio",
+    "shuffleOn": "Aleatorio activado: los episodios de la serie en orden aleatorio",
+    "shuffleOff": "Aleatorio desactivado: los siguientes episodios en orden",
+    "nothingToShuffle": "Esta serie no tiene otros episodios que mezclar.",
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
     "fullscreenShortcut": "Pantalla completa (f)",
