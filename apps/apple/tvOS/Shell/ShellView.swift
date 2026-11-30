@@ -2,21 +2,29 @@ import PleyPlayerViews
 import PleyScreens
 import SwiftUI
 
-/// The signed-in app on Apple TV: the tabs across the top, Search, Home,
-/// Discover (or Your requests, Requests for managers) where requests are
-/// open to the account, Live TV when it shows, Libraries (the movie and
-/// show library chosen last, with its title a menu of the others),
-/// Listen (playlists and music), Now Playing while music has a queue, and
-/// Settings (which holds the profile, the server, Switch profile, History,
-/// Servers and Sign out, and the device's settings). Each tab keeps its
-/// own navigation; Menu goes back through it, then to the tabs, then out
-/// of the app. The remote's Play/Pause plays and pauses music from any
-/// tab. Add to playlist and New playlist are a panel down the right. News
-/// of requests ready to watch pops up at the bottom right once the remote
-/// rests. While the player is open VoiceOver reads only the player.
+/// The signed-in app on Apple TV, laid out as the other TV apps are
+/// (Android TV, Samsung, Roku): the rail down the left (`Rail`), with the
+/// profile's picture, Search, Home, Discover (or Your requests, Requests
+/// for managers) where requests are open to the account, Live TV when it
+/// shows, the first six movie and show libraries, Libraries when there
+/// are more, Listen (playlists and music), Now Playing while music has a
+/// queue, and Settings at its foot (which holds the profile, the server,
+/// Switch profile, History, Servers and Sign out, and the device's
+/// settings). The page is beside it, and the backdrops reach under it.
+/// Each entry keeps its own navigation; Menu goes back through it, then
+/// to the rail, on the page's entry, then out of the app. The remote's
+/// Play/Pause plays and pauses music from any page. Add to playlist and
+/// New playlist are a panel down the right. News of requests ready to
+/// watch pops up at the bottom right once the remote rests. While the
+/// player is open VoiceOver reads only the player.
 struct ShellView: View {
     @ObservedObject var app: AppModel
     @ObservedObject private var shell: ShellModel
+    /// The rail's entry with the focus; `nil` while the page has it.
+    @FocusState private var railFocus: ShellSection?
+    /// The entries opened since the shell started: each keeps its page and
+    /// its navigation while another shows, as tabs do.
+    @State private var opened: [ShellSection] = []
 
     init(app: AppModel) {
         self.app = app
@@ -24,11 +32,14 @@ struct ShellView: View {
     }
 
     var body: some View {
-        TabView(selection: Binding(get: { Self.tab(shell.section) }, set: { choose(tab: $0) })) {
-            ForEach(shell.sections, id: \.self) { section in
-                tab(section)
-                    .accessibilityIdentifier("shell.tab.\(section.key)")
-            }
+        ZStack(alignment: .leading) {
+            pages
+                // Room for the closed rail; pictures that ignore the safe area reach under it.
+                .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: Rail.inset) }
+                .focusSection()
+                // Menu at a page's start goes to the rail, on the page's entry.
+                .onExitCommand(perform: shell.path(for: shell.section).isEmpty ? { railFocus = shell.section } : nil)
+            Rail(app: app, shell: shell, focus: $railFocus, title: title(_:), symbol: symbol(_:))
         }
         // Only while music has a queue: a handler here, even one that does
         // nothing, keeps Play/Pause from a video's tile.
@@ -41,51 +52,28 @@ struct ShellView: View {
             ShellSheet(app: app, sheet: sheet)
         }
         .accessibilityHidden(app.player != nil || app.livePlayer != nil)
+        .onAppear { open(shell.section) }
+        .onChange(of: shell.section) { _, section in open(section) }
+        .onChange(of: shell.sections) { _, _ in opened.removeAll { !shell.shows($0) } }
     }
 
-    /// The tab a section shows under: a library's is the Libraries tab.
-    private static func tab(_ section: ShellSection) -> ShellSection {
-        if case .library = section { return .libraries }
-        return section
-    }
-
-    /// A tab chosen: Libraries shows the library chosen last (`ShellModel.openLibraryTab`).
-    private func choose(tab: ShellSection) {
-        if tab == .libraries { shell.openLibraryTab() } else { shell.select(tab) }
-    }
-
-    /// The tabs that show their symbol alone (`ShellModel.symbolOnly`).
-    private var symbolOnly: Set<ShellSection> {
-        ShellModel.symbolOnly(shell.sections, libraries: shell.libraries, requests: shell.requestsEntry)
-    }
-
-    /// `section`'s tab. Search, Now Playing and Settings show their symbols
-    /// alone (Search as the system's search tab), and, while the words
-    /// wouldn't fit across the screen, Listen, Libraries, Live TV and
-    /// Discover too (`ShellModel.tabRoom`); VoiceOver still reads their names.
-    /// Libraries' navigation is the library it shows.
-    @TabContentBuilder<ShellSection> private func tab(_ section: ShellSection) -> some TabContent<ShellSection> {
-        switch section {
-        case .search:
-            Tab(value: section, role: .search) {
-                stack(content(section))
-            } label: {
-                Label(title(section), systemImage: symbol(section)).labelStyle(.iconOnly)
+    /// Every entry opened, the one showing in front; the others stay as
+    /// they were, out of sight and out of the focus's way.
+    private var pages: some View {
+        ZStack {
+            ForEach(opened, id: \.self) { section in
+                let showing = section == shell.section
+                stack(section)
+                    .opacity(showing ? 1 : 0)
+                    .disabled(!showing)
+                    .accessibilityHidden(!showing)
+                    .accessibilityIdentifier("shell.tab.\(section.key)")
             }
-        case _ where symbolOnly.contains(section):
-            Tab(value: section) {
-                stack(content(section))
-            } label: {
-                Label(title(section), systemImage: symbol(section)).labelStyle(.iconOnly)
-            }
-        default:
-            Tab(title(section), systemImage: symbol(section), value: section) { stack(content(section)) }
         }
     }
 
-    /// What `tab` shows: the Libraries tab, its library.
-    private func content(_ tab: ShellSection) -> ShellSection {
-        tab == .libraries ? shell.libraryTabSection : tab
+    private func open(_ section: ShellSection) {
+        if !opened.contains(section) { opened.append(section) }
     }
 
     /// `section`'s navigation: its start, with the pages opened from it on top.
@@ -123,12 +111,18 @@ struct ShellView: View {
         }
     }
 
+    /// A library's entry is its name.
     private func title(_ section: ShellSection) -> String {
+        if case .library(let id) = section { return shell.libraryName(id) }
         if section == .requests { return ShellModel.requestsTitle(shell.requestsEntry) }
         return Self.title(section)
     }
 
+    /// A library's entry shows its kind.
     private func symbol(_ section: ShellSection) -> String {
+        if case .library(let id) = section, let library = shell.libraries.first(where: { $0.id == id }) {
+            return LibraryEntry.symbol(library.kind)
+        }
         if section == .requests { return shell.requestsEntry.discover ? "safari" : "list.bullet.rectangle" }
         return Self.symbol(section)
     }

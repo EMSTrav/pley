@@ -1,0 +1,160 @@
+import PleyModel
+import PleyPlayerViews
+import PleyScreens
+import SwiftUI
+
+/// The rail down the left of Apple TV's pages, as the other TV apps have
+/// it (Android TV's, Samsung's, Roku's): the profile's picture at the top
+/// (Switch profile), the shell's entries, and Settings at the foot, which
+/// stay put while the entries between them scroll. Closed, it shows the
+/// entries' symbols alone; once focus comes to it, it opens over the page
+/// with their names, focus on the page's entry. The page's entry is in
+/// the accent on a faint fill, with a bar at its edge; the one with the
+/// focus is filled with the accent. Select opens an entry's page.
+struct Rail: View {
+    @ObservedObject var app: AppModel
+    @ObservedObject var shell: ShellModel
+    var focus: FocusState<ShellSection?>.Binding
+    let title: (ShellSection) -> String
+    let symbol: (ShellSection) -> String
+    @Environment(\.palette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The closed rail's width from the screen's edge, and the open one's.
+    static let closedWidth: CGFloat = 112
+    static let openWidth: CGFloat = 400
+    /// What the closed rail takes of the page's room, past the screen's
+    /// safe area (80 points on Apple TV): the page's margin then starts
+    /// where the other TV apps' does.
+    static let inset: CGFloat = 70
+
+    private var open: Bool { focus.wrappedValue != nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            avatar
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(shell.sections.filter { $0 != .settings }, id: \.self) { section in
+                        entry(section)
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            .scrollClipDisabled()
+            Spacer(minLength: 0)
+            if shell.sections.contains(.settings) { entry(.settings) }
+        }
+        .padding(.vertical, 48)
+        .padding(.horizontal, 24)
+        .frame(width: open ? Self.openWidth : Self.closedWidth, alignment: .leading)
+        .frame(maxHeight: .infinity)
+        .background(alignment: .leading) { backing }
+        .focusSection()
+        // Coming to the rail, focus lands on the page's entry.
+        .defaultFocus(focus, shell.section, priority: .userInitiated)
+        .animation(Motion.animation(.easeOut(duration: 0.15), reduced: reduceMotion), value: open)
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("shell.rail")
+    }
+
+    /// The closed rail's own strip; open, the page darkens beside it.
+    private var backing: some View {
+        HStack(spacing: 0) {
+            palette[.bg].opacity(0.94)
+                .frame(width: open ? Self.openWidth : Self.closedWidth)
+            if open {
+                LinearGradient(colors: [palette[.bg].opacity(0.9), palette[.bg].opacity(0)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 240)
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    /// The profile's picture: Switch profile.
+    private var avatar: some View {
+        Button {
+            app.showProfiles()
+        } label: {
+            HStack(spacing: 20) {
+                AvatarView(app: app, name: app.user?.name ?? "", path: app.user?.avatarUrl,
+                           color: app.user?.avatarColor, size: 52)
+                if open {
+                    Text(app.user?.name ?? "")
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(1)
+                }
+            }
+        }
+        .buttonStyle(RailEntryStyle(selected: false, open: open))
+        .focused(focus, equals: .me)
+        .accessibilityLabel(localized("Switch profile"))
+        .accessibilityValue(app.user?.name ?? "")
+        .accessibilityIdentifier("shell.rail.profile")
+    }
+
+    private func entry(_ section: ShellSection) -> some View {
+        let selected = section == shell.section
+        return Button {
+            shell.select(section)
+            // The page takes the focus, as a tab chosen does.
+            focus.wrappedValue = nil
+        } label: {
+            HStack(spacing: 24) {
+                Image(systemName: symbol(section))
+                    .font(.system(size: 30, weight: .medium))
+                    .frame(width: 52)
+                if open {
+                    Text(title(section))
+                        .font(.callout.weight(selected ? .semibold : .regular))
+                        .lineLimit(1)
+                }
+            }
+        }
+        .buttonStyle(RailEntryStyle(selected: selected, open: open))
+        .focused(focus, equals: section)
+        .accessibilityLabel(title(section))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("shell.tab.button.\(section.key)")
+    }
+}
+
+/// A rail entry's look: its symbol alone, centered, while the rail is
+/// closed, its name beside it when open; the page's entry in the accent on
+/// a faint fill with a bar at its edge, the focused one filled with it.
+private struct RailEntryStyle: ButtonStyle {
+    let selected: Bool
+    let open: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Look(configuration: configuration, selected: selected, open: open)
+    }
+
+    private struct Look: View {
+        let configuration: Configuration
+        let selected: Bool
+        let open: Bool
+        @Environment(\.isFocused) private var focused
+        @Environment(\.palette) private var palette
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(focused ? palette[.accentFg] : selected ? palette[.accent] : palette[.muted])
+                .padding(.horizontal, open ? 6 : 0)
+                .frame(width: open ? Rail.openWidth - 48 : 64, height: 64, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(focused ? palette[.accent] : selected ? palette[.accent].opacity(0.14) : .clear))
+                .overlay(alignment: .leading) {
+                    if selected && !focused {
+                        Capsule().fill(palette[.accent]).frame(width: 5, height: 34).offset(x: -14)
+                    }
+                }
+                .scaleEffect(configuration.isPressed ? 0.96 : 1)
+                .animation(.easeOut(duration: 0.15), value: focused)
+        }
+    }
+}

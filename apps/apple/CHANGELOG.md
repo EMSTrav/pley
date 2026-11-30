@@ -170,8 +170,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   playlists (video ones marked), artists and your music libraries.
 - The iPhone's Libraries tab is now Library: a tap opens a menu of your libraries and Live TV,
   and the tab takes the name of the one you chose.
-- Apple TV has one Libraries tab in place of a tab per library: it shows the library you
-  chose last, and a library's title switches to another.
+- Apple TV looks as the other TV apps do: a rail down the left in place of the tab bar, with
+  the first six libraries and Libraries for more, an accent ring around the tile you're on,
+  Play filled and the other buttons outlined squares, and the rating and quality boxed.
 - Skip Intro and Skip Credits show by themselves for 8 seconds as an intro
   or the credits begin, then only with the player's controls, so they no
   longer sit over the picture, or hold Apple TV's focus, for the whole

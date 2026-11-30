@@ -378,7 +378,7 @@ private struct SeasonTile: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: Metrics.corner))
             }
-            .buttonStyle(.card)
+            .buttonStyle(.outlineCard)
             .focused(focus, equals: row.id)
             .accessibilityLabel([row.name, badge, pill?.text ?? row.state].compactMap { $0 }.joined(separator: ", "))
             .accessibilityIdentifier("discoverTitle.season.\(row.number)")
@@ -536,8 +536,7 @@ private struct CastPhoto: View {
             Button {} label: {
                 AvatarView(app: app, name: person.name, path: person.photoPath, color: nil, size: size)
             }
-            .buttonStyle(.borderless)
-            .clipShape(Circle())
+            .buttonStyle(.outlineCircle)
             .accessibilityLabel([person.name, person.character.map { localized("as \($0)") }].compactMap { $0 }
                 .joined(separator: ", "))
             .accessibilityIdentifier("discoverTitle.cast.\(person.index)")
