@@ -8,6 +8,13 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Shuffle on a show's or a season's page plays its episodes in a random
+  order, each once, and Shuffle in the player's controls turns it on or
+  off as an episode plays. A show or season sent from your phone with
+  Shuffle plays shuffled too.
+
 ### Changed
 
 - The player's Previous, Play/Pause and Next show no name under them when

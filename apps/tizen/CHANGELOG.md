@@ -42,6 +42,10 @@ describes how they are made.
 - When the server has video transcoding turned off, the Quality menu
   offers only Original.
 - Live TV's player shows how a channel plays, as a film's player does.
+- Shuffle on a show's or a season's page plays its episodes in a random
+  order, each once, and Shuffle in the player's controls turns it on or
+  off as an episode plays. A show or season sent from your phone with
+  Shuffle plays shuffled too.
 
 ### Changed
 
