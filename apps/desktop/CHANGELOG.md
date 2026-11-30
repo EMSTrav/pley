@@ -12,6 +12,8 @@ describes how they are made.
 
 - macOS no longer says Pley is damaged when it is opened after it is
   downloaded; it asks once, under Privacy & Security, to open it anyway.
+- The TV on a show's placeholder picture has its antenna standing on the
+  screen, not floating just above it.
 
 ## [0.1.11] - 2026-11-28
 

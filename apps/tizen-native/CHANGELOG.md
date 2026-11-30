@@ -13,6 +13,11 @@ describes how they are made.
 - The player's Previous, Play/Pause and Next show no name under them when
   focused: their icons say what they do. The other buttons keep theirs.
 
+### Fixed
+
+- The TV on a show's placeholder picture has its antenna standing on the
+  screen, not floating just above it.
+
 ## [0.1.16] - 2026-11-28
 
 ### Added

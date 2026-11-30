@@ -37,6 +37,8 @@ describes how they are made.
   address is opened several times in a row in one browser: each page the
   browser kept for Back held one of the six connections it opens to a
   server.
+- The TV on a show's placeholder picture has its antenna standing on the
+  screen, not floating just above it.
 
 ## [0.1.19] - 2026-11-28
 
