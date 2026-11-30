@@ -64,3 +64,17 @@ import Testing
         #expect(next.palette == Palette(theme: .sunshine))
     }
 }
+
+/// Apple TV's choice of player controls (Settings → Playback).
+@MainActor
+@Suite struct PlayerControlsSettingTests {
+    @Test func pleysControlsUnlessApplesAreAskedFor() {
+        let settings = freshSettings()
+        #expect(!settings.systemPlayerControls)
+        let model = SettingsModel(app: app(settings: settings), offersCellular: false)
+        #expect(!model.systemPlayerControls)
+        model.setSystemPlayerControls(true)
+        #expect(model.systemPlayerControls && settings.systemPlayerControls)
+        #expect(SettingsModel(app: app(settings: settings), offersCellular: false).systemPlayerControls)
+    }
+}

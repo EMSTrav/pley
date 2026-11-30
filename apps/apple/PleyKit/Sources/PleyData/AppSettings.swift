@@ -80,6 +80,13 @@ public final class AppSettings: @unchecked Sendable {
         set { defaults.set(newValue, forKey: Self.prefix + "autoplayNext") }
     }
 
+    /// Apple TV: the player has Apple's own controls (AVKit's transport
+    /// bar) in place of Pley's, as the other TV apps draw them. Off by default.
+    public var systemPlayerControls: Bool {
+        get { bool("systemPlayerControls", or: false) }
+        set { defaults.set(newValue, forKey: Self.prefix + "systemPlayerControls") }
+    }
+
     // MARK: Subtitles
 
     /// The subtitle look chosen over the system's caption style.

@@ -13,10 +13,23 @@ import SwiftUI
 /// player's notices ("Playing from …", as a cast from another device
 /// starts) show at the top for 4 seconds. Menu closes it (when the
 /// transport bar isn't showing), which ends the session.
+///
+/// Unless Settings → Playback → Apple's player controls is on, the
+/// system's controls give way to Pley's own (`PlayerControls`), as the
+/// other TV apps draw them; its menus offer the same, and Menu with them
+/// hidden closes the player.
 struct PlayerScreen: View {
     let app: AppModel
     @ObservedObject var controller: PlaybackController
+    /// Apple's controls, as Settings has it when the player opens.
+    @State private var systemControls: Bool
     @State private var search: SubtitleSearchModel?
+
+    init(app: AppModel, controller: PlaybackController) {
+        self.app = app
+        self.controller = controller
+        _systemControls = State(initialValue: app.settings.systemPlayerControls)
+    }
     @State private var notice: String?
     @Environment(\.displayScale) private var displayScale
 
@@ -26,11 +39,17 @@ struct PlayerScreen: View {
             GeometryReader { geometry in
                 PlayerSurface(player: controller.player, state: controller.state,
                               onQuality: { controller.selectQuality($0) }, controller: controller,
-                              onFindSubtitles: { search = SubtitleSearchModel(app: app, controller: controller) })
+                              onFindSubtitles: { search = SubtitleSearchModel(app: app, controller: controller) },
+                              systemControls: systemControls)
                     .onAppear { sized(geometry.size) }
                     .onChange(of: geometry.size) { _, size in sized(size) }
             }
             .ignoresSafeArea()
+            if !systemControls, !failed {
+                PlayerControls(controller: controller,
+                               onFindSubtitles: { search = SubtitleSearchModel(app: app, controller: controller) },
+                               onClose: { Task { await app.closePlayer(controller) } })
+            }
             if let notice {
                 VStack {
                     Text(notice)
@@ -71,6 +90,12 @@ struct PlayerScreen: View {
         .onChange(of: controller.state.notice) { _, text in
             showNotice(text)
         }
+    }
+
+    /// It stopped and says why: its own Try again and Close take the controls' place.
+    private var failed: Bool {
+        if case .failed = controller.state.phase { return true }
+        return false
     }
 
     /// The controller's notice, at the top for 4 seconds, without taking the focus.

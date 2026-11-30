@@ -38,16 +38,21 @@ public struct PlayerSurface: UIViewControllerRepresentable {
     let controller: PlaybackController?
     /// Apple TV: Find Subtitles… in the Subtitles menu opens the search.
     let onFindSubtitles: (@MainActor () -> Void)?
+    /// AVKit's own controls; Apple TV turns them off for Pley's
+    /// (`PlayerControls`), and the surface then draws the video and the
+    /// subtitles alone, leaving the remote to the controls.
+    let systemControls: Bool
 
     public init(player: AVPlayer?, state: PlayerState, onTap: @escaping () -> Void = {},
                 onQuality: @escaping @MainActor (String) -> Void = { _ in }, controller: PlaybackController? = nil,
-                onFindSubtitles: (@MainActor () -> Void)? = nil) {
+                onFindSubtitles: (@MainActor () -> Void)? = nil, systemControls: Bool = true) {
         self.player = player
         self.state = state
         self.onTap = onTap
         self.onQuality = onQuality
         self.controller = controller
         self.onFindSubtitles = onFindSubtitles
+        self.systemControls = systemControls
     }
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
@@ -57,7 +62,9 @@ public struct PlayerSurface: UIViewControllerRepresentable {
         // Back from Picture in Picture: the controller it played in, its subtitles inside.
         let kept = keeper.take(for: player)
         let controller = kept ?? AVPlayerViewController()
-        controller.showsPlaybackControls = true
+        controller.showsPlaybackControls = systemControls
+        // Without its controls, the view takes no focus or presses: the controls over it have them.
+        controller.view.isUserInteractionEnabled = systemControls
         keeper.adopt(controller)
         // The speed is the Speed menu's (`PlaybackController.setSpeed`): one control.
         controller.speeds = []
@@ -109,6 +116,7 @@ public struct PlayerSurface: UIViewControllerRepresentable {
         coordinator.subtitles?.aspect = player?.currentItem?.presentationSize ?? .zero
         #endif
         #if os(tvOS)
+        guard systemControls else { return }
         coordinator.details?.rootView = AnyView(PlayerDetailsView(state: state).padding(40))
         let playback = self.controller
         let subtitleMenu = SubtitleMenuKey(state)

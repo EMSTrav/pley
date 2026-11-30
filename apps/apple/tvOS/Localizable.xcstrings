@@ -924,6 +924,35 @@
         }
       }
     },
+    "Apple's player controls" : {
+      "comment" : "Apple TV's Settings → Playback: the player uses Apple's own controls (AVKit's transport bar) in place of Pley's.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controles del reproductor de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commandes du lecteur d’Apple"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 播放器控件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 播放器控制項"
+          }
+        }
+      }
+    },
     "Artists" : {
       "comment" : "A row on the Listen tab: the music library's artists.",
       "localizations" : {
@@ -1355,6 +1384,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "頻道"
+          }
+        }
+      }
+    },
+    "Chapters" : {
+      "comment" : "The player's Chapters menu.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capítulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chapitres"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章节"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章節"
           }
         }
       }
@@ -2055,6 +2113,35 @@
         }
       }
     },
+    "Earlier" : {
+      "comment" : "The subtitle sync: show the subtitles 0.1 s earlier.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tôt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提前"
+          }
+        }
+      }
+    },
     "Eight" : {
       "comment" : "VoiceOver label of a digit key on the live player's number pad.",
       "localizations" : {
@@ -2283,6 +2370,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋字幕"
+          }
+        }
+      }
+    },
+    "Find Subtitles…" : {
+      "comment" : "The Subtitles menu: searches the server's subtitle sources.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar subtítulos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver des sous-titres…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找字幕…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋字幕…"
           }
         }
       }
@@ -3016,6 +3132,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "語言"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "comment" : "The subtitle sync: show the subtitles 0.1 s later.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "延後"
           }
         }
       }
@@ -5746,6 +5891,35 @@
         }
       }
     },
+    "Reset" : {
+      "comment" : "The subtitle sync: back to no offset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重設"
+          }
+        }
+      }
+    },
     "Same as the audio language" : {
       "comment" : "Settings: the subtitle language choice that follows the audio's.",
       "localizations" : {
@@ -6239,6 +6413,35 @@
         }
       }
     },
+    "Shows the player's controls" : {
+      "comment" : "VoiceOver hint on Apple TV's player while its controls are hidden: Select shows them.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra los controles del reproductor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les commandes du lecteur"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示播放器控件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示播放器控制項"
+          }
+        }
+      }
+    },
     "Shows what can be done with it" : {
       "comment" : "VoiceOver hint on a request's card: opens its panel of actions.",
       "localizations" : {
@@ -6587,6 +6790,35 @@
         }
       }
     },
+    "Speed" : {
+      "comment" : "The player's Speed menu.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitesse"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速度"
+          }
+        }
+      }
+    },
     "Subtitle language" : {
       "comment" : "Settings: the profile's subtitle language.",
       "localizations" : {
@@ -6612,6 +6844,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字幕語言"
+          }
+        }
+      }
+    },
+    "Subtitle sync" : {
+      "comment" : "The player's Subtitle sync menu.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronización de subtítulos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisation des sous-titres"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "字幕同步"
           }
         }
       }
