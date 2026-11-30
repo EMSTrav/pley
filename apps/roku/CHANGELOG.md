@@ -8,6 +8,12 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Shuffle on a show's page and a season's plays its episodes in a random
+  order, each once; in the player, Shuffle turns it on or off for the show
+  playing, and a show cast here shuffled plays shuffled.
+
 ### Fixed
 
 - The TV on a show's placeholder picture has its antenna standing on the
