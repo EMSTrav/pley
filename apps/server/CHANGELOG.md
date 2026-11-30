@@ -25,6 +25,19 @@ describes how they are made.
   collection's page, are square icons, each named in a tip on hover; a
   title's come in this order: from the beginning, My List, Watched,
   Shuffle, then Play on….
+- The web player shows how a video plays at the top right, as the other
+  apps do. Its details color the way as the badge does and add this
+  device's side: the picture, dropped frames and the display.
+- The web player's controls are laid out as YouTube's: Play/Pause, the volume,
+  the time and the chapter playing on the left; Next, Play from the
+  beginning, Shuffle, Chapters, Settings and Fullscreen on the right, each
+  named in a tip. Next plays what comes next, or goes to the next chapter,
+  and is off at the end. Play from the beginning plays, paused or not.
+  While Shuffle is on, Up Next says so.
+- The web player says what changes as it plays (Shuffle, the speed,
+  subtitles, what a remote did, what failed) over the picture, at the top,
+  not in the corner over its controls. Its menus open over Up Next, and
+  the shade behind its controls fades more softly into the picture.
 - Where Rockchip's MPP can't read the device tree, the log's warning names
   the Docker option that is missing: `systempaths=unconfined` where Docker
   hides it, `apparmor=unconfined` where AppArmor refuses it.
