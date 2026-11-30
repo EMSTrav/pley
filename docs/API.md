@@ -4243,8 +4243,7 @@ would.
   episode (On Deck), or with `shuffle` its episodes in a random order
   (`GET /api/items/{id}/episodes?shuffle=true`), an album, an artist or a
   playlist what it holds in order (shuffled with `shuffle`), a channel
-  live. An app that can't shuffle a show yet plays its next episode. The tracks given are
-  what it plays, in place of the user's saved choices for that play (a
+  live. The tracks given are what it plays, in place of the user's saved choices for that play (a
   track its file doesn't have, of another version, leaves the choice to
   them). Its player then starts
   a session as any play does, which the remote sees in `GET /api/sessions`
