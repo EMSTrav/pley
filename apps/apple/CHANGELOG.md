@@ -10,6 +10,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Themes: Settings → Appearance picks one of the nine themes and an accent over it, kept for
   each profile on this device.
+- Shows and seasons have a Shuffle button, which plays their episodes in a random order, each
+  once, and the player's Episodes menu has Previous, Next, Shuffle and the season's episodes or
+  the queue to jump to.
 - Apple TV's Home shows the backdrop of the title you rest on behind the page.
 - Home opens on a banner of new and top rated titles, with Play, My List and Details, and on
   iPhone, iPad and Mac its rows have larger titles and rounder pictures. On Apple TV, left and
