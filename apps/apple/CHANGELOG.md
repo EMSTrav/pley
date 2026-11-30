@@ -8,6 +8,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Shuffle on a show's or a season's page plays its episodes in a random
+  order, each once, and Shuffle in the player turns it on or off while an
+  episode plays. Shuffle on… and a show cast shuffled from another device
+  play it shuffled too.
 - A library's collections are grouped by category, with a filter by
   category, and a collection's page shows its category. A row's See
   all, and on iPhone, iPad and Mac its title, opens its collection, and
