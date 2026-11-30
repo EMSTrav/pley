@@ -112,7 +112,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@，升序"
+            "value" : "%@，遞增"
           }
         }
       }
@@ -141,7 +141,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@，降序"
+            "value" : "%@，遞減"
           }
         }
       }
@@ -1130,7 +1130,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "升序"
+            "value" : "遞增"
           }
         }
       }
@@ -2023,13 +2023,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法加载此艺术家"
+            "value" : "无法加载此艺人"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法載入此藝術家"
+            "value" : "無法載入此藝人"
           }
         }
       }
@@ -2261,13 +2261,13 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "降序"
+            "value" : "遞減"
           }
         }
       }
     },
     "Details" : {
-      "comment" : "A title's page: the heading of its details.",
+      "comment" : "A title's page: the heading of its details. The live player: opens how the channel plays, and that sheet's title, as the player's Details.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2551,7 +2551,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "集數"
+            "value" : "單集"
           }
         }
       }
@@ -2754,7 +2754,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查詢字幕"
+            "value" : "搜尋字幕"
           }
         }
       }
@@ -2783,7 +2783,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查詢字幕…"
+            "value" : "搜尋字幕…"
           }
         }
       }
@@ -2870,7 +2870,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "快進 10 秒"
+            "value" : "快轉 10 秒"
           }
         }
       }
@@ -3458,94 +3458,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跳轉到字母"
-          }
-        }
-      }
-    },
-    "Keep Watching" : {
-      "comment" : "Playback menu → Sleep Timer: cancels it.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir viendo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuer à regarder"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续观看"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "繼續觀看"
-          }
-        }
-      }
-    },
-    "Keep listening" : {
-      "comment" : "Now Playing: the sleep timer's notice, cancels it.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir escuchando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuer à écouter"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续收听"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "繼續收聽"
-          }
-        }
-      }
-    },
-    "Keep watching" : {
-      "comment" : "The sleep timer's notice: cancels it.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir viendo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuer à regarder"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续观看"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "繼續觀看"
+            "value" : "跳至字母"
           }
         }
       }
@@ -4212,7 +4125,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電影與劇集"
+            "value" : "電影與影集"
           }
         }
       }
@@ -4241,7 +4154,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電影、劇集、人物和音樂"
+            "value" : "電影、影集、人物和音樂"
           }
         }
       }
@@ -4589,7 +4502,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暫無集數。"
+            "value" : "尚無單集。"
           }
         }
       }
@@ -4734,7 +4647,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在此網路上未找到伺服器。請在伺服器的「設定 → 網路」中開啟 Bonjour，或通過位址新增。"
+            "value" : "在此網路上未找到伺服器。請在伺服器的「設定 → 網路」中開啟 Bonjour，或透過位址新增。"
           }
         }
       }
@@ -5250,13 +5163,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开艺术家页面"
+            "value" : "打开艺人页面"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟藝術家頁面"
+            "value" : "開啟藝人頁面"
           }
         }
       }
@@ -5372,7 +5285,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟劇集"
+            "value" : "開啟影集"
           }
         }
       }
@@ -6155,7 +6068,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pley 無法存取本地網路"
+            "value" : "Pley 無法存取區域網路"
           }
         }
       }
@@ -6213,7 +6126,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位置隻影響文字字幕。"
+            "value" : "位置只影響文字字幕。"
           }
         }
       }
@@ -6967,7 +6880,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜尋電影、劇集、人物和音樂。"
+            "value" : "搜尋電影、影集、人物和音樂。"
           }
         }
       }
@@ -7755,93 +7668,6 @@
         }
       }
     },
-    "Sleep Timer" : {
-      "comment" : "Playback menu; Now Playing's sleep timer.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temporizador de suspensión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minuteur de veille"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡眠定时"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡眠定時"
-          }
-        }
-      }
-    },
-    "Sleep Timer (%@)" : {
-      "comment" : "Playback menu: the sleep timer with what is left.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temporizador de suspensión (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minuteur de veille (%@)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡眠定时（%@）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡眠定時（%@）"
-          }
-        }
-      }
-    },
-    "Sleep timer" : {
-      "comment" : "VoiceOver: Now Playing's sleep timer.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temporizador de suspensión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minuteur de veille"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡眠定时"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "睡眠定時"
-          }
-        }
-      }
-    },
     "Smaller Tiles" : {
       "comment" : "The Mac's View menu: a size down for the grids' tiles.",
       "localizations" : {
@@ -8417,7 +8243,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要在家中找到伺服器，請在「設定 → 隱私與安全性 → 本地網路」中允許 Pley。仍可通過位址新增伺服器。"
+            "value" : "要在家中找到伺服器，請在「設定 → 隱私權與安全性 → 區域網路」中允許 Pley。仍可透過位址新增伺服器。"
           }
         }
       }
@@ -9354,41 +9180,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "飾演 %@"
-          }
-        }
-      }
-    },
-    "sleepTimer.off" : {
-      "comment" : "VoiceOver: the sleep timer when it's off (French, Spanish: le minuteur, masculine).",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactivé"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉"
           }
         }
       }

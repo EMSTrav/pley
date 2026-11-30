@@ -86,8 +86,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   conversion, and a heavy one never holds up the screen or the remote.
   Find Subtitles… in the player searches online through your server and
   adds the subtitles you choose, which show at once.
-- Playback speed from 0.5× to 2×, and a sleep timer for videos with Keep
-  watching in its last 30 seconds.
+- Playback speed from 0.5× to 2×.
 - Picture in Picture on iPhone, iPad, Apple TV and Mac: from the player's
   button, and by itself when you leave the app on iPhone and iPad; its ✕
   ends the playback.
@@ -97,13 +96,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   typed or on Apple TV's number pad, AirPlay, and Watch here instead when
   every connection is in use. Search shows the channels it finds. Live TV
   stopped from another device, or its connection taken, stops at once and
-  says why.
+  says why. Details say how a channel plays.
 - Music: Play and Shuffle on albums, artists and music playlists, a track
   plays its album from there, and it plays on in the background and with
   the screen locked. A mini player and Now Playing (a window on the Mac,
-  a tab on Apple TV) with Up next, Shuffle, a sleep timer and AirPlay; the
-  lock screen, Control Center, headphones and the Mac's media keys play,
-  pause and skip music and videos.
+  a tab on Apple TV) with Up next, Shuffle and AirPlay; the lock screen,
+  Control Center, headphones and the Mac's media keys play, pause and
+  skip music and videos.
 - Download movies, episodes and whole seasons on iPhone, iPad and Mac to
   watch without your server: as they are, or smaller (Settings →
   Downloads), in the background, on Wi-Fi unless you allow mobile data.
@@ -171,6 +170,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and the tab takes the name of the one you chose.
 - Apple TV has one Libraries tab in place of a tab per library: it shows the library you
   chose last, and a library's title switches to another.
+- Skip Intro and Skip Credits show by themselves for 8 seconds as an intro
+  or the credits begin, then only with the player's controls, so they no
+  longer sit over the picture, or hold Apple TV's focus, for the whole
+  segment. Seeking back into one shows Skip again for 8 seconds.
+- Up Next's card shows the next episode's name without its picture, so it
+  covers less of the credits.
+- Movies, shows and music without a picture, or whose picture doesn't
+  load, show their title's colors with Pley's mark, as the other apps do,
+  in place of a gray box, on tiles, an item's page, playlists and
+  history, where their name is beside or under the picture. The mark
+  shows what they are: a clapperboard for movies, a TV for shows, notes
+  for music.
 - English words are spelled the American way: color, favorite, program.
 - A library's page on Apple TV has more room: its top scrolls away with the titles, the
   letters run down the right of the screen, and the posters fill its width.
@@ -192,5 +203,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Traditional Chinese calls a genre 類型 and an item 項目, not 型別 and 專案.
-
+- Music playing here pauses once Play on… sends something to another
+  device, rather than playing in both places.
+- Up Next no longer comes during credits that something follows (an
+  after-credits scene, a show's last minutes); it comes at the end
+  instead.
+- Traditional Chinese uses the words people use in Taiwan, such as 影集 for
+  a show, 單集 for an episode, 藝人 for an artist, 類型 for a genre, 項目
+  for an item and 設定檔 for a Dolby Vision profile, and quotes with 「」.
+- Simplified Chinese calls an artist 艺人 everywhere.

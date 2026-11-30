@@ -9,11 +9,210 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Where Rockchip's MPP can't read the device tree, the log's warning names
+  the Docker option that is missing: `systempaths=unconfined` where Docker
+  hides it, `apparmor=unconfined` where AppArmor refuses it.
+- The Docker image warns in its log when Pley runs as the host's root
+  (`PUID=0` outside rootless Docker) where it could change the host's
+  kernel settings: with Rockchip's add-on, or in a privileged container.
+
 ### Fixed
 
-- The recommended folder layouts in Settings → Libraries are in Chinese,
-  not English.
-- Traditional Chinese calls a genre 類型 and an item 項目, not 型別 and 專案.
+- The desktop app no longer stops on an error once signed in to a server
+  at an http address.
+- Rockchip in Docker decodes HEVC, VP9 and AV1 on the chip on a host with
+  AppArmor too, Ubuntu among them: Docker's AppArmor profile denies reading
+  the device tree that `compose.rockchip.yaml` shows, and
+  `compose.rockchip.apparmor.yaml` runs Pley without that profile.
+  `setup.sh` adds it on a first run; an installation set up before adds it
+  to `COMPOSE_FILE` in `.env` (`setup.sh` says when).
+- The web app no longer stops loading, for up to a minute, after Pley's
+  address is opened several times in a row in one browser: each page the
+  browser kept for Back held one of the six connections it opens to a
+  server.
+
+## [0.1.19] - 2026-11-28
+
+### Added
+
+- Themes: Account → Appearance picks Midnight, Midday, Twilight, Starlight,
+  Moonlight, Nightshade, Greenlight, Sunshine (a bright one for children)
+  or Blacklight (black and white), and an accent over any of them (Sky,
+  Violet, Miami, Gold, Mint or Amber) that colors the logo too, kept for
+  each profile on each device.
+
+### Changed
+
+- A profile's initial on its avatar is dark or white, whichever reads
+  better on its color.
+- The web player's Up Next card shows the next title's name without its
+  picture, so it covers less of the credits.
+- Skip Intro and Skip Credits show on their own for 8 seconds as the intro
+  or credits begin, then only with the player's controls, so they don't sit
+  over the picture the whole time.
+- When the server can't be reached, the web app says what to check, and
+  "Pley is offline" floats over the page instead of pushing it down.
+- Account is laid out as Settings is: its sections down the side, one at a
+  time. In a narrow window, both pick their section from one menu.
+- HDR video converted for playback stays HDR only where a GPU encodes
+  10-bit HEVC, where no GPU encodes at all, or with tone mapping turned
+  off. A GPU that encodes H.264 but not 10-bit HEVC (Rockchip's chips,
+  older Intel and NVIDIA graphics) has it tone mapped to SDR, which keeps
+  up, rather than encoded on the CPU, which fell far behind. Settings →
+  Transcoder says so; downloads still keep HDR.
+
+### Removed
+
+- The web app no longer has a sleep timer, for videos or audiobooks.
+
+### Fixed
+
+- Rockchip in Docker decodes HEVC, VP9 and AV1 on the chip, and encodes
+  HEVC there: `compose.rockchip.yaml` shows Rockchip's MPP the device tree
+  it tells the chip by (`security_opt: systempaths=unconfined`), which
+  Docker hides. An installation set up before needs the new file; until
+  then Settings → Transcoder says what is missing.
+
+## [0.1.18] - 2026-11-27
+
+### Added
+
+- Live TV plays a channel as the provider sends it when the device decodes
+  it (HEVC and 10-bit included), and transcodes only for players that need it.
+- Playback details in the web app's Live TV player.
+- Settings → Server can preload media info from `.strm` files after each
+  scan (tracks, length, size), so listings show it before they play; off
+  by default.
+- The web app's sidebar can be narrowed to its icons by the button at its
+  foot, beside Settings; each browser remembers how it was left. Narrowed,
+  its icons show their names in a tip on hover, as the remote's button and
+  Sort libraries now do.
+- Hardware transcoding on Rockchip chips (RK3588, RK3568 and the like)
+  with Rockchip's own kernel: Rockchip MPP in Settings → Transcoder; the
+  arm64 Docker image has it, with `compose.rockchip.yaml`.
+
+## [0.1.17] - 2026-11-25
+
+### Added
+
+- Audiobooks in apps that show them: an app's request with
+  `X-Pley-Features: audiobooks` gets audiobook libraries as the web app
+  does. Pley for Android asks for them.
+- A player can ask for the next track ahead (`ahead`), to play it
+  without a gap: it isn't shown as playing on the dashboard, to remotes
+  or in Tautulli until it plays.
+
+### Changed
+
+- Where Dolby Vision needs another FFmpeg, the transcoder settings name
+  Pley's own first: the one its Windows installer and Docker image bring.
+
+### Fixed
+
+- Live TV channels played as they are no longer stall every few seconds in the
+  browser, and play on after a few seconds when their provider's stream starts
+  over.
+- An NFO file with a very long content rating no longer holds a library
+  scan up.
+- A damaged Matroska file no longer makes the transcoder take memory for
+  more than the file holds.
+- What metadata services and IPTV providers answer is refused once it
+  passes a size limit, rather than read whole first.
+- With FFmpeg 7.1 or 8, a converted file whose subtitles end before the
+  credits do is kept, rather than thrown away as cut short.
+- Apps and tools that edit through the Plex- or Jellyfin-compatible API, such
+  as Kometa, can no longer change audiobooks, which those APIs don't show.
+
+## [0.1.16] - 2026-11-24
+
+### Added
+
+- A TheTVDB or IMDb id in a show folder's name (`{tvdb-…}`, `{imdb-tt…}`)
+  finds the show, as a TMDB id (`{tmdb-…}`) does.
+- An audiobook's page has the ⋯ menu movies and shows have. Administrators
+  can edit a book's authors, narrators and series with its other details,
+  fix its match by picking an Open Library work or an Audible recording
+  (searched by title and author, or by its ASIN), choose its cover from
+  Audible's and Open Library's, and refresh its metadata.
+- Editions named in a movie's file or folder name without the
+  `{edition-…}` tag, such as Director's Cut, Extended, Theatrical,
+  Unrated, Remastered or IMAX, are versions of one movie with their names.
+  Copies already listed as movies of their own join it once every file is
+  scanned again.
+
+### Changed
+
+- Movies, shows, music and audiobooks without a picture show Pley's mark
+  on their placeholder instead of their title, which the caption under
+  it shows, with a clapperboard, a TV, notes or a book in it for their
+  kind of library. Where nothing beside a picture names it, the title
+  stays.
+- Pley's license gains a permission for app stores: Pley may be
+  distributed through stores whose terms add restrictions of their own,
+  as long as its source stays available.
+- An idle server and its transcoder use far less of the processor and
+  wake it far less often.
+- Files added or changed in a large library, or named in a refresh from
+  another tool, show up sooner.
+- A title a metadata source had nothing for gets its details once the
+  source adds them, without a Refresh.
+
+### Fixed
+
+- Different shows whose folders have the same name, in two of a library's
+  folders or named alike but for their punctuation, are no longer one show
+  when the ids in their folders' names or `tvshow.nfo` files differ. A show
+  already made of two is split at the next scan without losing what was
+  watched.
+- Episodes added to a show that already has its details get theirs at the
+  next scan, and so do those of a show whose seasons TMDB didn't answer
+  for.
+- Renaming or moving files within a library no longer loses their
+  progress, watched state, ratings, history, My List, playlists or added
+  subtitles, and a movie or episode replaced by a copy named differently,
+  or deleted and added again within 180 days, gets its watch state back.
+- Home and a TV library's Recommended tab open at once after a big scan,
+  also in a library of thousands of shows.
+- Music playing in the web app pauses once Play on… sends something to
+  another device, rather than playing in both places.
+- Credits that something follows no longer bring up Up Next: a game
+  show's thinking music shared by every episode, music two episodes share
+  in a scene, or credits with an after-credits scene. Those credits only
+  offer Skip Credits, and Up Next comes at the end. The pictures decide
+  where credits end, shared music in a scene no longer gets Skip Credits,
+  credits found from the pictures no longer begin in a dark scene before
+  them, credits no one speaks after (by the subtitles) still bring Up Next,
+  chapters of more credits after the credits (Fan Club Credits) count with
+  them, and Plex apps get the same last credits. Libraries are analyzed
+  again in the background.
+
+## [0.1.15] - 2026-11-22
+
+### Added
+
+- A Live TV channel its source's guide lacks can take a guide of its own:
+  the address of an XMLTV guide, in its Guide channel in the lineup, with
+  `#` and the channel's id after it for a guide of many channels.
+- A Live TV channel whose source has all its connections in use can play
+  on another source that has the same channel and a connection free: When
+  it's full, play its channels on another source, in both sources' settings.
+- Live TV's categories can be hidden for a wider guide on large screens;
+  the category is then picked from the button above the guide.
+- A Live TV source can list its groups A to Z instead of in its provider's
+  order, on every app: Sort groups A to Z, in the source's settings.
+- The dashboard charts the network next to the CPU and memory, and lists who
+  Pley is sending to and how fast, apps of the Plex and Jellyfin APIs by
+  their account and device.
+
+### Fixed
+
+- The recommended folder layouts in Settings → Libraries are in Chinese.
+- Traditional Chinese uses the words people use in Taiwan, such as 影集 for
+  a show, 單集 for an episode, 藝人 for an artist, 類型 for a genre and 項目
+  for an item, and quotes with 「」.
+- Simplified Chinese calls an artist 艺人 everywhere.
 - Jellyfin apps that retry after a playback error, as jellyfin-web does,
   get the video converted and then the sound too, rather than the same
   stream again: their requests not to copy the video or the audio
@@ -1171,7 +1370,12 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-20...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-28...HEAD
+[0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
+[0.1.18]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
+[0.1.17]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-25
+[0.1.16]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-24
+[0.1.15]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-22
 [0.1.14]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-20
 [0.1.13]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-18
 [0.1.12]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-16

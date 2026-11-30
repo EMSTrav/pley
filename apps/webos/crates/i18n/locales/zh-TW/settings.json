@@ -9,6 +9,7 @@
     "playback": "播放",
     "audio": "音訊",
     "display": "字幕和顯示",
+    "appearance": "外觀",
     "server": "伺服器",
     "diagnostics": "診斷",
     "about": "關於",
@@ -56,11 +57,11 @@
     "detailsHint": "在畫面上顯示影片的播放方式（直接播放、直接串流或轉碼）"
   },
   "audio": {
-    "intro": "Dolby Digital、Dolby Digital Plus 和 Atmos 始終直接透傳。如果你的功放支援，請開啟以下選項；否則 Pley 會進行轉換。",
-    "trueHd": "透傳 Dolby TrueHD",
-    "trueHdHint": "僅當功放支援從電視接收 TrueHD 時",
-    "dts": "透傳 DTS",
-    "dtsHint": "僅當功放支援從電視接收 DTS 時"
+    "intro": "Dolby Digital、Dolby Digital Plus 和 Atmos 始終直通。如果你的擴大機支援，請開啟以下選項；否則 Pley 會進行轉換。",
+    "trueHd": "直通 Dolby TrueHD",
+    "trueHdHint": "僅當擴大機支援從電視接收 TrueHD 時",
+    "dts": "直通 DTS",
+    "dtsHint": "僅當擴大機支援從電視接收 DTS 時"
   },
   "display": {
     "subtitleSize": "字幕大小",
@@ -92,6 +93,45 @@
       "highest": "最高"
     }
   },
+  "appearance": {
+    "theme": "主題",
+    "hint": "你在此電視上看到的 Pley 外觀。每個設定檔各自儲存。",
+    "names": {
+      "midnight": "午夜",
+      "midday": "正午",
+      "starlight": "星光",
+      "twilight": "暮光",
+      "moonlight": "月光",
+      "nightshade": "夜影",
+      "greenlight": "綠光",
+      "sunshine": "陽光",
+      "blacklight": "黑光"
+    },
+    "about": {
+      "midnight": "關燈，爆米花就位",
+      "midday": "午夜，但在吃早午餐",
+      "starlight": "香檳，不宿醉",
+      "twilight": "看日落，不曬傷",
+      "moonlight": "燕尾服模式",
+      "nightshade": "潛伏在蕨叢裡",
+      "greenlight": "足不出戶，摸摸草",
+      "sunshine": "果汁盒認證",
+      "blacklight": "零色彩，零煩惱"
+    },
+    "accent": {
+      "title": "強調色",
+      "hint": "套用於按鈕、連結和其他焦點元素。",
+      "own": "預設",
+      "names": {
+        "sky": "天藍",
+        "violet": "紫羅蘭",
+        "miami": "邁阿密",
+        "gold": "金色",
+        "mint": "薄荷",
+        "amber": "琥珀"
+      }
+    }
+  },
   "server": {
     "value": "此電視使用的伺服器",
     "unknown": "無伺服器",
@@ -115,16 +155,16 @@
     "noServer": "無伺服器",
     "unreachable": "無法連線到伺服器",
     "connected": "已連線",
-    "log": "日誌",
-    "readingLog": "正在讀取日誌…",
-    "noLog": "此電視不儲存日誌。"
+    "log": "記錄檔",
+    "readingLog": "正在讀取記錄檔…",
+    "noLog": "此電視不儲存記錄檔。"
   },
   "about": {
     "version": "版本",
-    "licences": "開源許可證",
+    "licences": "開源授權條款",
     "credits": "致謝",
-    "noLicences": "無許可證文本",
-    "noNotices": "此 Pley 版本沒有 NOTICES.txt，其中列出了這些內容及其文本。"
+    "noLicences": "無授權條款文字",
+    "noNotices": "此 Pley 版本沒有 NOTICES.txt，其中列出了這些內容及其授權條款全文。"
   },
   "signOut": {
     "intro": "將此電視從 {{server}} 登出。再次登入需要新的關聯碼。",

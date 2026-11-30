@@ -14,20 +14,16 @@
     "reset": "重設"
   },
   "menu": {
-    "title": "播放",
     "subtitles": "字幕",
-    "subtitlesNow": "字幕：{{track}}",
     "audio": "音訊",
-    "audioNow": "音訊：{{track}}",
     "quality": "畫質",
     "qualityNow": "畫質：{{quality}}",
     "sync": "字幕同步",
     "syncNow": "字幕同步：{{offset}}",
     "chapters": "章節",
-    "find": "查詢字幕…",
+    "find": "搜尋字幕…",
     "details": "播放詳情",
-    "backCloses": "按“返回”將關閉此選單。",
-    "backGoesBack": "按“返回”將返回上一級。"
+    "backGoesBack": "按「返回」將返回上一級。"
   },
   "details": {
     "picturesDrawn": "字幕：由 Pley 繪製",
@@ -36,13 +32,13 @@
   "toasts": {
     "paused": "已暫停",
     "playing": "正在播放",
-    "jumpedTo": "已跳轉到 {{time}}",
+    "jumpedTo": "已跳至 {{time}}",
     "audio": "音訊：{{track}}",
     "subtitles": "字幕：{{track}}",
     "subtitlesOff": "字幕已關閉",
     "quality": "畫質：{{quality}}",
     "qualityLowered": "畫質已降至 {{quality}}",
-    "slowServer": "伺服器處理此影片時力不從心。請嘗試降低畫質：按“下”，再選“畫質”。",
+    "slowServer": "伺服器處理此影片的速度跟不上。請嘗試降低畫質：按「下」，再選「畫質」按鈕。",
     "notSaved": "無法儲存此次選擇供下次使用。",
     "subtitlesAdded": "已新增字幕：{{track}}"
   },
@@ -64,40 +60,23 @@
     "originalHint": "完整畫質。網路較慢時可能會緩衝。",
     "automaticHint": "根據網路狀況動態調整。"
   },
-  "sleep": {
-    "title": "睡眠定時",
-    "titleNow": "睡眠定時：{{state}}",
-    "off": "關閉",
-    "minutes": "{{minutes}} 分鐘",
-    "minutesLeft_other": "剩餘 {{count}} 分鐘",
-    "secondsLeft_other": "剩餘 {{count}} 秒",
-    "end": {
-      "episode": "本集結束",
-      "movie": "本片結束",
-      "track": "本曲目結束",
-      "video": "本影片結束"
-    },
-    "pausingIn": "{{seconds}} 秒後暫停",
-    "keepWatching": "繼續觀看",
-    "keepListening": "繼續收聽"
-  },
   "find": {
-    "title": "查詢字幕",
+    "title": "搜尋字幕",
     "language": "字幕語言",
     "searching": "搜尋中…",
     "languageEntry": "語言：{{language}}",
     "yourLanguage": "你的字幕語言",
     "yourLanguageInSentence": "你的字幕語言",
     "languageHint": "搜尋時使用的語言。",
-    "nothingFound": "未找到此檔案在 {{language}} 中的字幕。按“語言”可換一種。",
+    "nothingFound": "未找到此檔案在 {{language}} 中的字幕。按「語言」可換一種。",
     "subtitles": "字幕",
     "madeForFile": "專為此檔案製作",
     "hearingImpaired": "聽障人士",
     "downloads_other": "{{count, number}} 次下載",
     "adding": "正在新增 {{name}}…",
-    "noTrack": "伺服器沒有返回字幕。",
-    "notSetUp": "此伺服器尚未設定字幕搜尋。管理員可在網頁版 Pley 的“設定 → 伺服器”中設定。",
-    "needsNewer": "查詢字幕需要伺服器上更新版本的 Pley。",
+    "noTrack": "伺服器沒有回傳字幕。",
+    "notSetUp": "此伺服器尚未設定字幕搜尋。管理員可在網頁版 Pley 的「設定 → 伺服器」中設定。",
+    "needsNewer": "搜尋字幕需要伺服器上更新版本的 Pley。",
     "unreachable": "無法連線到伺服器。",
     "failed": "出錯了。請再試一次。"
   },
@@ -119,7 +98,6 @@
     "mono": "單聲道",
     "stereo": "立體聲",
     "channelCount": "{{n}} 聲道",
-    "fact": "{{label}}：{{value}}",
     "file": "檔案",
     "video": "影片",
     "audio": "音訊",
@@ -133,8 +111,8 @@
     "codec": "編解碼器",
     "profile": "設定檔",
     "resolution": "解析度",
-    "frameRate": "幀率",
-    "bitDepth": "位深",
+    "frameRate": "影格速率",
+    "bitDepth": "位元深度",
     "primaries": "原色",
     "transfer": "傳遞特性",
     "matrix": "矩陣",
@@ -146,10 +124,10 @@
     "flags": "標記",
     "format": "格式",
     "formatPicture": "{{codec}}，影像",
-    "formatText": "{{codec}}，文本",
+    "formatText": "{{codec}}，文字",
     "level": "級別 {{level}}",
-    "fps": "{{fps}} 幀/秒",
-    "fpsInterlaced": "{{fps}} 幀/秒，隔行掃描",
+    "fps": "{{fps}} fps",
+    "fpsInterlaced": "{{fps}} fps，隔行掃描",
     "bits": "{{n}} 位",
     "default": "預設",
     "beside": "與媒體檔案放在一起",
@@ -167,16 +145,15 @@
     "dolbyVision": "Dolby Vision：設定檔 {{list}}",
     "video": "影片：{{list}}",
     "audioDecoded": "音訊解碼：{{list}}",
-    "sent": "傳送到功放：{{list}}",
+    "sent": "傳送到擴大機：{{list}}",
     "nothing": "無",
     "sound": "聲音：{{sound}}",
-    "surround": "環繞聲（5.1）",
+    "surround": "環繞音效（5.1）",
     "pictures": "影像字幕：PGS 在此繪製，VobSub 和 DVB 直接壓制",
     "containers": "容器：{{list}}",
     "streams": "流：HLS，多種尺寸"
   },
   "nowPlaying": {
-    "title": "正在播放",
     "position": "第 {{at, number}} 首，共 {{total, number}} 首",
     "shuffle": "隨機播放",
     "stopShuffling": "停止隨機播放",
@@ -200,9 +177,6 @@
     "fileDefault": "檔案的預設語言",
     "sameAsAudio": "與音訊語言相同",
     "rows": {
-      "audio": "音訊語言：{{language}}",
-      "mode": "字幕：{{mode}}",
-      "subtitle": "字幕語言：{{language}}",
       "fileDefault": "檔案的預設語言",
       "sameAsAudio": "與音訊語言相同",
       "readOnly": "{{row}} · 在網頁上更改"
@@ -229,5 +203,20 @@
         "hint": "只要有你語言的字幕，就自動顯示。"
       }
     }
+  },
+  "controls": {
+    "play": "播放",
+    "pause": "暫停",
+    "previous": "上一個",
+    "next": "下一個",
+    "info": "資訊",
+    "remaining": "−{{time}}",
+    "intro": "片頭",
+    "credits": "片尾",
+    "seekBack": "−{{seconds}} 秒",
+    "seekForward": "+{{seconds}} 秒",
+    "chapter": "第 {{number}} 章",
+    "chapterNamed": "第 {{number}} 章 · {{name}}",
+    "chapterWord": "章"
   }
 }
