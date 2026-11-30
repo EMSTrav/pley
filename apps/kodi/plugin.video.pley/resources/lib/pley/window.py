@@ -951,6 +951,16 @@ class Window(xbmcgui.WindowXML):
         queue, at = playback.queue(self.session.base, tracks, at, shuffle)
         xbmc.Player().play(queue, startpos=at)
 
+    def shuffle_episodes(self, item: dict) -> None:
+        """A show's or a season's Shuffle: its episodes in a random order,
+        each once, in Kodi's video queue (the web's)."""
+        try:
+            played = playback.play_shuffled(self.session, self.session.base, item["id"], xbmc.Player())
+        except api.ApiError as e:
+            return self.toast(T("server_error") % e.message, 6)
+        if not played:
+            self.toast(T("nothing_to_play"))
+
     def set_watched(self, item: dict, watched: bool) -> None:
         self.session.client.post("/api/items/%d/%s" % (item["id"], "watched" if watched else "unwatched"))
         self.changed()
@@ -1796,9 +1806,11 @@ class Item(Screen):
         watched = bool(words.state(d).get("watched"))
         listable = kind in ("movie", "show")
         # Music is played and added to playlists; it isn't marked watched.
+        # A show or a season shuffles where it has more than one episode.
+        shuffles = (music and self.playable) or (kind in ("show", "season") and (d.get("leaf_count") or 0) > 1)
         shown = {
             L.ITEM_PLAY: self.playable,
-            L.ITEM_SHUFFLE: music and self.playable,
+            L.ITEM_SHUFFLE: shuffles,
             L.ITEM_FROM_START: resumes,
             L.ITEM_WATCHED: not music and not watched,
             L.ITEM_UNWATCHED: not music and watched,
@@ -2013,6 +2025,8 @@ class Item(Screen):
                 _, target, _ = self.primary()
                 if target is not None:
                     win.play(target)
+            elif control_id == L.ITEM_SHUFFLE and d["kind"] in ("show", "season"):
+                win.shuffle_episodes(d)
             elif control_id == L.ITEM_SHUFFLE:
                 win.play_music(d, shuffle=True, tracks=self.children if d["kind"] == "album" else None)
             elif control_id == L.ITEM_FROM_START:
