@@ -8,6 +8,12 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Shuffle on a show's or a season's page plays its episodes in a random
+  order, each once, and a shuffle cast from a remote plays the same way.
+  While an episode plays, Shuffle beside Speed turns it on or off.
+
 ### Changed
 
 - The player's Previous, Play/Pause and Next show no name under them when
