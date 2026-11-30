@@ -15,9 +15,16 @@ describes how they are made.
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
   with the next episodes in order.
+- A show's and a season's page in the web app have Play from the beginning,
+  which plays their first episode from its start, and an episode's page
+  always has it too.
 
 ### Changed
 
+- In the web app, the buttons beside Play, on a title's, a playlist's or a
+  collection's page, are square icons, each named in a tip on hover; a
+  title's come in this order: from the beginning, My List, Watched,
+  Shuffle, then Play on….
 - Where Rockchip's MPP can't read the device tree, the log's warning names
   the Docker option that is missing: `systempaths=unconfined` where Docker
   hides it, `apparmor=unconfined` where AppArmor refuses it.

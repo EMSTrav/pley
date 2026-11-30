@@ -8,6 +8,18 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- A show's and a season's page have Play from the beginning, which plays
+  their first episode from its start, and an episode's page always has
+  it too.
+
+### Changed
+
+- The buttons beside Play, on a title's, a playlist's or a collection's
+  page, are square icons, each named in a tip on hover; a title's come in
+  this order: from the beginning, My List, Watched, Shuffle, then Play on….
+
 ### Fixed
 
 - macOS no longer says Pley is damaged when it is opened after it is

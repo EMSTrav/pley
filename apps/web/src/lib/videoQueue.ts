@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/api/client";
 import { keys } from "@/api/hooks";
 import type { Id, ItemDetail, ItemSummary } from "@/api/types";
@@ -72,6 +72,28 @@ export async function nextInQueue(qc: QueryClient, position: QueuePosition): Pro
   const id = position.queue.ids[position.index + 1];
   if (id == null) return null;
   return qc.fetchQuery({ queryKey: keys.item(id), queryFn: () => api.get<ItemDetail>(`/api/items/${id}`), staleTime: 0 });
+}
+
+/**
+ * The first episode of a show or a season, as Play goes through them (a
+ * show's without its Specials), and `play()` to start it from its beginning;
+ * `first` is `undefined` until it is known, `null` when there is none.
+ */
+export function useFromBeginning(item: Pick<ItemSummary, "id">, enabled: boolean) {
+  const navigate = useNavigate();
+  const audio = useOptionalAudioPlayer();
+  const episodes = useQuery({
+    queryKey: ["episodes", item.id],
+    queryFn: () => api.get<{ ids: Id[] }>(`/api/items/${item.id}/episodes`),
+    enabled,
+  });
+  const first = episodes.data ? (episodes.data.ids[0] ?? null) : undefined;
+  const play = useCallback(() => {
+    if (first == null) return;
+    audio?.pause();
+    void navigate(playUrl(first, { startMs: 0 }));
+  }, [audio, first, navigate]);
+  return { first, play };
 }
 
 /**

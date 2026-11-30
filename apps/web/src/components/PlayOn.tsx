@@ -13,7 +13,7 @@ import { fitBeside, Menu } from "./Menu";
 import { PinPad, pinError } from "./PinPad";
 import { DeviceSummary, useOtherDevices } from "./Remote";
 import { useToast } from "./Toast";
-import { Button } from "./ui";
+import { ActionButton, Button } from "./ui";
 
 /**
  * The devices "Play on…" offers for `kind`: the user's other devices that take it, their household's too, and
@@ -35,8 +35,8 @@ export interface PlayOnProps {
   icon?: ReactNode;
   /** As the page's own Play: a page's header has large buttons, a dialog's footer others. */
   size?: "md" | "lg";
-  /** Its words hidden on a phone, where the row it sits in has room for icons only. */
-  compact?: boolean;
+  /** A square icon with its name in a tip, as the other buttons beside a title's Play are. */
+  iconOnly?: boolean;
   /** Another button than the page's secondary one (the live player's). */
   trigger?: (props: { open: boolean; toggle: () => void; label: string }) => ReactNode;
   align?: "left" | "right";
@@ -76,9 +76,9 @@ export function PlayOn({
   video,
   cast,
   label: given,
-  icon = <Cast className="size-4" />,
+  icon,
   size = "lg",
-  compact,
+  iconOnly,
   trigger,
   align = "left",
   placement = "below",
@@ -88,6 +88,7 @@ export function PlayOn({
   const { t } = useTranslation(["components", "common"]);
   const targets = useCastTargets(kind, video);
   const label = given ?? t("playOn.label");
+  const shownIcon = icon ?? <Cast className={iconOnly ? "size-5" : "size-4"} />;
   const send = useCast();
   const pair = usePairDevice();
   const toast = useToast();
@@ -294,20 +295,30 @@ export function PlayOn({
         trigger={({ open, toggle }) =>
           trigger ? (
             trigger({ open, toggle: busy ? () => {} : toggle, label: shownLabel })
+          ) : iconOnly ? (
+            <ActionButton
+              label={shownLabel}
+              icon={shownIcon}
+              loading={busy}
+              noTip={open}
+              active={open}
+              onClick={toggle}
+              aria-haspopup="menu"
+              aria-expanded={open}
+            />
           ) : (
             <Button
               variant="secondary"
               size={size}
-              icon={icon}
+              icon={shownIcon}
               loading={busy}
               onClick={toggle}
               aria-label={shownLabel}
               aria-haspopup="menu"
               aria-expanded={open}
               title={shownLabel}
-              className={compact ? "max-sm:w-11 max-sm:px-0" : undefined}
             >
-              <span className={compact ? "hidden sm:inline" : undefined}>{label}</span>
+              {label}
             </Button>
           )
         }
