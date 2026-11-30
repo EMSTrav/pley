@@ -55,6 +55,20 @@ describe("MakeMixModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("lists every artist of a big library, the last ones too", async () => {
+    const titles = Array.from({ length: 150 }, (_, i) => `Artist ${String(i + 1).padStart(3, "0")}`);
+    mockApi({
+      "GET /api/mixes": () => ({ ai: false, max_artists: 5, max_length: 100 }),
+      "GET /api/libraries/5/items": () => ({
+        total: titles.length,
+        items: titles.map((title, i) => makeItem({ id: 100 + i, kind: "artist", title })),
+      }),
+    });
+    renderWithProviders(<MakeMixModal libraryId={5} onClose={vi.fn()} />);
+    expect(await screen.findByRole("checkbox", { name: "Artist 150" })).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(150);
+  });
+
   it("sends what the mix is for when an AI service makes it", async () => {
     const user = userEvent.setup();
     const { requests } = open(true);

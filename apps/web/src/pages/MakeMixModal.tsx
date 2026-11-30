@@ -13,8 +13,6 @@ import { cn } from "@/lib/cn";
 import { playlistUrl } from "@/lib/urls";
 
 const LENGTHS = [25, 50, 100];
-/** Artists listed at once; the search narrows the rest. */
-const SHOWN = 60;
 
 /** Make a mix from a few of a music library's artists; it's kept as a playlist. */
 export function MakeMixModal({ onClose, libraryId }: { onClose: () => void; libraryId: Id }) {
@@ -35,7 +33,7 @@ export function MakeMixModal({ onClose, libraryId }: { onClose: () => void; libr
   const names = useMemo(() => new Map(all.map((a) => [a.id, a.title])), [all]);
   const shown = useMemo(() => {
     const words = search.trim().toLocaleLowerCase();
-    return all.filter((a) => !words || a.title.toLocaleLowerCase().includes(words)).slice(0, SHOWN);
+    return words ? all.filter((a) => a.title.toLocaleLowerCase().includes(words)) : all;
   }, [all, search]);
   const toggle = (id: Id) =>
     setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length < most ? [...c, id] : c));
