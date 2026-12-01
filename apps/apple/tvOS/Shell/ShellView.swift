@@ -30,6 +30,9 @@ struct ShellView: View {
     @State private var holdTask: Task<Void, Never>?
     /// Made anew to hold it: the focus can't stay on a rail that is gone.
     @State private var railMade = 0
+    /// Menu at a page's start opened the rail: Menu there leaves the app,
+    /// as tvOS has it. Opened with Left, Menu closes it, back to the page.
+    @State private var railByMenu = false
 
     init(app: AppModel) {
         self.app = app
@@ -44,8 +47,9 @@ struct ShellView: View {
                 .padding(.leading, Rail.pageStart)
                 .focusSection()
                 // Menu at a page's start goes to the rail, on the page's entry.
-                .onExitCommand(perform: shell.path(for: shell.section).isEmpty ? { railFocus = shell.section } : nil)
-            Rail(app: app, shell: shell, focus: $railFocus, title: title(_:), symbol: symbol(_:), leave: leaveRail)
+                .onExitCommand(perform: menuAtPageStart)
+            Rail(app: app, shell: shell, focus: $railFocus, title: title(_:), symbol: symbol(_:), leave: leaveRail,
+                 onMenu: menuOnRail)
                 .id(railMade)
                 .disabled(railHeld)
         }
@@ -66,6 +70,7 @@ struct ShellView: View {
         .onChange(of: shell.path(for: shell.section)) { _, _ in holdRail(for: .seconds(2)) }
         // Coming to the rail from the page, the focus lands on the page's entry.
         .onChange(of: railFocus) { before, now in
+            if now == nil { railByMenu = false }
             if before == nil, let now, now != shell.section, shell.sections.contains(shell.section) {
                 railFocus = shell.section
             }
@@ -79,6 +84,22 @@ struct ShellView: View {
         stack(shell.section)
             .id(shell.section)
             .accessibilityIdentifier("shell.tab.\(shell.section.key)")
+    }
+
+    /// Menu at a page's start: the rail, on the page's entry; `nil` deeper
+    /// in, where the page's navigation goes back.
+    private var menuAtPageStart: (() -> Void)? {
+        guard shell.path(for: shell.section).isEmpty else { return nil }
+        return {
+            railByMenu = true
+            railFocus = shell.section
+        }
+    }
+
+    /// Menu on the rail: back to the page when Left opened it; `nil` when
+    /// Menu did, so tvOS leaves the app.
+    private var menuOnRail: (() -> Void)? {
+        railByMenu ? nil : { leaveRail() }
     }
 
     /// From the rail to the page chosen: the focus goes to the page's own
