@@ -96,10 +96,7 @@ function PlaylistView({ playlist: p }: { playlist: PlaylistDetail }) {
               {t("common:actions.play")}
             </Button>
             <ActionButton label={t("shuffle")} icon={<Shuffle className="size-5" />} onClick={() => playFrom(0, true)} disabled={items.length < 2} />
-            {items.length ? <PlayOn kind="item" iconOnly cast={() => ({ playlist_id: p.id })} /> : null}
-            {items.length > 1 ? (
-              <PlayOn kind="item" iconOnly label={t("shuffleOn")} icon={<Shuffle className="size-5" />} cast={() => ({ playlist_id: p.id, shuffle: true })} />
-            ) : null}
+            {items.length ? <PlayOn kind="item" iconOnly shuffles={items.length > 1} cast={() => ({ playlist_id: p.id })} /> : null}
             <ActionButton label={t("playlist.rename")} icon={<Pencil className="size-5" />} onClick={() => setRenaming(true)} />
             <ActionButton label={t("playlist.delete")} icon={<Trash2 className="size-5" />} className="hover:text-danger" onClick={() => setDeleting(true)} />
           </div>

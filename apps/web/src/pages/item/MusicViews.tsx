@@ -70,8 +70,7 @@ export function ArtistView({ item }: { item: ItemDetail }) {
               {t("common:actions.play")}
             </Button>
             <ActionButton label={t("shuffle")} icon={<Shuffle className="size-5" />} onClick={() => void play(item, { shuffle: true })} />
-            <PlayOn kind="item" iconOnly cast={() => ({ item_id: item.id })} />
-            <PlayOn kind="item" iconOnly label={t("shuffleOn")} icon={<Shuffle className="size-5" />} cast={() => ({ item_id: item.id, shuffle: true })} />
+            <PlayOn kind="item" iconOnly shuffles cast={() => ({ item_id: item.id })} />
             <MoreActions item={item} />
           </>
         }
@@ -148,12 +147,7 @@ export function AlbumView({ item, highlightId }: { item: ItemDetail; highlightId
               onClick={() => (list.length ? audio.playQueue(list, 0, { shuffle: true }) : void play(item, { shuffle: true }))}
               disabled={tracks.isSuccess && list.length === 0}
             />
-            {tracks.isSuccess && list.length === 0 ? null : (
-              <>
-                <PlayOn kind="item" iconOnly cast={() => ({ item_id: item.id })} />
-                <PlayOn kind="item" iconOnly label={t("shuffleOn")} icon={<Shuffle className="size-5" />} cast={() => ({ item_id: item.id, shuffle: true })} />
-              </>
-            )}
+            {tracks.isSuccess && list.length === 0 ? null : <PlayOn kind="item" iconOnly shuffles cast={() => ({ item_id: item.id })} />}
             <MoreActions item={item} />
           </>
         }

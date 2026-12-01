@@ -118,17 +118,10 @@ export function SeasonView({ item }: { item: ItemDetail }) {
             {(episodes.data?.length ?? 0) > 1 ? (
               <ActionButton label={t("shuffle")} icon={<Shuffle className="size-5" />} onClick={() => void shuffle(item)} />
             ) : null}
-            {/* The device plays the episode its own Play would. */}
-            {episodes.data?.length === 0 ? null : <PlayOn kind="item" iconOnly cast={() => ({ item_id: item.id })} />}
-            {(episodes.data?.length ?? 0) > 1 ? (
-              <PlayOn
-                kind="item"
-                iconOnly
-                label={t("shuffleOn")}
-                icon={<Shuffle className="size-5" />}
-                cast={() => ({ item_id: item.id, shuffle: true })}
-              />
-            ) : null}
+            {/* The device plays the episode its own Play would, or with Shuffle, as Shuffle does. */}
+            {episodes.data?.length === 0 ? null : (
+              <PlayOn kind="item" iconOnly shuffles={(episodes.data?.length ?? 0) > 1} cast={() => ({ item_id: item.id })} />
+            )}
             <MoreActions item={item} />
           </div>
           <Summary text={item.summary} />

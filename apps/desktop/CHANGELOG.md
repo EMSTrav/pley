@@ -23,6 +23,8 @@ describes how they are made.
 - The buttons beside Play, on a title's, a playlist's or a collection's
   page, are square icons, each named in a tip on hover; a title's come in
   this order: from the beginning, My List, Watched, Shuffle, then Play on….
+  Play on… has a Shuffle switch where the page has Shuffle, in place of a
+  Shuffle on… button of its own, as on Android.
 - The player shows how a video plays at the top right, as the other apps
   do. Its details color the way as the badge does and add this device's
   side: the picture, dropped frames and the display.
