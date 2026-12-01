@@ -38,8 +38,9 @@ struct ShellView: View {
     var body: some View {
         ZStack(alignment: .leading) {
             pages
-                // Room for the closed rail; pictures that ignore the safe area reach under it.
-                .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: Rail.inset) }
+                // Beside the closed rail, never under it: a navigation stack doesn't
+                // keep to a safe area made for it, so the room is padding.
+                .padding(.leading, Rail.pageStart)
                 .focusSection()
                 // Menu at a page's start goes to the rail, on the page's entry.
                 .onExitCommand(perform: shell.path(for: shell.section).isEmpty ? { railFocus = shell.section } : nil)
