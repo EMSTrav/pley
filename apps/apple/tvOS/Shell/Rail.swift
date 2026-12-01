@@ -17,6 +17,8 @@ struct Rail: View {
     var focus: FocusState<ShellSection?>.Binding
     let title: (ShellSection) -> String
     let symbol: (ShellSection) -> String
+    /// Puts the focus in the page: Select on an entry, or Right.
+    let leave: () -> Void
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -51,6 +53,8 @@ struct Rail: View {
         .frame(maxHeight: .infinity)
         .background(alignment: .leading) { backing }
         .focusSection()
+        // Right goes to the page, whatever is beside the entry.
+        .onMoveCommand { if $0 == .right { leave() } }
         // Coming to the rail, focus lands on the page's entry.
         .defaultFocus(focus, shell.section, priority: .userInitiated)
         .animation(Motion.animation(.easeOut(duration: 0.15), reduced: reduceMotion), value: open)
@@ -102,7 +106,7 @@ struct Rail: View {
         return Button {
             shell.select(section)
             // The page takes the focus, as a tab chosen does.
-            focus.wrappedValue = nil
+            leave()
         } label: {
             HStack(spacing: 24) {
                 Image(systemName: symbol(section))
