@@ -28,10 +28,11 @@ struct Rail: View {
     /// The closed rail's width from the screen's edge, and the open one's.
     static let closedWidth: CGFloat = 112
     static let openWidth: CGFloat = 400
-    /// Where the page starts, from the screen's edge: past the closed rail,
-    /// so the page's margin (`Metrics.gutter`) starts where the other TV
-    /// apps' does.
-    static let pageStart: CGFloat = 150
+    /// Where the page starts, past the screen's safe area (80 points on
+    /// Apple TV): beside the closed rail, so the page's margin
+    /// (`Metrics.gutter`) starts where the other TV apps' does, about 190
+    /// points from the screen's edge.
+    static let pageStart: CGFloat = 72
 
     private var open: Bool { focus.wrappedValue != nil }
 
