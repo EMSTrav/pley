@@ -83,6 +83,8 @@ struct PlayerControls: View {
         .onChange(of: focus) { _, _ in touch() }
         .task(id: "\(activity) \(shown) \(playing) \(target ?? -1)") { await hideLater() }
         .task(id: target) { await scrubLater() }
+        // Play/Pause first, never the scrubber, which takes the arrows for itself.
+        .defaultFocus($focus, .playPause)
         .onAppear { focus = .playPause }
         .sheet(isPresented: $details) {
             PlayerDetailsView(state: state).padding(60)
@@ -222,7 +224,6 @@ struct PlayerControls: View {
         .padding(.horizontal, 96)
         // Above the controls' row when they show.
         .padding(.bottom, shown ? 260 : 80)
-        .focusSection()
     }
 
     private func upNext(_ card: UpNextCard) -> some View {
@@ -435,6 +436,13 @@ struct PlayerControls: View {
             scrub(by: -Self.stepMs)
         case (true, .scrubber, .right):
             scrub(by: Self.stepMs)
+        case (true, .scrubber, .down):
+            // A view that takes the arrows takes them all, so the focus is moved
+            // from it here: down to Play/Pause, as the row is below it.
+            focus = .playPause
+            touch()
+        case (true, .scrubber, .up):
+            touch()
         default:
             touch()
         }
