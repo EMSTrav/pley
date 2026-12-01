@@ -8,6 +8,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Make a Mix, in a music library and on iPhone in Listen, picks up to five artists and
+  makes a playlist of their songs and those of the artists most like them, on a server
+  that makes mixes.
 - A music library's Library tab lists its albums as well as its artists: Artists or Albums,
   above the grid.
 - Apple TV's Home shows the backdrop of the title you rest on behind the page.

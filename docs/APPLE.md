@@ -449,6 +449,17 @@ behind it.
   track plays the album from it; the track playing shows a speaker in
   place of its number (VoiceOver says "playing" or "paused"), and
   choosing it pauses or plays on. [Music](#music) says how it plays.
+- **Make a Mix** (on iPhone, iPad and Mac; in a music library's toolbar,
+  and on iPhone beside New Playlist in Listen): up to five of the
+  library's artists, picked from all of them, which a search narrows,
+  each picked one a chip that puts it back; 25, 50 or 100 songs; and,
+  when an AI service makes the server's mixes, what the mix is for ("A
+  long drive at night"), the only words of it sent to the service. The
+  server mixes their songs with those of the artists most like them and
+  keeps the mix as one of the profile's playlists, which opens, with a
+  note saying its title and how many songs it holds. From Listen, with
+  several music libraries, the sheet picks the library too. A server
+  without mixes (`GET /api/mixes` answers `404`) doesn't offer it.
 - **Collections**: a library's collections in grids under their
   categories (Highlights, Other, Box sets, an administrator's own), in
   the order the server lists them (a server older than categories
@@ -468,8 +479,8 @@ behind it.
 - **Listen** (the iPhone's and Apple TV's tab, in place of Playlists):
   Recently Played, the albums of the profile's latest tracks in History,
   newest first, 12 at most; the profile's playlists, music and video
-  alike, a video one marked Video, with New Playlist first (and on
-  iPhone in the toolbar); Artists, the first music library's, the most
+  alike, a video one marked Video, with New Playlist and Make a Mix
+  first (New Playlist on iPhone in the toolbar too); Artists, the first music library's, the most
   recently played first, with See all opening the library; then each
   music library, opening its page. A part with nothing in it is left
   out. Audiobooks aren't there: the server gives Pley's apps no

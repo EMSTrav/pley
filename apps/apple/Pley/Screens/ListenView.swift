@@ -3,8 +3,8 @@ import PleyScreens
 import SwiftUI
 
 /// Listen, the iPhone's tab in place of Playlists (`ListenModel`): Recently
-/// Played, the playlists with New Playlist first (a video playlist marked
-/// Video), Artists, and the music libraries, each part left out while it
+/// Played, the playlists with New Playlist and Make a Mix first (a video
+/// playlist marked Video), Artists, and the music libraries, each part left out while it
 /// has nothing. The iPad's and the Mac's sidebar keep Playlists and the
 /// music libraries as rows of their own.
 struct ListenView: View {
@@ -13,6 +13,7 @@ struct ListenView: View {
     @ObservedObject private var playlists: PlaylistsModel
     private let layout = WideLayout()
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
+    @State private var mixing: MixRequest?
 
     init(app: AppModel) {
         self.app = app
@@ -35,6 +36,7 @@ struct ListenView: View {
                 }
             }
             // Read again each time it shows: plays and playlists change from other pages.
+            .sheet(item: $mixing) { request in MakeMixSheet(app: app, request: request) }
             .task(id: app.shell.libraries.map(\.id)) { await model.load() }
             .reloads(app) { await model.load() }
     }
@@ -71,7 +73,7 @@ struct ListenView: View {
         }
     }
 
-    /// The playlists, New Playlist first, in a row that scrolls sideways.
+    /// The playlists, New Playlist and Make a Mix first, in a row that scrolls sideways.
     private var playlistRow: some View {
         let gutter = Metrics.gutter(regular: layout.wide)
         return VStack(alignment: .leading, spacing: 10) {
@@ -85,20 +87,19 @@ struct ListenView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Metrics.tileSpacing) {
                     Button { playlists.new() } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: "plus").font(.title2)
-                            Text("New Playlist").font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
-                        }
-                        .foregroundStyle(.secondary)
-                        .frame(width: tileWidth, height: tileWidth)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
-                                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                        }
-                        .contentShape(Rectangle())
+                        actionTile(localized("New Playlist"), symbol: "plus")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("listen.newPlaylist")
+                    if let mixes = model.mixes, let first = model.libraries.first {
+                        Button {
+                            mixing = MixRequest(info: mixes, libraryId: first.id, libraries: model.libraries)
+                        } label: {
+                            actionTile(localized("Make a Mix"), symbol: "waveform")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("listen.mix")
+                    }
                     ForEach(playlists.cards) { card in
                         PlaylistTile(app: app, card: card, width: tileWidth, marksVideo: true) {
                             app.shell.open(.playlist(card.id))
@@ -110,6 +111,21 @@ struct ListenView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("listen.playlists")
+    }
+
+    /// A tile that does something rather than opens something: dashed, its symbol over its words.
+    private func actionTile(_ title: String, symbol: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.title2)
+            Text(title).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(.secondary)
+        .frame(width: tileWidth, height: tileWidth)
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
+                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+        }
+        .contentShape(Rectangle())
     }
 
     /// The music libraries, each opening its own page.

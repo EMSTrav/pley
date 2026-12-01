@@ -9,8 +9,9 @@ import PleyNetwork
 /// view it was left in on this device, or on the view See all asks for. A
 /// tab reads only once shown. Save as… keeps the Library tab's filters and
 /// order as a smart playlist. A music library's Library tab lists its
-/// artists or its albums (`kind=album`); a server older than albums keeps
-/// to artists.
+/// artists or its albums (`kind=album`), and Make a Mix is offered on it
+/// while the server makes mixes (`GET /api/mixes`); a server older than
+/// either keeps to artists and offers no mix.
 /// The Library tab's grid reads 100 titles at a time (`LibraryGrid`); sorted
 /// by title with more than 30 and at most 2,000 titles it reads them all
 /// for the A to Z (`alpha`).
@@ -41,6 +42,8 @@ public final class LibraryModel: ObservableObject {
     @Published public private(set) var grid: LibraryGrid?
     /// The A to Z, when the listing has one.
     @Published public private(set) var alpha: AlphaIndex?
+    /// What making a mix offers; `nil` when the server makes none, or for a library other than music.
+    @Published public private(set) var mixes: MixInfo?
     /// Whether the server lists a music library's albums: an older one
     /// answers `kind=album` with the artists, and Artists/Albums goes.
     @Published public private(set) var listsAlbums = true
@@ -104,6 +107,13 @@ public final class LibraryModel: ObservableObject {
             collections.kind = library.kind
             state = .loaded
             notice = nil
+            // Whether Make a Mix is offered (a server without mixes answers 404), beside the listing.
+            if library.kind == .music, !app.offline, mixes == nil {
+                Task { [weak self] in
+                    let info = try? await api.mixInfo()
+                    self?.mixes = info
+                }
+            }
             // The genres and years to filter by; without them the menus offer watched only.
             if library.kind != .music, !app.offline, let filters = try? await api.libraryFilters(libraryId) {
                 self.filters = filters
