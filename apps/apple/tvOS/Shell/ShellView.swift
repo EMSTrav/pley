@@ -80,9 +80,9 @@ struct ShellView: View {
     /// first place (its Play, its first tile), not left wherever the
     /// focus engine finds nothing to the right.
     private func leaveRail() {
-        railFocus = nil
         Task { @MainActor in
-            // After the page chosen is in front.
+            // After the page chosen is in front. The rail never lets go of
+            // the focus itself: let go, tvOS would find its place again.
             await Task.yield()
             resetFocus(in: pagesScope)
         }
