@@ -57,8 +57,6 @@ struct Rail: View {
         .background(alignment: .leading) { backing }
         .focusSection()
         .focusScope(railScope)
-        // Right goes to the page, whatever is beside the entry.
-        .onMoveCommand { if $0 == .right { leave() } }
         .animation(Motion.animation(.easeOut(duration: 0.15), reduced: reduceMotion), value: open)
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
@@ -123,7 +121,6 @@ struct Rail: View {
         }
         .buttonStyle(RailEntryStyle(selected: selected, open: open))
         .focused(focus, equals: section)
-        // Coming to the rail, the focus lands on the page's entry.
         .prefersDefaultFocus(selected, in: railScope)
         .accessibilityLabel(title(section))
         .accessibilityAddTraits(selected ? .isSelected : [])

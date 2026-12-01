@@ -96,8 +96,9 @@ in to another server starts every section again at Home.
   a page's start, it opens over the page with their names, the focus on
   the page's entry. The page's entry is in the accent on a faint fill
   with a bar at its edge, the focused one filled with the accent; Select
-  opens its page, and each entry keeps its page and its navigation while
-  another shows. Menu goes back through a page's navigation, then to the
+  opens its page and puts the focus in it, and each entry keeps its
+  navigation while another shows. As the app starts, the focus is the
+  page's, not the rail's. Menu goes back through a page's navigation, then to the
   rail, then out of the app. The focus is the other TV apps' too: a
   tile, or a person's round photo, has a ring in the accent around it,
   not tvOS's lift; Play and Resume are filled with the accent, the other
