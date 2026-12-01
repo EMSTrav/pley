@@ -41,10 +41,15 @@ describes how they are made.
 
 ### Fixed
 
-- macOS no longer says Pley is damaged when it is opened after it is
-  downloaded; it asks once, under Privacy & Security, to open it anyway.
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
+
+## [0.1.12] - 2026-12-01
+
+### Fixed
+
+- macOS no longer says Pley is damaged when it is opened after it is
+  downloaded; it asks once, under Privacy & Security, to open it anyway.
 
 ## [0.1.11] - 2026-11-28
 
@@ -202,7 +207,8 @@ On a Mac:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-28...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-01...HEAD
+[0.1.12]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.11]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
 [0.1.10]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
 [0.1.9]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-25

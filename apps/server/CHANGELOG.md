@@ -18,13 +18,6 @@ describes how they are made.
 - A show's and a season's page in the web app have Play from the beginning,
   which plays their first episode from its start, and an episode's page
   always has it too.
-- The dashboard shows the quality a transcode's HDR is tone mapped at
-  (high, balanced or fast).
-- Rockchip boards in Docker can tone map HDR on their Mali GPU with
-  `compose.mali.yaml`, which hands Pley the system's own Mali driver. It
-  stays off unless turned on (`deploy/docker/README.md` says why), and
-  the log says what is missing where the GPU is there but OpenCL doesn't
-  work with it.
 
 ### Changed
 
@@ -47,6 +40,26 @@ describes how they are made.
   subtitles, what a remote did, what failed) over the picture, at the top,
   not in the corner over its controls. Its menus open over Up Next, and
   the shade behind its controls fades more softly into the picture.
+
+### Fixed
+
+- The TV on a show's placeholder picture has its antenna standing on the
+  screen, not floating just above it.
+
+## [0.1.20] - 2026-12-01
+
+### Added
+
+- The dashboard shows the quality a transcode's HDR is tone mapped at
+  (high, balanced or fast).
+- Rockchip boards in Docker can tone map HDR on their Mali GPU with
+  `compose.mali.yaml`, which hands Pley the system's own Mali driver. It
+  stays off unless turned on (`deploy/docker/README.md` says why), and
+  the log says what is missing where the GPU is there but OpenCL doesn't
+  work with it.
+
+### Changed
+
 - Where Rockchip's MPP can't read the device tree, the log's warning names
   the Docker option that is missing: `systempaths=unconfined` where Docker
   hides it, `apparmor=unconfined` where AppArmor refuses it.
@@ -80,8 +93,6 @@ describes how they are made.
   address is opened several times in a row in one browser: each page the
   browser kept for Back held one of the six connections it opens to a
   server.
-- The TV on a show's placeholder picture has its antenna standing on the
-  screen, not floating just above it.
 - A software transcode at 50 or 60 frames a second starts quickly on a
   small computer.
 - A transcode tone mapping HDR on the GPU goes back to its best quality
@@ -1435,7 +1446,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-28...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-01...HEAD
+[0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
 [0.1.18]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
 [0.1.17]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-25
