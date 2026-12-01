@@ -22,12 +22,13 @@ struct ShellView: View {
     @ObservedObject private var shell: ShellModel
     /// The rail's entry with the focus; `nil` while the page has it.
     @FocusState private var railFocus: ShellSection?
-    /// The entries opened since the shell started: each keeps its page and
-    /// its navigation while another shows, as tabs do.
-    @State private var opened: [ShellSection] = []
-    /// The pages' focus scope: leaving the rail puts the focus in it.
-    @Namespace private var pagesScope
-    @Environment(\.resetFocus) private var resetFocus
+    /// The rail can't take the focus for a moment: at start, so the page
+    /// has it once it shows, and after an entry is chosen, so the focus
+    /// goes to its page (tvOS moves it off what can't have it).
+    @State private var railHeld = true
+    @State private var holdTask: Task<Void, Never>?
+    /// Made anew to hold it: the focus can't stay on a rail that is gone.
+    @State private var railMade = 0
 
     init(app: AppModel) {
         self.app = app
@@ -40,10 +41,11 @@ struct ShellView: View {
                 // Room for the closed rail; pictures that ignore the safe area reach under it.
                 .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: Rail.inset) }
                 .focusSection()
-                .focusScope(pagesScope)
                 // Menu at a page's start goes to the rail, on the page's entry.
                 .onExitCommand(perform: shell.path(for: shell.section).isEmpty ? { railFocus = shell.section } : nil)
             Rail(app: app, shell: shell, focus: $railFocus, title: title(_:), symbol: symbol(_:), leave: leaveRail)
+                .id(railMade)
+                .disabled(railHeld)
         }
         // Only while music has a queue: a handler here, even one that does
         // nothing, keeps Play/Pause from a video's tile.
@@ -56,40 +58,40 @@ struct ShellView: View {
             ShellSheet(app: app, sheet: sheet)
         }
         .accessibilityHidden(app.player != nil || app.livePlayer != nil)
-        .onAppear { open(shell.section) }
-        .onChange(of: shell.section) { _, section in open(section) }
-        .onChange(of: shell.sections) { _, _ in opened.removeAll { !shell.shows($0) } }
-    }
-
-    /// Every entry opened, the one showing in front; the others stay as
-    /// they were, out of sight and out of the focus's way.
-    private var pages: some View {
-        ZStack {
-            ForEach(opened, id: \.self) { section in
-                let showing = section == shell.section
-                stack(section)
-                    .opacity(showing ? 1 : 0)
-                    .disabled(!showing)
-                    .accessibilityHidden(!showing)
-                    .accessibilityIdentifier("shell.tab.\(section.key)")
+        .onAppear { holdRail(for: .seconds(2)) }
+        // Coming to the rail from the page, the focus lands on the page's entry.
+        .onChange(of: railFocus) { before, now in
+            if before == nil, let now, now != shell.section, shell.sections.contains(shell.section) {
+                railFocus = shell.section
             }
         }
     }
 
-    /// From the rail to the page showing: the focus goes to the page's own
-    /// first place (its Play, its first tile), not left wherever the
-    /// focus engine finds nothing to the right.
-    private func leaveRail() {
-        Task { @MainActor in
-            // After the page chosen is in front. The rail never lets go of
-            // the focus itself: let go, tvOS would find its place again.
-            await Task.yield()
-            resetFocus(in: pagesScope)
-        }
+    /// The page showing, alone: a page kept out of sight while another
+    /// shows can't take the focus again once it is shown (tvOS). Each
+    /// entry's navigation is the shell's, so it comes back as it was left.
+    private var pages: some View {
+        stack(shell.section)
+            .id(shell.section)
+            .accessibilityIdentifier("shell.tab.\(shell.section.key)")
     }
 
-    private func open(_ section: ShellSection) {
-        if !opened.contains(section) { opened.append(section) }
+    /// From the rail to the page chosen: the focus goes to the page's own
+    /// first place (its Play, its first tile).
+    private func leaveRail() {
+        holdRail(for: .milliseconds(800))
+    }
+
+    /// Keeps the focus off the rail for `time`: tvOS moves it into the page.
+    private func holdRail(for time: Duration) {
+        railHeld = true
+        railMade &+= 1
+        holdTask?.cancel()
+        holdTask = Task { @MainActor in
+            try? await Task.sleep(for: time)
+            guard !Task.isCancelled else { return }
+            railHeld = false
+        }
     }
 
     /// `section`'s navigation: its start, with the pages opened from it on top.
