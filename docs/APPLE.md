@@ -259,7 +259,12 @@ behind it.
   its place (in a library's own section, that library's section).
   **Recommended** (its rows: Continue Watching, then the
   collections administrators put there), **Library** (every title, in a
-  grid) and **Collections** (not for music). The grid reads 100 titles
+  grid) and **Collections** (not for music). A music library's Library
+  tab lists its **Artists** or its **Albums** (each with its artist
+  under it), chosen above the grid and kept with the sort; albums sort by
+  title, year, date added, your rating or last played. A server that
+  doesn't list a library's albums (`kind=album`, docs/API.md) answers
+  with its artists, and the choice goes. The grid reads 100 titles
   at a time, the page showing and the next once it is 70 % through, keeps at most 2,000
   titles, and lets go of the pages furthest away. **Sort** offers the
   library's sorts (title, year, date added, rating, your rating, release
