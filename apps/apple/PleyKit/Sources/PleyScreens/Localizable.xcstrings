@@ -4455,35 +4455,6 @@
         }
       }
     },
-    "Libraries" : {
-      "comment" : "A section.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliotecas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bibliothèques"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "媒体库"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "媒體庫"
-          }
-        }
-      }
-    },
     "Libraries are in the server's order" : {
       "comment" : "Toast after Use the server's order.",
       "localizations" : {
@@ -4538,35 +4509,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "媒體庫"
-          }
-        }
-      }
-    },
-    "Listen" : {
-      "comment" : "The iPhone's tab for music and playlists, in place of Playlists.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escuchar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Écouter"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收听"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收聽"
           }
         }
       }
@@ -6974,35 +6916,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在網頁端 Pley 的「設定 → 伺服器」中設定。"
-          }
-        }
-      }
-    },
-    "Settings" : {
-      "comment" : "A section.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paramètres"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定"
           }
         }
       }
