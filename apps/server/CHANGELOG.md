@@ -9,6 +9,16 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Fixed
+
+- A Live TV channel whose 4K picture the browser can't play plays at 1080p
+  instead of stopping.
+- The dashboard lists Live TV's channels among the transcoder's jobs, and
+  Live TV's Watching now says when a channel is scaled down
+  ("2160p HEVC → 1080p H.264").
+- The note under Settings → Live TV → Transcoded channels says that H.264
+  channels taller than the setting are scaled down too.
+
 ## [0.1.20] - 2026-12-01
 
 ### Added
