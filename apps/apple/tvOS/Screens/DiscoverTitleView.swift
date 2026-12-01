@@ -86,7 +86,7 @@ struct DiscoverTitleView: View {
     @ViewBuilder private func backdrop(_ page: DiscoverTitlePage) -> some View {
         if let path = page.backdropPath {
             ServerImage(app: app, paths: [path], width: 1920, symbol: nil, limit: ImageLoader.deviceBackdropLimit)
-                .frame(width: 1920, height: 1080)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .overlay {
                     LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear],

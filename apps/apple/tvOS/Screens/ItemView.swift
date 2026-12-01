@@ -86,7 +86,7 @@ struct ItemView: View {
     /// The backdrop behind the whole page, darkened towards the text.
     private func backdrop(_ page: ItemPage) -> some View {
         ServerImage(app: app, paths: page.backdrops, width: 1920, symbol: nil, limit: ImageLoader.deviceBackdropLimit)
-            .frame(width: 1920, height: 1080)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .overlay {
                 LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear],
