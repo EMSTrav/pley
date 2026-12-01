@@ -21,6 +21,9 @@ struct Rail: View {
     let leave: () -> Void
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The rail's own focus scope: the page's entry is where the focus
+    /// lands in it, and nowhere else on the screen.
+    @Namespace private var railScope
 
     /// The closed rail's width from the screen's edge, and the open one's.
     static let closedWidth: CGFloat = 112
@@ -53,10 +56,9 @@ struct Rail: View {
         .frame(maxHeight: .infinity)
         .background(alignment: .leading) { backing }
         .focusSection()
+        .focusScope(railScope)
         // Right goes to the page, whatever is beside the entry.
         .onMoveCommand { if $0 == .right { leave() } }
-        // Coming to the rail, focus lands on the page's entry.
-        .defaultFocus(focus, shell.section, priority: .userInitiated)
         .animation(Motion.animation(.easeOut(duration: 0.15), reduced: reduceMotion), value: open)
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
@@ -121,6 +123,8 @@ struct Rail: View {
         }
         .buttonStyle(RailEntryStyle(selected: selected, open: open))
         .focused(focus, equals: section)
+        // Coming to the rail, the focus lands on the page's entry.
+        .prefersDefaultFocus(selected, in: railScope)
         .accessibilityLabel(title(section))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("shell.tab.button.\(section.key)")
