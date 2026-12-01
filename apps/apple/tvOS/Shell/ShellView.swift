@@ -25,6 +25,9 @@ struct ShellView: View {
     /// The entries opened since the shell started: each keeps its page and
     /// its navigation while another shows, as tabs do.
     @State private var opened: [ShellSection] = []
+    /// The pages' focus scope: leaving the rail puts the focus in it.
+    @Namespace private var pagesScope
+    @Environment(\.resetFocus) private var resetFocus
 
     init(app: AppModel) {
         self.app = app
@@ -37,9 +40,10 @@ struct ShellView: View {
                 // Room for the closed rail; pictures that ignore the safe area reach under it.
                 .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: Rail.inset) }
                 .focusSection()
+                .focusScope(pagesScope)
                 // Menu at a page's start goes to the rail, on the page's entry.
                 .onExitCommand(perform: shell.path(for: shell.section).isEmpty ? { railFocus = shell.section } : nil)
-            Rail(app: app, shell: shell, focus: $railFocus, title: title(_:), symbol: symbol(_:))
+            Rail(app: app, shell: shell, focus: $railFocus, title: title(_:), symbol: symbol(_:), leave: leaveRail)
         }
         // Only while music has a queue: a handler here, even one that does
         // nothing, keeps Play/Pause from a video's tile.
@@ -69,6 +73,18 @@ struct ShellView: View {
                     .accessibilityHidden(!showing)
                     .accessibilityIdentifier("shell.tab.\(section.key)")
             }
+        }
+    }
+
+    /// From the rail to the page showing: the focus goes to the page's own
+    /// first place (its Play, its first tile), not left wherever the
+    /// focus engine finds nothing to the right.
+    private func leaveRail() {
+        railFocus = nil
+        Task { @MainActor in
+            // After the page chosen is in front.
+            await Task.yield()
+            resetFocus(in: pagesScope)
         }
     }
 
