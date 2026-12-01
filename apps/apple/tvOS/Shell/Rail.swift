@@ -17,8 +17,11 @@ struct Rail: View {
     var focus: FocusState<ShellSection?>.Binding
     let title: (ShellSection) -> String
     let symbol: (ShellSection) -> String
-    /// Puts the focus in the page: Select on an entry, or Right.
+    /// Puts the focus in the page: Select on an entry.
     let leave: () -> Void
+    /// Menu on the rail, when Left opened it: back to the page. `nil`
+    /// leaves Menu to tvOS, which leaves the app.
+    let onMenu: (() -> Void)?
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The rail's own focus scope: the page's entry is where the focus
@@ -59,6 +62,7 @@ struct Rail: View {
         .background(alignment: .leading) { backing }
         .focusSection()
         .focusScope(railScope)
+        .onExitCommand(perform: onMenu)
         .animation(Motion.animation(.easeOut(duration: 0.15), reduced: reduceMotion), value: open)
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
@@ -86,15 +90,9 @@ struct Rail: View {
         Button {
             app.showProfiles()
         } label: {
-            HStack(spacing: 20) {
-                AvatarView(app: app, name: app.user?.name ?? "", path: app.user?.avatarUrl,
-                           color: app.user?.avatarColor, size: 52)
-                if open {
-                    Text(app.user?.name ?? "")
-                        .font(.callout.weight(.semibold))
-                        .lineLimit(1)
-                }
-            }
+            AvatarView(app: app, name: app.user?.name ?? "", path: app.user?.avatarUrl,
+                       color: app.user?.avatarColor, size: 52)
+                .overlay(alignment: .leading) { name(app.user?.name ?? "", bold: true) }
         }
         .buttonStyle(RailEntryStyle(selected: false, open: open))
         .focused(focus, equals: .me)
@@ -110,16 +108,10 @@ struct Rail: View {
             // The page takes the focus, as a tab chosen does.
             leave()
         } label: {
-            HStack(spacing: 24) {
-                Image(systemName: symbol(section))
-                    .font(.system(size: 30, weight: .medium))
-                    .frame(width: 52)
-                if open {
-                    Text(title(section))
-                        .font(.callout.weight(selected ? .semibold : .regular))
-                        .lineLimit(1)
-                }
-            }
+            Image(systemName: symbol(section))
+                .font(.system(size: 30, weight: .medium))
+                .frame(width: 52)
+                .overlay(alignment: .leading) { name(title(section), bold: selected) }
         }
         .buttonStyle(RailEntryStyle(selected: selected, open: open))
         .focused(focus, equals: section)
@@ -128,6 +120,24 @@ struct Rail: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("shell.tab.button.\(section.key)")
     }
+}
+
+extension Rail {
+    /// An entry's name, open, beside its symbol: drawn past the entry's own
+    /// frame, which stays as narrow as the closed rail, so what the page
+    /// has at its left is still to the right of every entry for the focus.
+    @ViewBuilder func name(_ text: String, bold: Bool) -> some View {
+        if open {
+            Text(text)
+                .font(.callout.weight(bold ? .semibold : .regular))
+                .lineLimit(1)
+                .fixedSize()
+                .offset(x: 52 + Self.nameGap)
+        }
+    }
+
+    /// Between the symbol's frame and its name, the entry's own edge included.
+    static let nameGap: CGFloat = 40
 }
 
 /// A rail entry's look: its symbol alone, centered, while the rail is
@@ -151,11 +161,14 @@ private struct RailEntryStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .foregroundStyle(focused ? palette[.accentFg] : selected ? palette[.accent] : palette[.muted])
-                .padding(.horizontal, open ? 6 : 0)
-                .frame(width: open ? Rail.openWidth - 48 : Rail.closedWidth - 48, height: 64,
-                       alignment: open ? .leading : .center)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(focused ? palette[.accent] : selected ? palette[.accent].opacity(0.14) : .clear))
+                // The focus's frame is the closed rail's, open or not; the fill
+                // reaches under the name while open.
+                .frame(width: Rail.closedWidth - 48, height: 64)
+                .background(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(focused ? palette[.accent] : selected ? palette[.accent].opacity(0.14) : .clear)
+                        .frame(width: open ? Rail.openWidth - 48 : Rail.closedWidth - 48)
+                }
                 .overlay(alignment: .leading) {
                     if selected && !focused {
                         Capsule().fill(palette[.accent]).frame(width: 5, height: 34).offset(x: -14)

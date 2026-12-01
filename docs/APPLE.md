@@ -99,7 +99,7 @@ in to another server starts every section again at Home.
   opens its page and puts the focus in it, and each entry keeps its
   navigation while another shows. As the app starts, the focus is the
   page's, not the rail's. Menu goes back through a page's navigation, then to the
-  rail, then out of the app. The focus is the other TV apps' too: a
+  rail, then out of the app; opened with Left instead, Menu closes the rail, back to the page, and Right always goes to the page. The focus is the other TV apps' too: a
   tile, or a person's round photo, has a ring in the accent around it,
   not tvOS's lift; Play and Resume are filled with the accent, the other
   buttons are squares outlined in the theme's border that fill with the
