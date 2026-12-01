@@ -23,8 +23,9 @@ struct ShellView: View {
     /// The rail's entry with the focus; `nil` while the page has it.
     @FocusState private var railFocus: ShellSection?
     /// The rail can't take the focus for a moment: at start, so the page
-    /// has it once it shows, and after an entry is chosen, so the focus
-    /// goes to its page (tvOS moves it off what can't have it).
+    /// has it once it shows, after an entry is chosen, so the focus goes
+    /// to its page, and as a page is pushed or popped (tvOS moves it off
+    /// what can't have it).
     @State private var railHeld = true
     @State private var holdTask: Task<Void, Never>?
     /// Made anew to hold it: the focus can't stay on a rail that is gone.
@@ -60,6 +61,9 @@ struct ShellView: View {
         }
         .accessibilityHidden(app.player != nil || app.livePlayer != nil)
         .onAppear { holdRail(for: .seconds(2)) }
+        // A page pushed or popped (Go to show, Back) has nothing to focus
+        // while it loads: the rail, out of reach meanwhile, can't take it.
+        .onChange(of: shell.path(for: shell.section)) { _, _ in holdRail(for: .seconds(2)) }
         // Coming to the rail from the page, the focus lands on the page's entry.
         .onChange(of: railFocus) { before, now in
             if before == nil, let now, now != shell.section, shell.sections.contains(shell.section) {
