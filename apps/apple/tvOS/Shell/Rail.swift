@@ -26,13 +26,14 @@ struct Rail: View {
     @Namespace private var railScope
 
     /// The closed rail's width from the screen's edge, and the open one's.
-    static let closedWidth: CGFloat = 112
+    static let closedWidth: CGFloat = 140
     static let openWidth: CGFloat = 400
     /// Where the page starts, past the screen's safe area (80 points on
-    /// Apple TV): beside the closed rail, so the page's margin
-    /// (`Metrics.gutter`) starts where the other TV apps' does, about 190
-    /// points from the screen's edge.
-    static let pageStart: CGFloat = 72
+    /// Apple TV): right at the closed rail's edge, so no band of the
+    /// page's color shows between them, and the page's margin
+    /// (`Metrics.gutter`) starts about 180 points from the screen's edge,
+    /// near the other TV apps'.
+    static let pageStart: CGFloat = closedWidth - 80
 
     private var open: Bool { focus.wrappedValue != nil }
 
@@ -151,7 +152,8 @@ private struct RailEntryStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(focused ? palette[.accentFg] : selected ? palette[.accent] : palette[.muted])
                 .padding(.horizontal, open ? 6 : 0)
-                .frame(width: open ? Rail.openWidth - 48 : 64, height: 64, alignment: .leading)
+                .frame(width: open ? Rail.openWidth - 48 : Rail.closedWidth - 48, height: 64,
+                       alignment: open ? .leading : .center)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(focused ? palette[.accent] : selected ? palette[.accent].opacity(0.14) : .clear))
                 .overlay(alignment: .leading) {
