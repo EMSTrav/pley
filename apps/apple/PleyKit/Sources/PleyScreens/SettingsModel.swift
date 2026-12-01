@@ -39,8 +39,6 @@ public final class SettingsModel: ObservableObject {
     @Published public private(set) var qualityOther: String?
     @Published public private(set) var qualityCellular: String?
     @Published public private(set) var autoplayNext: Bool
-    /// Apple TV: Apple's own player controls in place of Pley's.
-    @Published public private(set) var systemPlayerControls: Bool
     @Published public private(set) var subtitles: SubtitleOverrides
     @Published public private(set) var gridDensity: GridDensity
     @Published public private(set) var privateSignIn: Bool
@@ -60,7 +58,6 @@ public final class SettingsModel: ObservableObject {
         qualityOther = settings.quality(cellular: false)
         qualityCellular = settings.quality(cellular: true)
         autoplayNext = settings.autoplayNext
-        systemPlayerControls = settings.systemPlayerControls
         subtitles = settings.subtitles
         gridDensity = settings.gridDensity
         privateSignIn = settings.privateSignIn
@@ -105,11 +102,6 @@ public final class SettingsModel: ObservableObject {
     public func setAutoplayNext(_ on: Bool) {
         settings.autoplayNext = on
         autoplayNext = on
-    }
-
-    public func setSystemPlayerControls(_ on: Bool) {
-        settings.systemPlayerControls = on
-        systemPlayerControls = on
     }
 
     // MARK: Subtitles

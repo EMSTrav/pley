@@ -162,12 +162,6 @@ struct SettingsView: View {
                        id: "settings.autoplay",
                        choices: [SettingChoice(true, localized("On")), SettingChoice(false, localized("Off"))],
                        selected: settings.autoplayNext) { settings.setAutoplayNext($0) }
-            // Pley's own controls, as the other TV apps', unless Apple's are wanted.
-            SettingRow(title: localized("Apple's player controls"),
-                       value: settings.systemPlayerControls ? localized("On") : localized("Off"),
-                       id: "settings.systemPlayerControls",
-                       choices: [SettingChoice(true, localized("On")), SettingChoice(false, localized("Off"))],
-                       selected: settings.systemPlayerControls) { settings.setSystemPlayerControls($0) }
         }
     }
 

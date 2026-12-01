@@ -377,9 +377,7 @@ behind it.
     data" on a device with mobile data): Automatic, Original or a quality,
     the one each playback starts with ([Quality](#quality)); and Play the
     next episode automatically (on by default), which off leaves Up
-    Next's card without its countdown. On Apple TV also Apple's player
-    controls (off by default), the system player's own controls in place
-    of Pley's ([The player on each device](#the-player-on-each-device)).
+    Next's card without its countdown.
   - **Subtitles**: Size (System, 75 % to 200 %), Background (System,
     None, Dark box), Font (System, Sans serif, Serif, Monospaced, and
     Casual where the device has it) and Position (Bottom, or raised 5, 10
@@ -1168,10 +1166,8 @@ the playback's state.
   restore button brings the player back, where it was, and its ✕ ends
   the playback, as closing the player does. Leaving the app without
   Picture in Picture pauses, as before.
-- **Apple TV**: from the transport bar's button, with Apple's player
-  controls (Settings → Playback); Pley's own controls have none. Pley
-  shows behind, and the window's buttons bring the player back or end
-  the playback.
+- **Apple TV**: from the transport bar's button; Pley shows behind, and
+  the window's buttons bring the player back or end the playback.
 - **Mac**: from the controls' button; the window stays open, and
   restoring brings it to the front.
 
@@ -1439,37 +1435,24 @@ are drawn by the app in the player's content overlay, under the controls
   After its 8 seconds, Skip shows with Options: for 3 seconds after a tap
   on the video, and while paused.
   Picture in Picture is the system's button.
-- **Apple TV**: full screen, with Pley's own controls over the video, as
-  the other TV apps draw theirs: the title and what plays (an episode's
-  label) at the top left, how it plays ("Direct play") and the time at
-  the top right, the scrubber with the time played and the time left,
-  and a row of round buttons: Episodes (the season's episodes or the
-  queue, with Shuffle) and Chapters at the left, Previous, Play or Pause
-  and Next in the middle, and Subtitles (the tracks, Find Subtitles…,
-  Subtitle sync and Subtitle style), Audio, Quality, Speed and Details
-  at the right, each menu's choice in use checked. Hidden, Select, Up or
-  Down shows them on Play/Pause, and Left and Right seek 10 seconds at
-  once and show them on the scrubber; there Left and Right move where it
-  goes, 10 seconds a press, and Select goes there, as the scrubber does
-  by itself 5 seconds after the last press. They hide 5 seconds after
-  the last press while it plays, and stay while paused. Play/Pause plays
-  and pauses from anywhere. Menu lets a scrub go, then hides the
-  controls, then closes the player. Skip Intro, Skip Credits and Up Next
-  ("Play Next (8)", Cancel) show over the video at the bottom right; in
-  its first 8 seconds Skip takes the focus, so Select skips, then it
-  shows only with the controls, and Up Next's buttons take the focus
-  while the controls are hidden. The player's notices ("Reconnecting…",
-  "Playing from …") show at the top for 4 seconds without taking the
-  focus. Settings → Playback → Apple's player controls gives the
-  system's player its own controls back instead: Quality, Subtitles,
-  Speed and Audio in its transport bar, Details in its info panel (swipe
-  down), Skip and Up Next as its contextual buttons, the chapters as its
-  markers with their pictures, the Siri Remote's touch surface to scrub,
-  and Picture in Picture from its button; Menu then closes the player
-  when the transport bar isn't showing. Apple TV's player doesn't say
-  where the video shows: the subtitles go on the picture's size fitted
-  to the screen. The display's frame rate and dynamic range follow the
-  video when the Apple TV is set to match content.
+- **Apple TV**: full screen, with Quality, Subtitles, Speed
+  and Audio in the transport bar (Subtitles holding Subtitle sync, which
+  stays open while it moves, Subtitle style and Find Subtitles…) and a Details tab in the info panel (swipe down). Apple TV's
+  player doesn't say where the video shows: the subtitles go on the
+  picture's size fitted to the screen. Skip Intro, Skip
+  Credits and Up Next ("Play Next (8)", Cancel) are the player's own
+  contextual buttons, and the chapters its chapter markers, with their
+  pictures. In its 8 seconds Skip is the one contextual button, with the
+  focus, so Select skips; then it goes, and the focus goes back to the
+  video, so Select, the arrows and the rest act as they do with nothing on
+  screen. After them it comes back as the transport bar shows (the
+  player's delegate is told) and goes as it hides. The system's player
+  places the focus when the transport bar shows; Up reaches the
+  contextual button. The player's notices ("Reconnecting…", "Playing from …")
+  show at the top for 4 seconds, as on the other devices, without taking
+  the focus. Menu closes the player when the transport bar isn't showing.
+  The display's frame rate and dynamic range follow the video when the
+  Apple TV is set to match content.
 - **Mac**: a window of its own per playback, opened from the item's page;
   closing the window ends the session, and starting another playback
   closes it. The controls float over the picture, with Quality, Audio,

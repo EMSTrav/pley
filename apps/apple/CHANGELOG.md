@@ -8,9 +8,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Apple TV's player has Pley's own controls, as the other TV apps do, with Episodes, Chapters,
-  Previous, Next and the menus in a row under the scrubber; Settings → Playback → Apple's
-  player controls brings back Apple's.
 - Themes: Settings → Appearance picks one of the nine themes and an accent over it, kept for
   each profile on this device.
 - Shows and seasons have a Shuffle button, which plays their episodes in a random order, each
