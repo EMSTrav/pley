@@ -13,6 +13,11 @@ describes how they are made.
 
 - A music library's Library tab lists its albums as well as its artists.
 
+### Changed
+
+- On Rockchip boards whose Mali GPU tone maps HDR (`compose.mali.yaml`),
+  transcodes of HDR take less of the processor.
+
 ### Fixed
 
 - A music library's artists sorted by last played are in the order they
@@ -21,6 +26,8 @@ describes how they are made.
   picture, instead of stopping.
 - The dashboard lists Live TV channels among the transcoder's jobs, and
   Watching now says when a channel is scaled down.
+- The transcoder's log names the tone mapper that runs, `tonemapx` and
+  Quick Sync's scaler included.
 
 ## [0.1.20] - 2026-12-01
 
