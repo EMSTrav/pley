@@ -9,8 +9,14 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- A music library's Library tab lists its albums as well as its artists.
+
 ### Fixed
 
+- A music library's artists sorted by last played are in the order they
+  were played.
 - Live TV plays at 1080p in a browser that can't play a channel's 4K
   picture, instead of stopping.
 - The dashboard lists Live TV channels among the transcoder's jobs, and
