@@ -1170,7 +1170,9 @@ impl Tuners {
             match self.transcoder.live_playlist(&job).await {
                 Ok(text) => {
                     tuner.state.lock().transcoding = true;
-                    return Ok(text);
+                    // A job of its own names its segments as the channel's own
+                    // job does: their addresses say which ([`tagged`]).
+                    return Ok(if asked.is_some() { tagged(&text, &job) } else { text });
                 }
                 Err(err) if err.is_job_gone() && attempt == 0 => {
                     // The transcoder restarted, or gave up on it: once more.
@@ -1427,6 +1429,24 @@ fn is_segment_name(name: &str) -> bool {
     name.strip_prefix('s')
         .and_then(|n| n.strip_suffix(".ts"))
         .is_some_and(|n| !n.is_empty() && n.len() <= 12 && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// A playlist whose segments' addresses say which job they come from
+/// (`s12.ts?job=…`; the segment route reads the name alone). Every job
+/// names its segments from `s0.ts`, and a browser keeps the ones it was
+/// sent for a minute: without it, a player moved to a job of its own would
+/// be given the other job's segments again from its cache.
+fn tagged(playlist: &str, job: &str) -> String {
+    let mut out = String::with_capacity(playlist.len() + 512);
+    for line in playlist.lines() {
+        out.push_str(line);
+        if !line.is_empty() && !line.starts_with('#') {
+            out.push_str("?job=");
+            out.push_str(job);
+        }
+        out.push('\n');
+    }
+    out
 }
 
 /// Pulls the channel while the tuner lives, connecting again when it breaks.
@@ -1859,5 +1879,14 @@ mod tests {
         assert!(is_segment_name("s5.ts"));
         assert!(!is_segment_name("../s5.ts"));
         assert!(!is_segment_name("index.m3u8"));
+    }
+
+    #[test]
+    fn a_playlist_names_the_job_its_segments_come_from() {
+        let text = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:41\n#EXTINF:1.000000,\ns41.ts\n\n#EXTINF:1.000000,\ns42.ts\n";
+        assert_eq!(
+            tagged(text, "j1"),
+            "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:41\n#EXTINF:1.000000,\ns41.ts?job=j1\n\n#EXTINF:1.000000,\ns42.ts?job=j1\n"
+        );
     }
 }

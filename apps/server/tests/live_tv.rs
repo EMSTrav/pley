@@ -1621,10 +1621,14 @@ async fn a_player_asks_for_a_smaller_picture_once() {
     // Smaller already: nothing smaller to give.
     assert_eq!(app.post(&smaller, &admin, json!({})).await.body, json!({"smaller": false}));
 
-    // Its playlist comes from a 1080p job of its own; the TV's from the channel's.
+    // Its playlist comes from a 1080p job of its own, whose segments' addresses
+    // name it (they'd be the channel's own job's in the browser's cache); the
+    // TV's from the channel's.
     let playlist = |session: &str| format!("/api/live/sessions/{session}/index.m3u8");
-    assert_eq!(app.get(&playlist(web), &admin).await.status, StatusCode::OK);
-    assert_eq!(app.get(&playlist(tv), &admin).await.status, StatusCode::OK);
+    assert!(app.get(&playlist(web), &admin).await.text().contains("\ns0.ts?job=live2\n"));
+    assert!(app.get(&playlist(tv), &admin).await.text().ends_with("\ns0.ts\n"));
+    let segment = app.get(&format!("/api/live/sessions/{web}/s0.ts?job=live2"), &admin).await;
+    assert_eq!(segment.status, StatusCode::OK);
     let heights: Vec<Value> = maker.created.lock().iter().map(|job| job["max_height"].clone()).collect();
     assert_eq!(heights, [Value::Null, json!(1080)]);
     // Each player's details say what its own job makes.
