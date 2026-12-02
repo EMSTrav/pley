@@ -139,10 +139,10 @@ pub async fn settings_changed(db: &Db, before: &Settings, after: &Settings) -> s
         (before.tvdb_api_key != after.tvdb_api_key || before.tvdb_pin != after.tvdb_pin) && tv == Some(TvSource::Tvdb);
     let music = after.music_metadata && !before.music_metadata;
     // A new fanart.tv key: artists with a MusicBrainz id that lack a picture
-    // are looked up again. Those without an id have nothing to look up by.
-    let fanart =
-        before.fanart_api_key != after.fanart_api_key && !after.fanart_api_key.is_empty() && after.music_metadata;
-    if fanart {
+    // are looked up again, now or once music metadata is turned on. Those
+    // without an id have nothing to look up by.
+    let fanart_key = before.fanart_api_key != after.fanart_api_key && !after.fanart_api_key.is_empty();
+    if fanart_key {
         sqlx::query(
             "UPDATE items SET metadata_at = NULL
              WHERE kind = 'artist' AND metadata_locked = 0 AND (metadata_at > 0 OR musicbrainz_id IS NOT NULL)
@@ -153,6 +153,7 @@ pub async fn settings_changed(db: &Db, before: &Settings, after: &Settings) -> s
     }
     let books = after.book_metadata && !before.book_metadata;
     let nfo = before.read_nfo != after.read_nfo;
+    let fanart = fanart_key && after.music_metadata;
     Ok(tmdb_key || tvdb_key || music || fanart || books || nfo || (tv_changed && tv.is_some()))
 }
 

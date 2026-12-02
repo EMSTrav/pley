@@ -400,19 +400,30 @@ impl MusicBrainz {
         let genres = (!genres.is_empty()).then(|| serde_json::to_string(&genres).unwrap_or_default());
         // Pictures in the artist's folder win: fanart.tv isn't asked when
         // both are there, and [`artwork`] keeps either.
+        let mut retry = false;
         let found = if fanart_key.is_empty() || (is_local(poster.as_deref()) && is_local(backdrop.as_deref())) {
             ArtistPictures::default()
         } else {
-            self.fanart.artist(&mbid, fanart_key).await.unwrap_or_else(|err| {
-                if !matches!(err, ProviderError::NotFound) {
+            match self.fanart.artist(&mbid, fanart_key).await {
+                Ok(found) => found,
+                Err(ProviderError::NotFound) => ArtistPictures::default(),
+                // A rejected key waits for a new one, which looks artists up again.
+                Err(err @ ProviderError::Unauthorized(_)) => {
                     tracing::debug!("fanart.tv pictures of artist {mbid}: {err:#}");
+                    ArtistPictures::default()
                 }
-                ArtistPictures::default()
-            })
+                // fanart.tv down or busy: the next scan asks again.
+                Err(err) => {
+                    tracing::debug!("fanart.tv pictures of artist {mbid}: {err:#}");
+                    retry = true;
+                    ArtistPictures::default()
+                }
+            }
         };
         let poster = artwork(&self.store, poster.as_deref(), found.picture.as_deref()).await;
         let backdrop = artwork(&self.store, backdrop.as_deref(), found.background.as_deref()).await;
         let now = now();
+        let looked_up = (!retry).then_some(now);
         sqlx::query(
             "UPDATE items SET musicbrainz_id = ?, genres = COALESCE(genres, ?), poster = COALESCE(?, poster),
                 backdrop = COALESCE(?, backdrop), metadata_at = ?, updated_at = ?
@@ -422,7 +433,7 @@ impl MusicBrainz {
         .bind(genres)
         .bind(poster)
         .bind(backdrop)
-        .bind(now)
+        .bind(looked_up)
         .bind(now)
         .bind(id)
         .execute(&self.db.write)

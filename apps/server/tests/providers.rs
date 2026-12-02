@@ -194,7 +194,10 @@ async fn start_mock() -> (Mock, String) {
         .route(
             "/fanart/music/{mbid}",
             get(|Path(mbid): Path<String>, headers: HeaderMap| async move {
-                if headers.get("client-key").and_then(|k| k.to_str().ok()) != Some("fanart-key") {
+                let key = headers.get("client-key").and_then(|k| k.to_str().ok());
+                if key == Some("down-key") {
+                    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                } else if key != Some("fanart-key") {
                     StatusCode::UNAUTHORIZED.into_response()
                 } else if mbid == DAFT_PUNK {
                     json_reply(&format!(
@@ -545,7 +548,8 @@ async fn music_from_musicbrainz() {
 /// the artists MusicBrainz found are looked up again and get fanart.tv's,
 /// the key never in an address, while one it didn't find isn't searched
 /// again. Pictures in the artist's folder win, and fanart.tv isn't asked
-/// when the folder has both. The settings' test says whether a key works.
+/// when the folder has both. An artist fanart.tv fails for is asked again
+/// by the next scan. The settings' test says whether a key works.
 #[tokio::test]
 async fn artists_pictures_from_fanart_tv() {
     let (mock, base) = start_mock().await;
@@ -607,8 +611,22 @@ async fn artists_pictures_from_fanart_tv() {
     let (_, right) = test("fanart-key").await;
     assert_eq!((&right["ok"], &right["message"]), (&json!(true), &json!("fanart.tv accepted the key.")));
 
-    // A key: Daft Punk is looked up again and gets fanart.tv's pictures.
+    // fanart.tv failing: Daft Punk is left to the next scan to ask again.
     let searches = mock.requested("GET /mb/artist?");
+    let (status, body) =
+        app.call(Method::PUT, "/api/settings", Some(&token), Some(json!({"fanart_api_key": "down-key"}))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    app.wait_for_scans().await;
+    assert!(mock.requested("GET /fanart/") > 0);
+    assert_eq!(pictures(daft_punk).await, (None, None));
+    let due: Option<i64> = sqlx::query_scalar("SELECT metadata_at FROM items WHERE id = ?")
+        .bind(daft_punk)
+        .fetch_one(&app.state.db.read)
+        .await
+        .unwrap();
+    assert_eq!(due, None, "looked up again by the next scan");
+
+    // A key: Daft Punk is looked up again and gets fanart.tv's pictures.
     let (status, body) =
         app.call(Method::PUT, "/api/settings", Some(&token), Some(json!({"fanart_api_key": " fanart-key "}))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
