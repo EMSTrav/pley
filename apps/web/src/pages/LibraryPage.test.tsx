@@ -177,7 +177,7 @@ describe("LibraryPage", () => {
     await user.click(screen.getByRole("radio", { name: "Albums" }));
     expect(await screen.findByText("3 albums")).toBeInTheDocument();
     expect(listings().at(-1)?.path).toContain("kind=album");
-    expect(leftView(musicKey)).toBe("show=albums");
+    expect(leftView(musicKey)).toBe("list=albums");
     const sorts = Array.from(screen.getByRole("combobox", { name: "Sort by" }).querySelectorAll("option")).map((o) => o.value);
     expect(sorts).toEqual(["title", "year", "added", "user_rating", "last_played"]);
 

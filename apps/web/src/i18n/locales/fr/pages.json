@@ -482,7 +482,7 @@
       "library": "bibliothèque",
       "collections": "collections"
     },
-    "show": {
+    "listing": {
       "label": "Afficher",
       "artists": "Artistes",
       "albums": "Albums"
@@ -527,10 +527,7 @@
       "music_other": "{{shown, number}} sur {{count, number}} artistes",
       "audiobooks_one": "{{shown, number}} sur {{count, number}} livre",
       "audiobooks_many": "{{shown, number}} sur {{count, number}} de livres",
-      "audiobooks_other": "{{shown, number}} sur {{count, number}} livres",
-      "albums_one": "{{shown, number}} sur {{count, number}} album",
-      "albums_many": "{{shown, number}} sur {{count, number}} d’albums",
-      "albums_other": "{{shown, number}} sur {{count, number}} albums"
+      "audiobooks_other": "{{shown, number}} sur {{count, number}} livres"
     },
     "all": {
       "movies": "Tous les films",

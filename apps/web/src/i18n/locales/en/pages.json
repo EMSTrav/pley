@@ -480,7 +480,7 @@
       "library": "library",
       "collections": "collections"
     },
-    "show": {
+    "listing": {
       "label": "Show",
       "artists": "Artists",
       "albums": "Albums"
@@ -516,9 +516,7 @@
       "music_one": "{{shown, number}} of {{count, number}} artist",
       "music_other": "{{shown, number}} of {{count, number}} artists",
       "audiobooks_one": "{{shown, number}} of {{count, number}} book",
-      "audiobooks_other": "{{shown, number}} of {{count, number}} books",
-      "albums_one": "{{shown, number}} of {{count, number}} album",
-      "albums_other": "{{shown, number}} of {{count, number}} albums"
+      "audiobooks_other": "{{shown, number}} of {{count, number}} books"
     },
     "all": {
       "movies": "All movies",

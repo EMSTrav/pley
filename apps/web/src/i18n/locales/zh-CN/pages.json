@@ -478,7 +478,7 @@
       "library": "媒体库",
       "collections": "合集"
     },
-    "show": {
+    "listing": {
       "label": "显示",
       "artists": "艺人",
       "albums": "专辑"
@@ -505,8 +505,7 @@
       "movies_other": "{{count, number}} 部电影中的 {{shown, number}} 部",
       "shows_other": "{{count, number}} 部剧集中的 {{shown, number}} 部",
       "music_other": "{{count, number}} 位艺人中的 {{shown, number}} 位",
-      "audiobooks_other": "{{count, number}} 本书中的 {{shown, number}} 本",
-      "albums_other": "{{count, number}} 张专辑中的 {{shown, number}} 张"
+      "audiobooks_other": "{{count, number}} 本书中的 {{shown, number}} 本"
     },
     "all": {
       "movies": "所有电影",
