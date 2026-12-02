@@ -178,6 +178,12 @@ fn job_height(settings: &LiveSettings, asked: Option<u32>) -> Option<u32> {
     }
 }
 
+/// The lines of the picture a channel's job makes, by its plan: its
+/// transcode's, or the channel's own when copied (none for radio).
+fn lines_made(plan: &LivePlan) -> Option<i64> {
+    (plan.video != "none").then_some(plan.out_height.or(plan.height)).flatten()
+}
+
 /// Whether viewer `v`'s player is there ([`Viewer::is_there`]): an app's
 /// watch session whose stream it reads instead is, while that is read. Its
 /// session is the one the player knows, so it stays: remotes list and
@@ -1308,14 +1314,12 @@ impl Tuners {
     /// made (a browser that can't decode 4K H.264): its picture has at most
     /// [`SMALLER`] lines from now, from a job of its own, while others
     /// watching keep theirs. `false` when its picture is no bigger already,
-    /// or the channel isn't known to be bigger (a radio channel's has none).
-    pub fn smaller(&self, session_id: &str, user: &AuthUser, settings: &LiveSettings) -> Result<bool, AppError> {
+    /// or isn't known to be (a radio channel has none).
+    pub fn smaller(&self, session_id: &str, user: &AuthUser) -> Result<bool, AppError> {
         let viewer = self.viewer(session_id, user)?;
         let tuner = self.tuner_of(&viewer)?;
-        let made = tuner.state.lock().plan.as_ref().and_then(|plan| plan.height);
-        let bigger = made.is_some_and(|h| h > i64::from(SMALLER))
-            && job_height(settings, viewer.max_height).is_none_or(|h| h > SMALLER);
-        if !bigger {
+        let made = tuner.state.lock().plan.as_ref().and_then(lines_made);
+        if viewer.max_height.is_some() || !made.is_some_and(|lines| lines > i64::from(SMALLER)) {
             return Ok(false);
         }
         if let Some(v) = self.viewers.lock().get_mut(session_id) {
@@ -1818,6 +1822,13 @@ mod tests {
         assert_eq!(job_height(&set(None), Some(SMALLER)), Some(1080));
         assert_eq!(job_height(&set(Some(1440)), Some(SMALLER)), Some(1080));
         assert_eq!(job_height(&set(Some(720)), Some(SMALLER)), Some(720));
+
+        // What the channel's job makes, which a player may ask to be smaller.
+        let uhd = LivePlan { height: Some(2160), video: "h264_nvenc".into(), ..Default::default() };
+        assert_eq!(lines_made(&LivePlan { out_height: Some(2160), ..uhd.clone() }), Some(2160));
+        assert_eq!(lines_made(&LivePlan { out_height: Some(720), ..uhd.clone() }), Some(720));
+        assert_eq!(lines_made(&LivePlan { video: "copy".into(), ..uhd.clone() }), Some(2160));
+        assert_eq!(lines_made(&LivePlan { height: None, video: "none".into(), ..uhd }), None);
     }
 
     #[test]

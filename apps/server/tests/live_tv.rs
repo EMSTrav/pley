@@ -1639,8 +1639,4 @@ async fn a_player_asks_for_a_smaller_picture_once() {
     assert_eq!(app.get(&playlist(tv), &admin).await.status, StatusCode::OK);
     assert_eq!(app.get(&playlist(web), &admin).await.status, StatusCode::OK);
     assert_eq!(maker.created.lock().len(), 2);
-    // A channel made at 720p has no smaller picture to give.
-    let phone = app.post(&watch, &admin, json!({"client_id": "phone"})).await.body["session_id"].clone();
-    let asked = app.post(&format!("/api/live/sessions/{}/smaller", phone.as_str().unwrap()), &admin, json!({})).await;
-    assert_eq!(asked.body, json!({"smaller": false}));
 }

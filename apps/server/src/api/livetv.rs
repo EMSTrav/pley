@@ -412,7 +412,7 @@ pub async fn session_smaller(
     user: AuthUser,
     Path(session): Path<String>,
 ) -> ApiResult<Json<serde_json::Value>> {
-    let smaller = state.live.tuners.smaller(&session, &user, &state.live.settings())?;
+    let smaller = state.live.tuners.smaller(&session, &user)?;
     Ok(Json(serde_json::json!({ "smaller": smaller })))
 }
 
