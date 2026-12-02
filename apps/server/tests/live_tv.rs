@@ -1433,6 +1433,9 @@ async fn live_maker() -> (String, LiveMaker) {
             "/v1/live/{id}",
             get(|State(maker): State<LiveMaker>, Path(id): Path<String>| async move {
                 let busy = maker.busy.load(Ordering::SeqCst);
+                // Made at most as tall as it was asked (`live<n>`: the n-th made).
+                let n = id.strip_prefix("live").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
+                let asked = maker.created.lock().get(n - 1).and_then(|job| job["max_height"].as_i64());
                 Json(LiveStatus {
                     id,
                     state: if busy { LiveState::Failed } else { LiveState::Waiting },
@@ -1447,7 +1450,7 @@ async fn live_maker() -> (String, LiveMaker) {
                         audio_channels: Some(6),
                         video: "h264_nvenc".into(),
                         audio: "aac".into(),
-                        out_height: Some(2160),
+                        out_height: Some(asked.map_or(2160, |lines| lines.min(2160))),
                         video_kbps: Some(20000),
                         ..Default::default()
                     }),
@@ -1575,26 +1578,40 @@ async fn an_hls_player_is_told_why_the_transcode_cant_be_made() {
 }
 
 /// A player that can't show the picture as big as it is made (a browser and
-/// 4K H.264) asks for a smaller one: it gets it once, for its own session.
+/// 4K H.264) asks for a smaller one: it gets it once, from a job of its own,
+/// while the channel's other players keep the channel's job.
 #[tokio::test]
 async fn a_player_asks_for_a_smaller_picture_once() {
     let (base, _) = provider().await;
-    let app = TestApp::new().await;
+    let (maker_url, maker) = live_maker().await;
+    let app = TestApp::with_config(|c| c.transcoder_url = Some(maker_url)).await;
+    app.state.transcoder.start();
+    assert!(app.state.transcoder.wait_ready(Duration::from_secs(10)).await, "the stand-in answers /v1/info");
     let admin = app.setup_admin().await;
     let (bob, _) = app.user(&admin, "bob", json!({})).await;
     let added = app
         .post(
             "/api/live/sources",
             &admin,
-            json!({"name": "Provider", "kind": "m3u", "url": format!("{base}/list.m3u"), "max_connections": 2}),
+            json!({"name": "Provider", "kind": "m3u", "url": format!("{base}/list.m3u")}),
         )
         .await;
     assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
     wait_until_read(&app, &admin).await;
     let one = app.get("/api/live/channels", &admin).await.body[0]["id"].as_i64().unwrap();
-    let watching = app.post(&format!("/api/live/channels/{one}/watch"), &admin, json!({"client_id": "web"})).await;
-    let session = watching.body["session_id"].as_str().unwrap().to_owned();
-    let smaller = format!("/api/live/sessions/{session}/smaller");
+    let watch = format!("/api/live/channels/{one}/watch");
+    let web = app.post(&watch, &admin, json!({"client_id": "web"})).await.body["session_id"].clone();
+    let tv = app.post(&watch, &admin, json!({"client_id": "tv"})).await.body["session_id"].clone();
+    let (web, tv) = (web.as_str().unwrap(), tv.as_str().unwrap());
+    let (status, body) = open_stream(&app, &admin, one, "tv-stream").await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, _reading) = first_bytes(body).await;
+    let smaller = format!("/api/live/sessions/{web}/smaller");
+
+    // Not known yet to be taller than 1080 lines: nothing smaller to give.
+    assert_eq!(app.post(&smaller, &admin, json!({})).await.body, json!({"smaller": false}));
+    let plan = app.get(&format!("/api/live/sessions/{web}/plan"), &admin).await;
+    assert_eq!(plan.body["height"], 2160, "{:?}", plan.body);
 
     // Someone else's session isn't theirs to change.
     assert_eq!(app.post(&smaller, &bob, json!({})).await.status, StatusCode::GONE);
@@ -1604,12 +1621,26 @@ async fn a_player_asks_for_a_smaller_picture_once() {
     // Smaller already: nothing smaller to give.
     assert_eq!(app.post(&smaller, &admin, json!({})).await.body, json!({"smaller": false}));
 
-    // Channels already made at 1080p or fewer have none smaller either.
+    // Its playlist comes from a 1080p job of its own; the TV's from the channel's.
+    let playlist = |session: &str| format!("/api/live/sessions/{session}/index.m3u8");
+    assert_eq!(app.get(&playlist(web), &admin).await.status, StatusCode::OK);
+    assert_eq!(app.get(&playlist(tv), &admin).await.status, StatusCode::OK);
+    let heights: Vec<Value> = maker.created.lock().iter().map(|job| job["max_height"].clone()).collect();
+    assert_eq!(heights, [Value::Null, json!(1080)]);
+    // Each player's details say what its own job makes.
+    let plan = |session: &str| format!("/api/live/sessions/{session}/plan");
+    assert_eq!(app.get(&plan(web), &admin).await.body["out_height"], 1080);
+    assert_eq!(app.get(&plan(tv), &admin).await.body["out_height"], 2160);
+
+    // The setting changed while they watch: their jobs stay until the channel is tuned again.
     let mut settings = app.get("/api/live/settings", &admin).await.body;
     settings["max_height"] = json!(720);
     assert_eq!(app.put("/api/live/settings", &admin, settings).await.status, StatusCode::OK);
-    let again = app.post(&format!("/api/live/channels/{one}/watch"), &admin, json!({"client_id": "tv"})).await;
-    let session = again.body["session_id"].as_str().unwrap();
-    let asked = app.post(&format!("/api/live/sessions/{session}/smaller"), &admin, json!({})).await;
+    assert_eq!(app.get(&playlist(tv), &admin).await.status, StatusCode::OK);
+    assert_eq!(app.get(&playlist(web), &admin).await.status, StatusCode::OK);
+    assert_eq!(maker.created.lock().len(), 2);
+    // A channel made at 720p has no smaller picture to give.
+    let phone = app.post(&watch, &admin, json!({"client_id": "phone"})).await.body["session_id"].clone();
+    let asked = app.post(&format!("/api/live/sessions/{}/smaller", phone.as_str().unwrap()), &admin, json!({})).await;
     assert_eq!(asked.body, json!({"smaller": false}));
 }

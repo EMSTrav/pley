@@ -579,16 +579,18 @@ function LivePlayer({
             // H.264 it can't decode): a smaller one, made for this player.
             askedSmaller = true;
             const details = data.details;
-            void askSmaller(sessionRef.current.id)
-              .catch(() => false)
-              .then((smaller) => {
+            void askSmaller(sessionRef.current.id).then(
+              (smaller) => {
                 if (cancelled) return;
                 if (!smaller) return fail(brokeOff(channel.name, details));
                 hls.destroy();
                 if (hlsRef.current === hls) hlsRef.current = null;
                 mediaRetries = 0;
                 void playHls(url);
-              });
+              },
+              // Watching ended meanwhile: that's why it stopped.
+              (err: unknown) => fail(isApiError(err, 410) ? trouble(err, channel.name) : brokeOff(channel.name, details)),
+            );
           } else {
             fail(answered ?? brokeOff(channel.name, data.details));
           }

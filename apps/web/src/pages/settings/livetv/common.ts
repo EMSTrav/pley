@@ -41,8 +41,9 @@ const ENCODERS: Record<string, string> = {
 
 /**
  * What the transcoder makes of a channel: "1080i MPEG-2 → H.264 on NVIDIA ·
- * MP2 → AAC", "2160p HEVC → 1080p H.264 on Intel Quick Sync"; while it makes nothing (`made` false: every player reads the
- * provider's stream), what the channel is, as it is.
+ * MP2 → AAC", "2160p HEVC → 1080p H.264 on Intel Quick Sync"; while it
+ * makes nothing (`made` false: every player reads the provider's stream),
+ * what the channel is, as it is.
  */
 export function planLine(p: LivePlan, made = true): string {
   const lines = p.height ? `${p.height}${p.interlaced ? "i" : "p"}` : "";

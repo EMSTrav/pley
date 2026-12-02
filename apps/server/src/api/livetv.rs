@@ -379,7 +379,7 @@ async fn session_media(state: &AppState, user: &AuthUser, session: &str, file: &
         )
             .into_response());
     }
-    let upstream = state.live.tuners.segment(session, user, &state.live.settings(), file).await?;
+    let upstream = state.live.tuners.segment(session, user, file).await?;
     let mut response = Response::builder()
         .header(header::CONTENT_TYPE, "video/mp2t")
         .header(header::CACHE_CONTROL, "private, max-age=60");

@@ -166,22 +166,22 @@ impl Viewer {
     }
 }
 
-/// Whether viewer `v`'s player is there ([`Viewer::is_there`]): an app's
-/// watch session whose stream it reads instead is, while that is read. Its
-/// session is the one the player knows, so it stays: remotes list and
-/// command it, and a stop reaches the player.
 /// The most lines a picture has that a player asked to be smaller.
-pub const SMALLER: u32 = 1080;
+const SMALLER: u32 = 1080;
 
-/// The most lines a viewer's picture has: the settings', or fewer where its
-/// player asked for them.
-fn job_height(settings: &LiveSettings, viewer: &Viewer) -> Option<u32> {
-    match (settings.max_height, viewer.max_height) {
+/// The most lines a live job's picture has: the settings', or fewer where
+/// its player asked for them ([`Viewer::max_height`]).
+fn job_height(settings: &LiveSettings, asked: Option<u32>) -> Option<u32> {
+    match (settings.max_height, asked) {
         (Some(set), Some(asked)) => Some(set.min(asked)),
         (set, asked) => set.or(asked),
     }
 }
 
+/// Whether viewer `v`'s player is there ([`Viewer::is_there`]): an app's
+/// watch session whose stream it reads instead is, while that is read. Its
+/// session is the one the player knows, so it stays: remotes list and
+/// command it, and a stop reaches the player.
 fn is_there(viewers: &HashMap<String, Viewer>, v: &Viewer) -> bool {
     v.is_there() || viewers.values().any(|reader| reader.reads_for(v))
 }
@@ -417,8 +417,9 @@ struct Tuner {
     feed: Mutex<Feed>,
     state: Mutex<TunerState>,
     stop: CancellationToken,
-    /// The transcoder's live jobs, once an HLS viewer came: by the most
-    /// lines their picture has (one, unless a player asked for fewer).
+    /// The transcoder's live jobs, once an HLS viewer came, by the lines
+    /// their players asked for ([`Viewer::max_height`]): `None` is the
+    /// channel's own, at the size the settings make it when it starts.
     hls: tokio::sync::Mutex<HashMap<Option<u32>, String>>,
     played: mpsc::UnboundedSender<Played>,
 }
@@ -1091,8 +1092,6 @@ impl Tuners {
         Some(Ok(()))
     }
 
-    /// The live playlist of an HLS viewer's channel, the transcoder's job
-    /// made when it is the first.
     /// What the transcoder makes of the channel a session watches, once it
     /// has looked at its first moment (starting its live job when there is
     /// none yet, which makes nothing until a player asks for its playlist);
@@ -1111,13 +1110,24 @@ impl Tuners {
         let viewer = self.viewer(session_id, user)?;
         let tuner = self.tuner_of(&viewer)?;
         let known = |plan: LivePlan| SessionPlan { plan, deinterlace: settings.deinterlace, kbps: tuner.kbps() };
+        // A player that asked for a smaller picture reads a job of its own,
+        // which says what it makes (the channel's says its own size).
+        if viewer.max_height.is_some() {
+            let job = tuner.hls.lock().await.get(&viewer.max_height).cloned();
+            if let Some(job) = job
+                && let Ok(status) = self.transcoder.live_status(&job).await
+                && let Some(plan) = status.plan
+            {
+                return Ok(Some(known(plan)));
+            }
+        }
         // Known already (asked again for the player's details): no job for it.
         // Taken out first: `known` locks the tuner's state for its rate.
         let plan = tuner.state.lock().plan.clone();
         if let Some(plan) = plan {
             return Ok(Some(known(plan)));
         }
-        let job = self.hls_job(&tuner, settings, hwaccel, job_height(settings, &viewer)).await?;
+        let job = self.hls_job(&tuner, settings, hwaccel, viewer.max_height).await?;
         let deadline = Instant::now() + wait;
         loop {
             let plan = tuner.state.lock().plan.clone();
@@ -1137,6 +1147,8 @@ impl Tuners {
         }
     }
 
+    /// The live playlist of an HLS viewer's channel, the transcoder's job
+    /// made when it is the first.
     pub async fn playlist(
         &self,
         session_id: &str,
@@ -1146,9 +1158,9 @@ impl Tuners {
     ) -> Result<String, AppError> {
         let viewer = self.viewer(session_id, user)?;
         let tuner = self.tuner_of(&viewer)?;
-        let height = job_height(settings, &viewer);
+        let asked = viewer.max_height;
         for attempt in 0..2 {
-            let job = self.hls_job(&tuner, settings, hwaccel, height).await?;
+            let job = self.hls_job(&tuner, settings, hwaccel, asked).await?;
             match self.transcoder.live_playlist(&job).await {
                 Ok(text) => {
                     tuner.state.lock().transcoding = true;
@@ -1157,8 +1169,8 @@ impl Tuners {
                 Err(err) if err.is_job_gone() && attempt == 0 => {
                     // The transcoder restarted, or gave up on it: once more.
                     let mut hls = tuner.hls.lock().await;
-                    if hls.get(&height) == Some(&job) {
-                        hls.remove(&height);
+                    if hls.get(&asked) == Some(&job) {
+                        hls.remove(&asked);
                     }
                 }
                 Err(err) => {
@@ -1187,17 +1199,17 @@ impl Tuners {
         }
     }
 
-    /// The channel's live job whose picture has at most `height` lines
-    /// (`None`: as many as it has), made when it is the first.
+    /// The channel's live job for players that asked for at most `asked`
+    /// lines (`None`: the channel's own), made when it is the first.
     async fn hls_job(
         &self,
         tuner: &Arc<Tuner>,
         settings: &LiveSettings,
         hwaccel: HwAccel,
-        height: Option<u32>,
+        asked: Option<u32>,
     ) -> Result<String, AppError> {
         let mut hls = tuner.hls.lock().await;
-        if let Some(job) = hls.get(&height) {
+        if let Some(job) = hls.get(&asked) {
             return Ok(job.clone());
         }
         {
@@ -1227,7 +1239,7 @@ impl Tuners {
                 owner: Some("Live TV".into()),
                 deinterlace: settings.deinterlace,
                 force_transcode: false,
-                max_height: height,
+                max_height: job_height(settings, asked),
                 max_bitrate_kbps: None,
                 hwaccel,
                 window_seconds: Some(settings.timeshift_minutes * 60),
@@ -1237,6 +1249,9 @@ impl Tuners {
             })
             .await?;
         let input = tuner.subscribe().ok_or_else(|| AppError::Unavailable("the channel stopped".into()))?;
+        // The channel's own job says what the channel is made into; one made
+        // smaller for a player says it to that player alone ([`Tuners::plan`]).
+        let own = asked.is_none();
         let (transcoder, t, job) = (self.transcoder.clone(), tuner.clone(), created.id.clone());
         tokio::spawn(async move {
             let result = transcoder.feed_live(&job, input).await;
@@ -1247,7 +1262,7 @@ impl Tuners {
             if let Ok(status) = transcoder.live_status(&job).await {
                 // One that failed before it knew the channel says nothing of
                 // it: the plan known already (a direct player's details) stays.
-                if status.plan.is_some() {
+                if own && status.plan.is_some() {
                     t.state.lock().plan = status.plan;
                 }
                 let connected = t.state.lock().connected;
@@ -1261,42 +1276,46 @@ impl Tuners {
                 tracing::warn!(channel = t.channel_id, "sending a live channel to the transcoder failed: {err}");
             }
             let mut hls = t.hls.lock().await;
-            if hls.get(&height) == Some(&job) {
-                hls.remove(&height);
+            if hls.get(&asked) == Some(&job) {
+                hls.remove(&asked);
                 if hls.is_empty() {
                     t.state.lock().transcoding = false;
                 }
             }
         });
         // What it is made into, for the administrators' view, once it is known.
-        let (transcoder, t, job) = (self.transcoder.clone(), tuner.clone(), created.id.clone());
-        tokio::spawn(async move {
-            for _ in 0..10 {
-                tokio::time::sleep(Duration::from_secs(2)).await;
-                match transcoder.live_status(&job).await {
-                    Ok(status) if status.plan.is_some() => {
-                        t.state.lock().plan = status.plan;
-                        break;
+        if own {
+            let (transcoder, t, job) = (self.transcoder.clone(), tuner.clone(), created.id.clone());
+            tokio::spawn(async move {
+                for _ in 0..10 {
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    match transcoder.live_status(&job).await {
+                        Ok(status) if status.plan.is_some() => {
+                            t.state.lock().plan = status.plan;
+                            break;
+                        }
+                        Ok(_) => {}
+                        Err(_) => break,
                     }
-                    Ok(_) => {}
-                    Err(_) => break,
                 }
-            }
-        });
-        hls.insert(height, created.id.clone());
+            });
+        }
+        hls.insert(asked, created.id.clone());
         Ok(created.id)
     }
 
     /// The viewer's player can't show the channel's picture as big as it is
     /// made (a browser that can't decode 4K H.264): its picture has at most
     /// [`SMALLER`] lines from now, from a job of its own, while others
-    /// watching keep theirs. `false` when its picture is no bigger already.
+    /// watching keep theirs. `false` when its picture is no bigger already,
+    /// or the channel isn't known to be bigger (a radio channel's has none).
     pub fn smaller(&self, session_id: &str, user: &AuthUser, settings: &LiveSettings) -> Result<bool, AppError> {
         let viewer = self.viewer(session_id, user)?;
         let tuner = self.tuner_of(&viewer)?;
         let made = tuner.state.lock().plan.as_ref().and_then(|plan| plan.height);
-        if job_height(settings, &viewer).is_some_and(|h| h <= SMALLER) || made.is_some_and(|h| h <= i64::from(SMALLER))
-        {
+        let bigger = made.is_some_and(|h| h > i64::from(SMALLER))
+            && job_height(settings, viewer.max_height).is_none_or(|h| h > SMALLER);
+        if !bigger {
             return Ok(false);
         }
         if let Some(v) = self.viewers.lock().get_mut(session_id) {
@@ -1311,20 +1330,13 @@ impl Tuners {
     }
 
     /// A segment of an HLS viewer's channel.
-    pub async fn segment(
-        &self,
-        session_id: &str,
-        user: &AuthUser,
-        settings: &LiveSettings,
-        name: &str,
-    ) -> Result<reqwest::Response, AppError> {
+    pub async fn segment(&self, session_id: &str, user: &AuthUser, name: &str) -> Result<reqwest::Response, AppError> {
         if !is_segment_name(name) {
             return Err(AppError::not_found(format!("no file {name}")));
         }
         let viewer = self.viewer(session_id, user)?;
         let tuner = self.tuner_of(&viewer)?;
-        let height = job_height(settings, &viewer);
-        let job = tuner.hls.lock().await.get(&height).cloned();
+        let job = tuner.hls.lock().await.get(&viewer.max_height).cloned();
         let job = job.ok_or_else(|| AppError::not_found("the channel is starting again"))?;
         Ok(self.transcoder.live_segment(&job, name).await?)
     }
@@ -1801,12 +1813,11 @@ mod tests {
     #[test]
     fn a_viewer_asking_for_a_smaller_picture_gets_the_fewer_lines() {
         let set = |max_height| LiveSettings { max_height, ..Default::default() };
-        let asked = Viewer { max_height: Some(SMALLER), ..viewer(1) };
-        assert_eq!(job_height(&set(None), &viewer(1)), None);
-        assert_eq!(job_height(&set(Some(1440)), &viewer(1)), Some(1440));
-        assert_eq!(job_height(&set(None), &asked), Some(1080));
-        assert_eq!(job_height(&set(Some(1440)), &asked), Some(1080));
-        assert_eq!(job_height(&set(Some(720)), &asked), Some(720));
+        assert_eq!(job_height(&set(None), None), None);
+        assert_eq!(job_height(&set(Some(1440)), None), Some(1440));
+        assert_eq!(job_height(&set(None), Some(SMALLER)), Some(1080));
+        assert_eq!(job_height(&set(Some(1440)), Some(SMALLER)), Some(1080));
+        assert_eq!(job_height(&set(Some(720)), Some(SMALLER)), Some(720));
     }
 
     #[test]
