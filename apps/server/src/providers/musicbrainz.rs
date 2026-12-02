@@ -8,7 +8,7 @@
 //! release date, the year, a cover) and links artists and albums to their
 //! MusicBrainz ids (MBIDs). Files tagged with MusicBrainz Picard carry those
 //! ids, which saves the search. MusicBrainz has no pictures of artists: once
-//! an artist's id is known, [`ArtistPictures`] looks theirs up elsewhere.
+//! an artist's id is known, [`Fanart`] has them, with its key.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -19,11 +19,12 @@ use reqwest::header::ACCEPT;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use super::artist_pictures::ArtistPictures;
-use super::{Api, ProviderError, Throttle, artwork, full_date, loose_id, nullable, title_score, year_of, year_score};
+use super::fanart::{ArtistPictures, Fanart};
+use super::{
+    Api, ProviderError, Throttle, artwork, full_date, is_local, loose_id, nullable, title_score, year_of, year_score,
+};
 use crate::db::Db;
 use crate::library::LibraryRow;
-use crate::settings::SettingsStore;
 use crate::store::Store;
 use crate::util::{normalize_key, now};
 
@@ -41,10 +42,9 @@ pub struct MusicBrainz {
     api: Api,
     base: String,
     cover_art: String,
-    pictures: ArtistPictures,
+    fanart: Fanart,
     db: Db,
     store: Arc<Store>,
-    settings: Arc<SettingsStore>,
     /// MusicBrainz's genres: search results carry free-form tags, and the
     /// tags that are genres are the album's or artist's genres.
     genres: tokio::sync::OnceCell<HashSet<String>>,
@@ -182,15 +182,7 @@ struct ArtistRow {
 }
 
 impl MusicBrainz {
-    pub fn new(
-        http: reqwest::Client,
-        base: &str,
-        cover_art: &str,
-        pictures: ArtistPictures,
-        db: Db,
-        store: Arc<Store>,
-        settings: Arc<SettingsStore>,
-    ) -> Self {
+    pub fn new(http: reqwest::Client, base: &str, cover_art: &str, fanart: Fanart, db: Db, store: Arc<Store>) -> Self {
         let base = base.trim_end_matches('/').to_owned();
         // The public server allows a request a second; mirrors don't limit.
         let throttle = if base == API {
@@ -202,10 +194,9 @@ impl MusicBrainz {
             api: Api::new(http, "MusicBrainz", throttle),
             base,
             cover_art: cover_art.trim_end_matches('/').to_owned(),
-            pictures,
+            fanart,
             db,
             store,
-            settings,
             genres: tokio::sync::OnceCell::new(),
         }
     }
@@ -214,12 +205,14 @@ impl MusicBrainz {
     /// MusicBrainz metadata yet (all of them when `force`), and `again` a
     /// few of those it found nothing for a while ago
     /// ([`crate::metadata::looked_up_again`]). Albums go first: the artists
-    /// they credit save searching for the artists.
+    /// they credit save searching for the artists. Artists' pictures come
+    /// from fanart.tv with `fanart_key`, when it isn't empty.
     pub async fn refresh_library(
         &self,
         lib: &LibraryRow,
         force: bool,
         again: bool,
+        fanart_key: &str,
         progress: &(dyn Fn(u64, u64) + Sync),
     ) -> anyhow::Result<()> {
         let pending = |kind: &'static str| async move {
@@ -263,7 +256,7 @@ impl MusicBrainz {
         let items = albums.into_iter().map(|id| (id, true)).chain(artists.into_iter().map(|id| (id, false)));
         let (mut done, mut failures) = (0u64, 0u32);
         for (id, album) in items {
-            let result = if album { self.refresh_album(id).await } else { self.refresh_artist(id).await };
+            let result = if album { self.refresh_album(id).await } else { self.refresh_artist(id, fanart_key).await };
             done += 1;
             match result {
                 Ok(()) => failures = 0,
@@ -294,7 +287,7 @@ impl MusicBrainz {
     }
 
     /// Refresh an album, or an artist and its albums.
-    pub async fn refresh_item(&self, id: i64) -> Result<(), ProviderError> {
+    pub async fn refresh_item(&self, id: i64, fanart_key: &str) -> Result<(), ProviderError> {
         let kind: Option<String> =
             sqlx::query_scalar("SELECT kind FROM items WHERE id = ?").bind(id).fetch_optional(&self.db.read).await?;
         match kind.as_deref() {
@@ -312,7 +305,7 @@ impl MusicBrainz {
                         Err(err) => return Err(err),
                     }
                 }
-                self.refresh_artist(id).await
+                self.refresh_artist(id, fanart_key).await
             }
             _ => Ok(()),
         }
@@ -376,7 +369,7 @@ impl MusicBrainz {
         Ok(())
     }
 
-    async fn refresh_artist(&self, id: i64) -> Result<(), ProviderError> {
+    async fn refresh_artist(&self, id: i64, fanart_key: &str) -> Result<(), ProviderError> {
         let row: Option<ArtistRow> = sqlx::query_as(
             "SELECT title, musicbrainz_id, poster, backdrop FROM items WHERE id = ? AND kind = 'artist'",
         )
@@ -405,9 +398,18 @@ impl MusicBrainz {
             }
         };
         let genres = (!genres.is_empty()).then(|| serde_json::to_string(&genres).unwrap_or_default());
-        // Pictures in the artist's folder win ([`artwork`] keeps them).
-        let key = self.settings.get().fanart_api_key.clone();
-        let found = self.pictures.find(&mbid, key.trim()).await;
+        // Pictures in the artist's folder win: fanart.tv isn't asked when
+        // both are there, and [`artwork`] keeps either.
+        let found = if fanart_key.is_empty() || (is_local(poster.as_deref()) && is_local(backdrop.as_deref())) {
+            ArtistPictures::default()
+        } else {
+            self.fanart.artist(&mbid, fanart_key).await.unwrap_or_else(|err| {
+                if !matches!(err, ProviderError::NotFound) {
+                    tracing::debug!("fanart.tv pictures of artist {mbid}: {err:#}");
+                }
+                ArtistPictures::default()
+            })
+        };
         let poster = artwork(&self.store, poster.as_deref(), found.picture.as_deref()).await;
         let backdrop = artwork(&self.store, backdrop.as_deref(), found.background.as_deref()).await;
         let now = now();
@@ -468,7 +470,7 @@ impl MusicBrainz {
 
     /// Whether fanart.tv takes `key`.
     pub async fn check_fanart(&self, key: &str) -> Result<(), ProviderError> {
-        self.pictures.check_fanart(key).await
+        self.fanart.check(key).await
     }
 
     /// Whether MusicBrainz answers a search.

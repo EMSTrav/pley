@@ -1,6 +1,6 @@
 //! Metadata providers end to end: libraries are scanned and their metadata
 //! fetched from a local stand-in for TVmaze, TheTVDB, MusicBrainz, the
-//! Cover Art Archive, fanart.tv and TheAudioDB that answers with the fixtures in
+//! Cover Art Archive and fanart.tv that answers with the fixtures in
 //! `tests/fixtures/providers`. Nothing leaves the machine: the pictures the
 //! answers name are stored beforehand, as if downloaded by an earlier
 //! refresh.
@@ -43,7 +43,6 @@ const DISCOVERY: &str = "48117b90-a16e-34ca-a514-19c702df1158";
 const DAFT_PUNK: &str = "056e4f3e-d505-4dad-8ec1-d04f521cbb56";
 const FANART_THUMB: &str = "https://assets.fanart.tv/fanart/music/daft-punk-thumb.jpg";
 const FANART_BACKGROUND: &str = "https://assets.fanart.tv/fanart/music/daft-punk-background.jpg";
-const AUDIODB_THUMB: &str = "https://r2.theaudiodb.com/images/media/artist/thumb/daft-punk.jpg";
 
 // ------------------------------------------------------------------ stand-in services
 
@@ -191,11 +190,11 @@ async fn start_mock() -> (Mock, String) {
                 }
             }),
         )
-        // fanart.tv and TheAudioDB: Daft Punk's pictures
+        // fanart.tv: Daft Punk's pictures, for one personal (client) key
         .route(
             "/fanart/music/{mbid}",
             get(|Path(mbid): Path<String>, headers: HeaderMap| async move {
-                if headers.get("api-key").and_then(|k| k.to_str().ok()) != Some("fanart-key") {
+                if headers.get("client-key").and_then(|k| k.to_str().ok()) != Some("fanart-key") {
                     StatusCode::UNAUTHORIZED.into_response()
                 } else if mbid == DAFT_PUNK {
                     json_reply(&format!(
@@ -205,19 +204,6 @@ async fn start_mock() -> (Mock, String) {
                     ))
                 } else {
                     StatusCode::NOT_FOUND.into_response()
-                }
-            }),
-        )
-        .route(
-            "/audiodb/artist-mb.php",
-            get(|Query(q): Query<Vec<(String, String)>>| async move {
-                if q.iter().any(|(k, v)| k == "i" && v == DAFT_PUNK) {
-                    json_reply(&format!(
-                        r#"{{"artists": [{{"strArtist": "Daft Punk", "strArtistThumb": "{AUDIODB_THUMB}",
-                            "strArtistFanart": null}}]}}"#
-                    ))
-                } else {
-                    json_reply(r#"{"artists": null}"#)
                 }
             }),
         )
@@ -247,7 +233,6 @@ impl TestApp {
             musicbrainz: format!("{base}/mb"),
             cover_art: format!("{base}/caa"),
             fanart: format!("{base}/fanart"),
-            audiodb: format!("{base}/audiodb"),
             tmdb: format!("{base}/tmdb"),
             tmdb_images: format!("{base}/tmdb-images"),
             opensubtitles: format!("{base}/opensubtitles"),
@@ -556,13 +541,16 @@ async fn music_from_musicbrainz() {
     assert_eq!(mock.requests.lock().len(), before);
 }
 
-/// Artists' pictures: TheAudioDB's without a fanart.tv key, fanart.tv's once
-/// one is set, and the artist's own folder's over both.
+/// Artists' pictures from fanart.tv: none without a key. Once one is set,
+/// the artists MusicBrainz found are looked up again and get fanart.tv's,
+/// the key never in an address, while one it didn't find isn't searched
+/// again. Pictures in the artist's folder win, and fanart.tv isn't asked
+/// when the folder has both. The settings' test says whether a key works.
 #[tokio::test]
-async fn artists_pictures_from_fanart_tv_and_theaudiodb() {
+async fn artists_pictures_from_fanart_tv() {
     let (mock, base) = start_mock().await;
     let app = TestApp::new(&base).await;
-    for url in [FANART_THUMB, FANART_BACKGROUND, AUDIODB_THUMB] {
+    for url in [FANART_THUMB, FANART_BACKGROUND] {
         app.seed_picture(url).await;
     }
     let blob = |url: &'static str| {
@@ -585,37 +573,71 @@ async fn artists_pictures_from_fanart_tv_and_theaudiodb() {
                 .unwrap()
         }
     };
+    let artist = |name: &'static str| {
+        let db = app.state.db.read.clone();
+        async move {
+            sqlx::query_as::<_, (i64, i64)>("SELECT id, metadata_at FROM items WHERE kind = 'artist' AND title = ?")
+                .bind(name)
+                .fetch_one(&db)
+                .await
+                .unwrap()
+        }
+    };
     let token = app.setup_admin().await;
     app.media_file("music/Daft Punk/Discovery/01 - One More Time.mp3");
+    app.media_file("music/Nobody Known/Demo/01 - Song.mp3");
     let lib = app.library(&token, "music", "music").await;
-    let artist = app.single_item(&token, lib).await["id"].as_i64().unwrap();
+    let (daft_punk, _) = artist("Daft Punk").await;
+    let (_, unknown_at) = artist("Nobody Known").await;
+    assert!(unknown_at < 0, "MusicBrainz doesn't know this one");
 
-    // No key: TheAudioDB's picture, and no background (it has none).
-    assert_eq!(pictures(artist).await, (Some(blob(AUDIODB_THUMB).await), None));
-    assert_eq!(mock.requested("GET /fanart/"), 0, "fanart.tv isn't asked without a key");
-    assert_eq!(mock.requested(&format!("GET /audiodb/artist-mb.php?i={DAFT_PUNK}")), 1);
+    // No key: no pictures, and fanart.tv isn't asked.
+    assert_eq!(pictures(daft_punk).await, (None, None));
+    assert_eq!(mock.requested("GET /fanart/"), 0);
 
-    // A key: the artist is looked up again, and fanart.tv's pictures win.
+    // The settings' test, with a key typed and not saved.
+    let test = |key: &'static str| {
+        app.call(Method::POST, "/api/settings/test", Some(&token), Some(json!({"service": "fanart", "api_key": key})))
+    };
+    let (_, wrong) = test("wrong-key").await;
+    assert_eq!(
+        (&wrong["ok"], &wrong["refused"], &wrong["message"]),
+        (&json!(false), &json!(true), &json!("fanart.tv rejected this key."))
+    );
+    let (_, right) = test("fanart-key").await;
+    assert_eq!((&right["ok"], &right["message"]), (&json!(true), &json!("fanart.tv accepted the key.")));
+
+    // A key: Daft Punk is looked up again and gets fanart.tv's pictures.
+    let searches = mock.requested("GET /mb/artist?");
     let (status, body) =
         app.call(Method::PUT, "/api/settings", Some(&token), Some(json!({"fanart_api_key": " fanart-key "}))).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     app.wait_for_scans().await;
-    assert_eq!(pictures(artist).await, (Some(blob(FANART_THUMB).await), Some(blob(FANART_BACKGROUND).await)));
+    assert_eq!(pictures(daft_punk).await, (Some(blob(FANART_THUMB).await), Some(blob(FANART_BACKGROUND).await)));
     assert!(mock.requests.lock().iter().all(|r| !r.contains("fanart-key")), "the key isn't in an address");
-    let item = app.get(&format!("/api/items/{artist}"), &token).await;
+    let item = app.get(&format!("/api/items/{daft_punk}"), &token).await;
     assert!(item["poster_url"].is_string() && item["backdrop_url"].is_string(), "{item}");
+    assert_eq!(mock.requested("GET /mb/artist?"), searches, "the artist MusicBrainz didn't find isn't searched again");
+    assert_eq!(artist("Nobody Known").await.1, unknown_at);
 
-    // The artist's own picture wins.
+    // The folder's pictures win, and with both there fanart.tv isn't asked.
     let own = app.media.path().join("music/Daft Punk/artist.jpg");
+    let own_background = app.media.path().join("music/Daft Punk/fanart.jpg");
     std::fs::write(&own, b"\xff\xd8\xff\xe0own").unwrap();
-    let (status, _) = app.call(Method::POST, &format!("/api/items/{artist}/refresh"), Some(&token), None).await;
-    assert!(status.is_success(), "{status}");
+    std::fs::write(&own_background, b"\xff\xd8\xff\xe0own background").unwrap();
+    let asked = mock.requested("GET /fanart/");
     let (status, _) =
         app.call(Method::POST, &format!("/api/libraries/{lib}/scan"), Some(&token), Some(json!({"force": true}))).await;
     assert_eq!(status, StatusCode::ACCEPTED);
     app.wait_for_scans().await;
-    let (poster, _) = pictures(artist).await;
+    let (poster, backdrop) = pictures(daft_punk).await;
     assert_eq!(poster.as_deref().map(std::path::Path::new), Some(own.as_path()), "the folder's picture");
+    assert_eq!(
+        backdrop.as_deref().map(std::path::Path::new),
+        Some(own_background.as_path()),
+        "the folder's background"
+    );
+    assert_eq!(mock.requested("GET /fanart/"), asked, "fanart.tv isn't asked for an artist whose folder has both");
 }
 
 /// Books from Open Library by their title and writer, from Audnexus once

@@ -135,7 +135,6 @@ async fn world() -> World {
             musicbrainz: format!("{base}/mb"),
             cover_art: format!("{base}/caa"),
             fanart: format!("{base}/fanart"),
-            audiodb: format!("{base}/audiodb"),
             tmdb: format!("{base}/tmdb"),
             tmdb_images: format!("{base}/tmdb-images"),
             opensubtitles: format!("{base}/os"),

@@ -338,7 +338,6 @@ async fn world_with(adjust: impl FnOnce(&mut pley::Config)) -> World {
             musicbrainz: format!("{base}/mb"),
             cover_art: format!("{base}/caa"),
             fanart: format!("{base}/fanart"),
-            audiodb: format!("{base}/audiodb"),
             tmdb: format!("{base}/tmdb"),
             tmdb_images: format!("{base}/tmdb-images"),
             opensubtitles: format!("{base}/opensubtitles"),

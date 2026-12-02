@@ -64,8 +64,7 @@ pub struct Settings {
     pub tvdb_pin: String,
     /// Look artists and albums up on MusicBrainz (covers from the Cover Art Archive).
     pub music_metadata: bool,
-    /// fanart.tv's key, for artists' pictures ([`crate::providers::artist_pictures`]).
-    /// Empty: TheAudioDB's alone.
+    /// fanart.tv personal key, for artists' pictures ([`crate::providers::fanart`]).
     pub fanart_api_key: String,
     /// Look audiobooks up on Open Library, and Audnexus for those with an ASIN
     /// ([`crate::providers::books`]).

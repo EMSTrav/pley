@@ -11,10 +11,9 @@ describes how they are made.
 
 ### Added
 
-- Artists get pictures from fanart.tv and TheAudioDB, as MusicBrainz has
-  none. A fanart.tv key, free from fanart.tv, goes in Settings → Server →
-  Metadata; without one, TheAudioDB's pictures alone. Pictures in an
-  artist's folder still win.
+- Artists get a picture and background from fanart.tv, with a free
+  personal key in Settings → Server → Metadata. Pictures in an artist's
+  folder win.
 
 ## [0.1.20] - 2026-12-01
 

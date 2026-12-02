@@ -256,7 +256,7 @@ pub async fn test_service(
             ok: true,
             refused: false,
             message: match (req.service, detail) {
-                (Service::Tmdb, _) => "TMDB accepted the key.".into(),
+                (Service::Tmdb | Service::Fanart, _) => format!("{name} accepted the key."),
                 (Service::Tvdb, _) if !pin.is_empty() => "TheTVDB accepted the key and PIN.".into(),
                 (Service::Tvdb, _) => "TheTVDB accepted the key.".into(),
                 (_, Some(detail)) => format!("{name} answered: {detail}."),
@@ -272,9 +272,11 @@ pub async fn test_service(
                     "TheTVDB rejected this key. A user-supported key also needs your subscriber PIN.".into()
                 }
                 Service::Tvdb => "TheTVDB rejected this key and PIN.".into(),
-                _ => format!(
-                    "{name} rejected this key. Use the API key or the API read access token from themoviedb.org/settings/api."
-                ),
+                Service::Tmdb => {
+                    "TMDB rejected this key. Use the API key or the API read access token from themoviedb.org/settings/api."
+                        .into()
+                }
+                _ => format!("{name} rejected this key."),
             },
             ms,
         }),

@@ -4,8 +4,8 @@
 //! - [`tvdb`]: TheTVDB v4, TV shows, needs an API key (and for some keys a
 //!   subscriber PIN).
 //! - [`musicbrainz`]: artists and albums, no key needed, with album covers
-//!   from the Cover Art Archive and artists' pictures from fanart.tv and
-//!   TheAudioDB ([`artist_pictures`]).
+//!   from the Cover Art Archive, and artists' pictures from [`fanart`] once
+//!   its key is set.
 //! - [`books`]: audiobooks from Open Library, and Audnexus for those whose
 //!   files carry an Audible ASIN, no key needed.
 //! - [`opensubtitles`]: subtitles to add to a file, with an API key each
@@ -16,8 +16,8 @@
 //! [`Providers`]. The TV providers only fetch and translate; [`tv::write`]
 //! stores a show the same way for both.
 
-pub mod artist_pictures;
 pub mod books;
+pub mod fanart;
 pub mod musicbrainz;
 pub mod opensubtitles;
 pub mod tv;
@@ -56,10 +56,8 @@ pub struct Endpoints {
     pub tvdb: String,
     pub musicbrainz: String,
     pub cover_art: String,
-    /// fanart.tv's API (used once its key is set) and TheAudioDB's, for
-    /// artists' pictures.
+    /// fanart.tv's API, for artists' pictures (used once its key is set).
     pub fanart: String,
-    pub audiodb: String,
     /// TMDB's API (used once a TMDB key is set).
     pub tmdb: String,
     /// TMDB's pictures, as Discover shows them (fetched by pley, see
@@ -80,8 +78,7 @@ impl Default for Endpoints {
             tvdb: tvdb::API.into(),
             musicbrainz: musicbrainz::API.into(),
             cover_art: musicbrainz::COVER_ART.into(),
-            fanart: artist_pictures::FANART.into(),
-            audiodb: artist_pictures::AUDIODB.into(),
+            fanart: fanart::API.into(),
             tmdb: crate::metadata::API.into(),
             tmdb_images: crate::metadata::IMAGES.into(),
             opensubtitles: opensubtitles::API.into(),
@@ -141,12 +138,15 @@ pub async fn settings_changed(db: &Db, before: &Settings, after: &Settings) -> s
     let tvdb_key =
         (before.tvdb_api_key != after.tvdb_api_key || before.tvdb_pin != after.tvdb_pin) && tv == Some(TvSource::Tvdb);
     let music = after.music_metadata && !before.music_metadata;
-    // A new fanart.tv key: artists still missing a picture are looked up again.
-    let fanart = before.fanart_api_key != after.fanart_api_key && !after.fanart_api_key.is_empty();
+    // A new fanart.tv key: artists with a MusicBrainz id that lack a picture
+    // are looked up again. Those without an id have nothing to look up by.
+    let fanart =
+        before.fanart_api_key != after.fanart_api_key && !after.fanart_api_key.is_empty() && after.music_metadata;
     if fanart {
         sqlx::query(
             "UPDATE items SET metadata_at = NULL
-             WHERE kind = 'artist' AND metadata_locked = 0 AND (poster IS NULL OR backdrop IS NULL)",
+             WHERE kind = 'artist' AND metadata_locked = 0 AND (metadata_at > 0 OR musicbrainz_id IS NOT NULL)
+               AND (poster IS NULL OR backdrop IS NULL)",
         )
         .execute(&db.write)
         .await?;
@@ -225,10 +225,9 @@ impl Providers {
                     client(true),
                     &e.musicbrainz,
                     &e.cover_art,
-                    artist_pictures::ArtistPictures::new(client(true), &e.fanart, &e.audiodb),
+                    fanart::Fanart::new(client(true), &e.fanart),
                     db.clone(),
                     store.clone(),
-                    settings.clone(),
                 )),
                 Some(books::Books::new(
                     client(true),
@@ -273,6 +272,11 @@ impl Providers {
     /// The country whose Audible region Audnexus is asked in.
     fn country(&self) -> String {
         crate::ratings::region_in(&self.settings.get())
+    }
+
+    /// fanart.tv's key, for artists' pictures; empty when none is set.
+    fn fanart_key(&self) -> String {
+        self.settings.get().fanart_api_key.clone()
     }
 
     /// Look a book (or a part's book) up on Audnexus or Open Library.
@@ -371,7 +375,7 @@ impl Providers {
     /// Look an artist (and its albums) or an album up on MusicBrainz.
     pub async fn refresh_music_item(&self, item_id: i64) -> Result<(), ProviderError> {
         match &self.musicbrainz {
-            Some(mb) if self.settings.get().music_metadata => mb.refresh_item(item_id).await,
+            Some(mb) if self.settings.get().music_metadata => mb.refresh_item(item_id, &self.fanart_key()).await,
             _ => Ok(()),
         }
     }
@@ -387,7 +391,9 @@ impl Providers {
         progress: &(dyn Fn(u64, u64) + Sync),
     ) -> anyhow::Result<()> {
         match &self.musicbrainz {
-            Some(mb) if self.settings.get().music_metadata => mb.refresh_library(lib, force, again, progress).await,
+            Some(mb) if self.settings.get().music_metadata => {
+                mb.refresh_library(lib, force, again, &self.fanart_key(), progress).await
+            }
             _ => Ok(()),
         }
     }
@@ -675,12 +681,17 @@ pub(crate) fn year_score(wanted: Option<i64>, found: Option<i64>) -> f64 {
     }
 }
 
+/// Whether an item's picture is a local (sidecar) file that is still there.
+pub(crate) fn is_local(current: Option<&str>) -> bool {
+    current.is_some_and(|cur| !store::is_blob(cur) && Path::new(cur).exists())
+}
+
 /// A provider's picture as a stored reference, unless the item has local
 /// (sidecar) artwork, which always wins. Pictures already stored from the
 /// same URL are not downloaded again.
 pub(crate) async fn artwork(store: &Store, current: Option<&str>, url: Option<&str>) -> Option<String> {
     let url = url?;
-    if current.is_some_and(|cur| !store::is_blob(cur) && Path::new(cur).exists()) {
+    if is_local(current) {
         return None;
     }
     match store.remote(url).await {
