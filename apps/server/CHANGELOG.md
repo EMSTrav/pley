@@ -13,6 +13,11 @@ describes how they are made.
 
 - A music library's Library tab lists its albums as well as its artists.
 
+### Fixed
+
+- A music library's artists sorted by last played are in the order they
+  were played.
+
 ## [0.1.20] - 2026-12-01
 
 ### Added

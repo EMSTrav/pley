@@ -2121,6 +2121,17 @@ async fn a_music_library_lists_its_artists_or_its_albums() {
     let filters = app.get(&format!("/api/libraries/{music}/filters?kind=album"), &admin).await;
     assert_eq!(filters.status, StatusCode::OK);
 
+    // A track played puts its album and its artist first by last played.
+    let record =
+        albums.body["items"].as_array().unwrap().iter().find(|a| a["title"] == "Record").unwrap()["id"].clone();
+    let song = *app.children(record.as_i64().unwrap(), &admin).await.values().next().unwrap();
+    let played = app.post(&format!("/api/items/{song}/progress"), &admin, json!({"position_ms": 60_000})).await;
+    assert!(played.status.is_success(), "{:?}", played.body);
+    let lately = app.get(&format!("/api/libraries/{music}/items?kind=album&sort=last_played"), &admin).await;
+    assert_eq!(titles(&lately.body["items"]), ["Record", "First", "Later"]);
+    let lately = app.get(&format!("/api/libraries/{music}/items?sort=last_played"), &admin).await;
+    assert_eq!(titles(&lately.body["items"]), ["Band", "Another"]);
+
     // Albums are a music library's alone, and nothing else is listed.
     for (library, kind) in [(films, "album"), (music, "track"), (music, "episode"), (films, "artist")] {
         let refused = app.get(&format!("/api/libraries/{library}/items?kind={kind}"), &admin).await;

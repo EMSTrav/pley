@@ -551,7 +551,7 @@ fn listed_kind(lib: &LibraryRow, query: &HashMap<String, String>) -> ApiResult<&
         None => Ok(top),
         Some(k) if k == top => Ok(top),
         Some("album") if lib.kind() == LibraryKind::Music => Ok("album"),
-        Some(k) => Err(AppError::bad_request(format!("a {top} library doesn't list '{k}'"))),
+        Some(k) => Err(AppError::bad_request(format!("this library lists no '{k}'"))),
     }
 }
 
