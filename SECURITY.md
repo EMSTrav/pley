@@ -567,9 +567,14 @@ can write one ([CONFIGURATION.md](docs/CONFIGURATION.md#strm-files)).
 - `.strm` files are off until an administrator turns them on
   (`strm_files`). Off, scans leave them out, and nothing asks their
   addresses.
-- Nothing asks an address until someone opens or plays its item: a scan
-  reads the files only. An address that fails isn't asked again for 20
-  seconds by a playback, or for 10 minutes by a page opening.
+- By default, nothing asks an address until someone opens or plays its
+  item: a scan reads the files only. With `strm_probe` on, a scan, once
+  done, asks the address of each `.strm` file whose media isn't known yet,
+  a few at a time, for video or audio as above, so writing a `.strm` file
+  in a library folder is enough for Pley to ask its address, with nobody
+  opening it. An address that fails isn't asked again for 20 seconds by a
+  playback, for 10 minutes by a page opening, or for a day by a scan
+  (unless its file names another, or the server restarts).
 
 ### Untrusted media
 
@@ -703,8 +708,9 @@ can write one ([CONFIGURATION.md](docs/CONFIGURATION.md#strm-files)).
   browser.
 - It hands only web and mail links to the system, and opens finished
   downloads in the system's player or file manager.
-- Server pages get none of its commands; only the pages bundled with the
-  app do.
+- Server pages get one of its commands, which tells it the theme and
+  accent they show (ids it knows, from the server shown only); the others
+  are for the pages bundled with the app alone.
 - While the window isn't in front, it follows that server's event stream
   with the window's own session, sent to that server's origin only, and
   tells of requests in the system's notifications: titles, seasons and

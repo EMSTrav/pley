@@ -27,9 +27,8 @@ at their commit.
    TV:").
 2. On GitHub: **Actions → Prepare release → Run workflow**, or
    `gh workflow run prepare-release.yml`. Leave **Units** blank for every
-   unit with Unreleased entries but the web Samsung app (`samsung`), or name
-   them, each with its own bump where it differs from the default:
-   `server kodi:minor`. On the branch
+   unit with Unreleased entries, or name them, each with its own bump where
+   it differs from the default: `server kodi:minor`. On the branch
    `release/next`, made from master, it bumps each unit and opens a pull
    request whose description is the release's notes.
 3. Review the pull request and merge it. The merge starts the Release
@@ -214,6 +213,12 @@ and all of them together 4 to 20. A test that waits for ever fails its
 module's test task at that limit, well inside the job's hour, so the job
 fails and names the module, though not the test, instead of being canceled
 at its own time limit.
+
+Robolectric's Android runtimes, which those tests run on, are dependencies
+in the app's version catalog: Gradle fetches them, with its retries, and
+the Gradle cache CI keeps holds them from one run to the next. Robolectric
+itself would download them from Maven Central during the tests, each run,
+and a failed download failed them.
 
 A CHANGELOG change alone runs only Repository. Prepare release and Audit
 (known vulnerabilities in the lock files) run only by hand.
