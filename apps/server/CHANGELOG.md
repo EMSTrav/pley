@@ -9,6 +9,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Fixed
+
+- A Live TV channel whose provider drops a moment of sound no longer stops
+  playing in a browser.
+
 ## [0.1.20] - 2026-12-01
 
 ### Added

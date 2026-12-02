@@ -7,10 +7,11 @@
 //! The first megabyte or so of the input is probed to choose what is made:
 //! the video is copied when it is H.264 already (and progressive, unless
 //! asked to copy interlaced video too), else transcoded to H.264 with the
-//! best encoder that takes frames from system memory; the audio is copied
-//! when it is AAC, else made AAC stereo. FFmpeg reads the input from its
-//! standard input, so it never opens a connection of its own: the caller
-//! holds the one to the channel, which providers count.
+//! best encoder that takes frames from system memory; the audio is encoded
+//! again with its holes filled, AAC with its own channels when it is AAC,
+//! else AAC stereo. FFmpeg reads the input from its standard input, so it
+//! never opens a connection of its own: the caller holds the one to the
+//! channel, which providers count.
 //!
 //! An `on_demand` channel is probed at once but made only when its playlist
 //! is first asked for, from the last few seconds of input kept meanwhile: a
@@ -735,6 +736,8 @@ fn plan<'a>(ff: &'a Ffmpeg, request: &LiveRequest, probed: &Probed) -> ApiResult
         .max_bitrate_kbps
         .unwrap_or_else(|| default_video_kbps(width.unwrap_or(1920), height.unwrap_or(1080)))
         .max(500);
+    // AAC is encoded again only to mend its timing, as AAC with its own
+    // channels: for players that read the provider's stream, it plays as sent.
     let audio_copy = audio.as_ref().is_some_and(|a| a.codec == "aac");
     let status = LivePlan {
         video_codec: video.as_ref().map(|v| v.codec.clone()),
@@ -792,11 +795,7 @@ fn ffmpeg_args(plan: &Plan, window: u32) -> Vec<String> {
         }
     }
     if let Some(au) = &plan.audio {
-        if au.codec == "aac" {
-            a.extend(["-c:a", "copy"].map(String::from));
-        } else {
-            a.extend(["-c:a", "aac", "-ac", "2", "-b:a", "192k"].map(String::from));
-        }
+        a.extend(audio_args(au));
     }
     let list_size = (window / SEGMENT_SECONDS).max(3).to_string();
     a.extend(
@@ -824,6 +823,22 @@ fn ffmpeg_args(plan: &Plan, window: u32) -> Vec<String> {
         .map(String::from),
     );
     a
+}
+
+/// The sound is always encoded again, never copied: a provider's sound has
+/// holes and overlaps (a dropped connection, a late audio rendition), and a
+/// browser's player stops at a hole in the sound even while it has the
+/// picture. `aresample=async=1` fills holes with silence and trims overlaps,
+/// so the sound runs on unbroken with the picture. AAC stays AAC with its own
+/// channels, so players that read the provider's stream themselves still
+/// take it as sent (the plan says `copy`); anything else is made AAC stereo.
+fn audio_args(au: &ProbedStream) -> Vec<String> {
+    let channels = if au.codec == "aac" { au.channels.unwrap_or(2).clamp(1, 8) } else { 2 };
+    // 192 kbit/s stereo, 64 a channel above, as file jobs make AAC.
+    let kbps = if channels <= 2 { 192 } else { 64 * channels };
+    ["-af", "aresample=async=1", "-c:a", "aac", "-ac", &channels.to_string(), "-b:a", &format!("{kbps}k")]
+        .map(String::from)
+        .to_vec()
 }
 
 fn video_args(plan: &Plan, enc: &EncoderInfo) -> Vec<String> {
@@ -980,10 +995,22 @@ mod tests {
         };
         let line = ffmpeg_args(&plan, 300).join(" ");
         assert!(line.contains("-i pipe:0"), "{line}");
-        assert!(line.contains("-map 0:0 -map 0:1 -c:v copy -c:a aac -ac 2"), "{line}");
+        assert!(line.contains("-map 0:0 -map 0:1 -c:v copy -af aresample=async=1 -c:a aac -ac 2"), "{line}");
         assert!(line.contains("-hls_time 1 -hls_list_size 300"), "{line}");
         assert!(line.contains("delete_segments") && line.contains("omit_endlist"), "{line}");
         assert!(line.ends_with("-hls_segment_filename s%d.ts index.m3u8"), "{line}");
+    }
+
+    #[test]
+    fn sound_is_encoded_again_with_its_holes_filled() {
+        let aac = |channels| ProbedStream { index: 1, codec: "aac".into(), channels, ..Default::default() };
+        let line = |au: ProbedStream| audio_args(&au).join(" ");
+        // AAC keeps its channels, and is never copied with its holes.
+        assert_eq!(line(aac(Some(2))), "-af aresample=async=1 -c:a aac -ac 2 -b:a 192k");
+        assert_eq!(line(aac(Some(6))), "-af aresample=async=1 -c:a aac -ac 6 -b:a 384k");
+        assert_eq!(line(aac(None)), "-af aresample=async=1 -c:a aac -ac 2 -b:a 192k");
+        let ac3 = ProbedStream { index: 1, codec: "ac3".into(), channels: Some(6), ..Default::default() };
+        assert_eq!(line(ac3), "-af aresample=async=1 -c:a aac -ac 2 -b:a 192k");
     }
 
     #[test]

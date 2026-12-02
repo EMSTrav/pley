@@ -948,8 +948,9 @@ pub struct Load {
 /// of `PUT /v1/live/{id}/input`, as the channel sends it; players read
 /// `index.m3u8`, a sliding window of segments, and its segments. Every player
 /// of a channel reads the same stream, so it is made for all of them: H.264
-/// and AAC stereo, the video copied when it is H.264 already (and not
-/// interlaced, when `deinterlace`), the audio when it is AAC.
+/// and AAC, the video copied when it is H.264 already (and not interlaced,
+/// when `deinterlace`), the audio encoded again with its holes filled (AAC
+/// with its own channels when it is AAC, else AAC stereo).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LiveRequest {
     /// The channel's name, for status pages.
@@ -1043,7 +1044,9 @@ pub struct LivePlan {
     pub audio_channels: Option<i64>,
     /// `copy`, `none`, or the encoder transcoding it (`h264_nvenc`, `libx264`…).
     pub video: String,
-    /// `copy`, `aac` or `none`.
+    /// `copy`, `aac` or `none`. `copy`: the input's AAC, which players that
+    /// read the provider's stream take as sent; the stream made has it
+    /// encoded again with its channels, its holes filled with silence.
     pub audio: String,
     /// A transcode's lines and video bitrate (kbit/s); `None` when copied.
     #[serde(default)]

@@ -589,7 +589,11 @@ One input at a time; a second is `400`.
   already, no taller than `max_height` and (with `deinterlace`) progressive.
   Otherwise it is transcoded with the best H.264 encoder that takes frames
   from system memory (NVENC, Quick Sync, AMF, VideoToolbox, Rockchip MPP),
-  else x264. The audio is copied when it is AAC, else made AAC stereo.
+  else x264. The audio is encoded again with `aresample=async=1`, which
+  fills holes in a provider's sound with silence and trims overlaps: a
+  browser's player stops at a hole in the sound. AAC stays AAC with its
+  own channels (the plan still says `copy`, since players that read the
+  provider's stream take it as sent); anything else is made AAC stereo.
 - **Interlaced** video is deinterlaced with `yadif`: each field a frame (50 or
   60 a second) on a hardware encoder, one frame of the two on x264.
 - **Segments.** A live playlist of short segments, `s{n}.ts`, each starting
