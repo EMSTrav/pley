@@ -17,6 +17,10 @@ describes how they are made.
 
 - A music library's artists sorted by last played are in the order they
   were played.
+- Live TV plays at 1080p in a browser that can't play a channel's 4K
+  picture, instead of stopping.
+- The dashboard lists Live TV channels among the transcoder's jobs, and
+  Watching now says when a channel is scaled down.
 
 ## [0.1.20] - 2026-12-01
 
