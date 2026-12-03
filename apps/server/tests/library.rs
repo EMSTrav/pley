@@ -394,6 +394,42 @@ async fn a_folder_emptied_on_purpose_loses_its_titles() {
     assert!(continue_watching().await.is_empty());
 }
 
+/// A folder on another device than the test's media folder, where one can
+/// be made: a drive mounted in a library folder, as far as a scan tells.
+#[cfg(unix)]
+fn folder_on_another_device(app: &TestApp) -> Option<tempfile::TempDir> {
+    use std::os::unix::fs::MetadataExt;
+    let device = std::fs::metadata(app.media.path()).ok()?.dev();
+    ["/dev/shm", "/run/user", "/tmp", "/var/tmp"]
+        .into_iter()
+        .filter(|dir| std::fs::metadata(dir).is_ok_and(|meta| meta.dev() != device))
+        .find_map(|dir| tempfile::tempdir_in(dir).ok())
+}
+
+#[tokio::test]
+#[cfg(unix)]
+async fn a_folder_whose_media_is_on_another_drive_keeps_its_titles() {
+    let app = TestApp::new().await;
+    let Some(drive) = folder_on_another_device(&app) else {
+        eprintln!("no folder on another device to link to: skipped");
+        return;
+    };
+    let admin = app.setup_admin().await;
+    // The library folder is the same folder throughout; its films are on
+    // another device, which may go while it stays.
+    std::fs::create_dir_all(drive.path().join("Alien (1979)")).unwrap();
+    std::fs::write(drive.path().join("Alien (1979)/Alien (1979).mkv"), vec![7u8; 1024]).unwrap();
+    std::fs::create_dir_all(app.media.path().join("movies")).unwrap();
+    std::os::unix::fs::symlink(drive.path(), app.media.path().join("movies/usb")).unwrap();
+    let lib = app.library(&admin, "Movies", "movies", "movies").await;
+    assert_eq!(app.ids(lib, &admin).await.keys().collect::<Vec<_>>(), ["Alien"]);
+    rescan(&app, &admin, lib).await;
+
+    std::fs::remove_dir_all(drive.path().join("Alien (1979)")).unwrap();
+    rescan(&app, &admin, lib).await;
+    assert_eq!(app.ids(lib, &admin).await.keys().collect::<Vec<_>>(), ["Alien"]);
+}
+
 #[tokio::test]
 async fn copies_of_a_film_in_two_folders_are_versions_of_one_movie() {
     let app = TestApp::new().await;

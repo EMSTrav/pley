@@ -776,16 +776,28 @@ impl Scanner {
             }
         }
         // The folders media was found in this time are those to tell apart
-        // next time. Only what changed is written.
-        let found_in: HashSet<&PathBuf> = walked.media.iter().map(|file| &file.root).collect();
+        // next time, if it was all on their own device. Media on another (a
+        // drive mounted in the folder, or one a link leads to) can go while
+        // the folder stays the same: such a folder is never taken for
+        // emptied. Only a scan of the whole library sees all of a folder's
+        // media; any scan forgets a folder found to hold some elsewhere.
+        // Only what changed is written.
+        let mut found_in: HashMap<&PathBuf, bool> = HashMap::new();
+        for file in &walked.media {
+            let own = folder_ids.get(&file.root).is_some_and(|id| file.device == Some(id.0));
+            *found_in.entry(&file.root).or_insert(true) &= own;
+        }
         let changed: Vec<(String, (i64, i64))> = folder_ids
             .iter()
-            .filter(|(root, _)| found_in.contains(root))
+            .filter(|(root, _)| scope.is_none() && found_in.get(root) == Some(&true))
             .map(|(root, id)| (path_str(root), *id))
             .filter(|(path, id)| known_ids.get(path) != Some(id))
             .collect();
         let paths: HashSet<String> = roots.iter().map(|root| path_str(root)).collect();
-        let dropped: Vec<&String> = known_ids.keys().filter(|path| !paths.contains(*path)).collect();
+        let elsewhere: HashSet<String> =
+            found_in.iter().filter(|(_, own)| !**own).map(|(root, _)| path_str(root)).collect();
+        let dropped: Vec<&String> =
+            known_ids.keys().filter(|path| !paths.contains(*path) || elsewhere.contains(*path)).collect();
         if !changed.is_empty() || !dropped.is_empty() {
             let mut tx = self.db.write.begin().await?;
             for (path, (device, inode)) in &changed {

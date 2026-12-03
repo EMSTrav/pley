@@ -15,7 +15,7 @@ describes how they are made.
 
 ### Fixed
 
-- Movies and shows deleted from a library folder, leaving it empty, now leave the library and Continue Watching at the next scan instead of staying there.
+- Movies and shows deleted from a library folder, leaving it empty, leave the library and Continue Watching at the next scan.
 
 ## [0.1.21] - 2026-12-03
 

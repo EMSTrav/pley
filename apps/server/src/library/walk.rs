@@ -146,6 +146,9 @@ pub struct FoundFile {
     pub mtime: i64,
     /// Set for bonus material (trailers, featurettes, …).
     pub extra: Option<Extra>,
+    /// The device it is on (what a link leads to), where that can be read:
+    /// see [`folder_id`].
+    pub device: Option<i64>,
 }
 
 /// Whether `path` is bonus material: inside a bonus folder below `root`, or
@@ -243,7 +246,9 @@ impl Walked {
 /// What tells the folder at `path` from another put there later, such as
 /// the empty mount point a drive leaves when it isn't mounted: its device
 /// and inode. `None` where they can't be read, and on Windows, whose
-/// standard library doesn't give them.
+/// standard library doesn't give them. It tells only of the folder itself,
+/// not of drives mounted inside it, nor of what links in it lead to: their
+/// files are on other devices ([`FoundFile::device`]).
 pub fn folder_id(path: &Path) -> Option<(i64, i64)> {
     #[cfg(unix)]
     {
@@ -255,6 +260,20 @@ pub fn folder_id(path: &Path) -> Option<(i64, i64)> {
     #[cfg(not(unix))]
     {
         let _ = path;
+        None
+    }
+}
+
+/// The device of a file's metadata, as [`folder_id`] gives it.
+fn device_of(meta: &std::fs::Metadata) -> Option<i64> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(meta.dev() as i64)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = meta;
         None
     }
 }
@@ -746,6 +765,7 @@ impl<'a> Walker<'a> {
             size: meta.len() as i64,
             mtime: meta.modified().map(system_time_secs).unwrap_or(0),
             extra: if self.kind.is_audio() { None } else { extra_of(&path, root) },
+            device: device_of(&meta),
             path,
         };
         found.media.push((folder.root, file));
@@ -924,6 +944,7 @@ mod tests {
                     size: meta.len() as i64,
                     mtime: meta.modified().map(system_time_secs).unwrap_or(0),
                     extra: if kind.is_audio() { None } else { extra_of(path, root) },
+                    device: device_of(&meta),
                 });
             }
         }
