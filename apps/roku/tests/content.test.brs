@@ -445,6 +445,30 @@ sub test_content_titles_in_french()
     tkEqual(contentSubtitleName({ title: "" }, "und"), "Inconnu")
 end sub
 
+sub test_content_titles_in_polish()
+    i18nUse("pl")
+    tkEqual(contentDetail(contentTestDetail(), contentTestServer()).buttons, ["Wznów", "Odtwórz od początku", "Oznacz jako obejrzane", "Dodaj do Mojej listy", "Więcej…"])
+    tkEqual(contentRatingLabel(4), "Twoja ocena: 4 gwiazdki")
+    tkEqual(contentStarsLabel(1), "1 gwiazdka")
+    tkEqual(contentStarsLabel(5), "5 gwiazdek")
+    tkEqual(contentMediaLine(invalid), "Nieznana przepływność")
+    tkEqual(contentEpisodes([contentTestEpisode()], contentTestServer())[0].subtitle, "55 min · Obejrzane")
+    seasons = contentSeasons([{ id: 98, kind: "season", title: "", index: 0 }, { id: 99, kind: "season", title: "", index: 2 }])
+    tkEqual(seasons[0].title, "Odcinki specjalne")
+    tkEqual(seasons[1].title, "Sezon 2")
+    movie = { kind: "movie", title: "Dune", crew: [{ id: 9, name: "Grace Hopper", role: "director" }], cast: [{ id: 1, name: "A" }, { id: 2, name: "B" }] }
+    tkEqual(contentCredits(movie), "Reżyseria: Grace Hopper · Obsada: A, B")
+    writers = []
+    for i = 1 to 5
+        writers.Push({ id: i, name: Chr(64 + i), role: "writer" })
+    end for
+    lines = contentAbout({ kind: "movie", summary: "", crew: writers, user_state: { play_count: 2 } }, 0, 0).Split(Chr(10))
+    tkEqual(lines, ["Scenariusz: A, B, C, D i jeszcze 1 osoba", "Odtworzenia: 2"])
+    tkEqual(contentSubtitleName({ title: invalid, forced: true }, "eng"), "Angielski (wymuszone)")
+    tkEqual(contentSubtitleName({ title: "Polski (wymuszone)", forced: true }, "pol"), "Polski (wymuszone)", "said once, in Polish too")
+    tkEqual(contentSubtitleName({ title: "" }, "und"), "Nieznane")
+end sub
+
 sub test_content_titles_in_spanish()
     i18nUse("es")
     show = ParseJson("{""id"":99,""kind"":""show"",""title"":""Severance"",""year"":2022,""child_count"":2,""user_state"":{""position_ms"":0,""watched"":false},""files"":[]}")
