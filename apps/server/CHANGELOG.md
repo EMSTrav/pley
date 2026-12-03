@@ -9,6 +9,10 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- `.strm` files can point to a local media file path as well as an `http` or `https` address.
+
 ## [0.1.21] - 2026-12-03
 
 ### Added
