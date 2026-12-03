@@ -690,7 +690,7 @@ impl Scanner {
                     walked = walk(&roots, kind);
                 }
                 let sidecars = Sidecars::new(std::mem::take(&mut walked.sidecars));
-                let folder_ids: HashMap<PathBuf, (i64, i64)> = roots
+                let folder_ids: HashMap<PathBuf, super::walk::FolderId> = roots
                     .iter()
                     .zip(before)
                     .filter_map(|(root, before)| {
@@ -753,21 +753,21 @@ impl Scanner {
         // to be there (a folder that went may well have held all the media
         // of what was looked at), and says nothing of a library folder it
         // didn't list.
-        let known_ids: HashMap<String, (i64, i64)> = sqlx::query_as::<_, (String, i64, i64)>(
-            "SELECT path, device, inode FROM library_folders WHERE library_id = ?",
+        let known_ids: HashMap<String, super::walk::FolderId> = sqlx::query_as::<_, (String, i64, i64, Option<i64>)>(
+            "SELECT path, device, inode, created FROM library_folders WHERE library_id = ?",
         )
         .bind(library_id)
         .fetch_all(&self.db.read)
         .await?
         .into_iter()
-        .map(|(path, device, inode)| (path, (device, inode)))
+        .map(|(path, device, inode, created)| (path, super::walk::FolderId { device, inode, created }))
         .collect();
         let listed = |root: &PathBuf| scope.is_none() || walked.listed.contains_key(root);
         let empty: Vec<&PathBuf> = roots.iter().filter(|root| !holds_media.contains(root) && listed(root)).collect();
         for root in empty {
             if !walked.offline_roots.contains(root) && existing.iter().any(|f| Path::new(&f.path).starts_with(root)) {
-                let id = folder_ids.get(root);
-                if id.is_some() && id == known_ids.get(&path_str(root)) {
+                let known = known_ids.get(&path_str(root));
+                if folder_ids.get(root).zip(known).is_some_and(|(id, known)| id.same_folder(known)) {
                     tracing::info!("library folder {} was emptied; its titles go", root.display());
                 } else {
                     tracing::warn!("library folder {} is empty; assuming its drive is not mounted", root.display());
@@ -784,10 +784,10 @@ impl Scanner {
         // Only what changed is written.
         let mut found_in: HashMap<&PathBuf, bool> = HashMap::new();
         for file in &walked.media {
-            let own = folder_ids.get(&file.root).is_some_and(|id| file.device == Some(id.0));
+            let own = folder_ids.get(&file.root).is_some_and(|id| file.device == Some(id.device));
             *found_in.entry(&file.root).or_insert(true) &= own;
         }
-        let changed: Vec<(String, (i64, i64))> = folder_ids
+        let changed: Vec<(String, super::walk::FolderId)> = folder_ids
             .iter()
             .filter(|(root, _)| scope.is_none() && found_in.get(root) == Some(&true))
             .map(|(root, id)| (path_str(root), *id))
@@ -800,15 +800,17 @@ impl Scanner {
             known_ids.keys().filter(|path| !paths.contains(*path) || elsewhere.contains(*path)).collect();
         if !changed.is_empty() || !dropped.is_empty() {
             let mut tx = self.db.write.begin().await?;
-            for (path, (device, inode)) in &changed {
+            for (path, id) in &changed {
                 sqlx::query(
-                    "INSERT INTO library_folders (library_id, path, device, inode) VALUES (?, ?, ?, ?)
-                     ON CONFLICT (library_id, path) DO UPDATE SET device = excluded.device, inode = excluded.inode",
+                    "INSERT INTO library_folders (library_id, path, device, inode, created) VALUES (?, ?, ?, ?, ?)
+                     ON CONFLICT (library_id, path)
+                     DO UPDATE SET device = excluded.device, inode = excluded.inode, created = excluded.created",
                 )
                 .bind(library_id)
                 .bind(path)
-                .bind(device)
-                .bind(inode)
+                .bind(id.device)
+                .bind(id.inode)
+                .bind(id.created)
                 .execute(&mut *tx)
                 .await?;
             }
