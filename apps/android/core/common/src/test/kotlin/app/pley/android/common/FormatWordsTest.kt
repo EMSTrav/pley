@@ -174,7 +174,7 @@ class FormatWordsTest {
         assertEquals("za 5 godzin", formatRelative(now + 18_000, now, polish))
         assertEquals("wczoraj", formatRelative(now - 86_400, now, polish))
         assertEquals("1 godzina 12 minut", spokenDuration(4_320_000, polish))
-        assertEquals("Zostało 26 min", formatTimeLeft(1_920_000, 3_480_000, polish))
+        assertEquals("26 min do końca", formatTimeLeft(1_920_000, 3_480_000, polish))
         assertEquals("S1 · O3", episodeLabel(1, 3, polish))
 
         val episode = item(ItemKind.Episode, index = 5, parentIndex = 2, grandparentTitle = "Glasshouse", durationMs = 3_480_000)
