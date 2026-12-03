@@ -19,7 +19,7 @@ use reqwest::header::ACCEPT;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use super::fanart::{ArtistPictures, Fanart};
+use super::fanart::{self, Answer, ArtistPictures, Fanart};
 use super::{
     Api, ProviderError, Throttle, artwork, full_date, is_local, loose_id, nullable, title_score, year_of, year_score,
 };
@@ -255,8 +255,10 @@ impl MusicBrainz {
         );
         let items = albums.into_iter().map(|id| (id, true)).chain(artists.into_iter().map(|id| (id, false)));
         let (mut done, mut failures) = (0u64, 0u32);
+        let mut pictures = fanart::Pass::new(fanart_key);
         for (id, album) in items {
-            let result = if album { self.refresh_album(id).await } else { self.refresh_artist(id, fanart_key).await };
+            let result =
+                if album { self.refresh_album(id).await } else { self.refresh_artist(id, &mut pictures).await };
             done += 1;
             match result {
                 Ok(()) => failures = 0,
@@ -305,7 +307,7 @@ impl MusicBrainz {
                         Err(err) => return Err(err),
                     }
                 }
-                self.refresh_artist(id, fanart_key).await
+                self.refresh_artist(id, &mut fanart::Pass::new(fanart_key)).await
             }
             _ => Ok(()),
         }
@@ -369,7 +371,7 @@ impl MusicBrainz {
         Ok(())
     }
 
-    async fn refresh_artist(&self, id: i64, fanart_key: &str) -> Result<(), ProviderError> {
+    async fn refresh_artist(&self, id: i64, pictures: &mut fanart::Pass) -> Result<(), ProviderError> {
         let row: Option<ArtistRow> = sqlx::query_as(
             "SELECT title, musicbrainz_id, poster, backdrop FROM items WHERE id = ? AND kind = 'artist'",
         )
@@ -400,30 +402,20 @@ impl MusicBrainz {
         let genres = (!genres.is_empty()).then(|| serde_json::to_string(&genres).unwrap_or_default());
         // Pictures in the artist's folder win: fanart.tv isn't asked when
         // both are there, and [`artwork`] keeps either.
-        let mut retry = false;
-        let found = if fanart_key.is_empty() || (is_local(poster.as_deref()) && is_local(backdrop.as_deref())) {
-            ArtistPictures::default()
+        let answer = if is_local(poster.as_deref()) && is_local(backdrop.as_deref()) {
+            Answer::Pictures(ArtistPictures::default())
         } else {
-            match self.fanart.artist(&mbid, fanart_key).await {
-                Ok(found) => found,
-                Err(ProviderError::NotFound) => ArtistPictures::default(),
-                // A rejected key waits for a new one, which looks artists up again.
-                Err(err @ ProviderError::Unauthorized(_)) => {
-                    tracing::debug!("fanart.tv pictures of artist {mbid}: {err:#}");
-                    ArtistPictures::default()
-                }
-                // fanart.tv down or busy: the next scan asks again.
-                Err(err) => {
-                    tracing::debug!("fanart.tv pictures of artist {mbid}: {err:#}");
-                    retry = true;
-                    ArtistPictures::default()
-                }
-            }
+            self.fanart.pictures(pictures, &mbid).await
+        };
+        // An artist fanart.tv didn't answer for stays due, for the next scan.
+        let (found, due) = match answer {
+            Answer::Pictures(found) => (found, false),
+            Answer::Later => (ArtistPictures::default(), true),
         };
         let poster = artwork(&self.store, poster.as_deref(), found.picture.as_deref()).await;
         let backdrop = artwork(&self.store, backdrop.as_deref(), found.background.as_deref()).await;
         let now = now();
-        let looked_up = (!retry).then_some(now);
+        let looked_up = (!due).then_some(now);
         sqlx::query(
             "UPDATE items SET musicbrainz_id = ?, genres = COALESCE(genres, ?), poster = COALESCE(?, poster),
                 backdrop = COALESCE(?, backdrop), metadata_at = ?, updated_at = ?

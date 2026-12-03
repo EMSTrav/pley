@@ -114,9 +114,10 @@ its console window, or signing out.
 - MusicBrainz has no pictures of artists. With a fanart.tv personal key
   (free, from [fanart.tv](https://fanart.tv/get-an-api-key/)), Pley gets
   an artist's picture and background there once MusicBrainz knows the
-  artist. Pictures in the artist's folder (`artist.jpg`, `folder.jpg`,
-  `fanart.jpg`) win. Saving a key looks up again every artist missing a
-  picture or background.
+  artist. Without a key, nothing is sent to fanart.tv. Pictures in the
+  artist's folder (`artist.jpg`, `folder.jpg`, `fanart.jpg`) win. Saving a
+  key looks up again the artists MusicBrainz knows that miss a picture or
+  background. When fanart.tv doesn't answer, the next scan asks it again.
 - Audiobooks are looked up on Open Library by their title and writer, for
   a summary, year and cover. Books whose files carry an Audible ASIN tag
   (`asin`, as Libation and OpenAudible write it) are looked up by it on
