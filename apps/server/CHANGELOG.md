@@ -16,6 +16,9 @@ describes how they are made.
   a request couldn't be sent, and every page. Pick it on your Account page or
   in Settings → General, or let Pley follow your device's language.
 - Season folders named in Polish (`Sezon 01`) are read as seasons.
+- Artists get a picture and background from fanart.tv, with a free
+  personal key in Settings → Server → Metadata. Pictures in an artist's
+  folder win.
 
 ### Fixed
 
