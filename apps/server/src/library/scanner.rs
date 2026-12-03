@@ -668,11 +668,14 @@ impl Scanner {
         // Sidecar files are indexed once: matching them file by file against
         // the whole library made every scan quadratic in its size.
         phase = Instant::now();
-        let (mut walked, sidecars, scope) = {
+        let (mut walked, sidecars, scope, folder_ids) = {
             let roots = roots.clone();
             let known: Vec<String> =
                 if scope.is_some() { existing.iter().map(|file| file.path.clone()).collect() } else { Vec::new() };
             crate::util::blocking(move || {
+                // Of the library folders that were the same folders before
+                // and after the walk (not mounted or unmounted meanwhile).
+                let before: Vec<_> = roots.iter().map(|root| super::walk::folder_id(root)).collect();
                 let mut scope = scope;
                 let mut walked = match &scope {
                     Some(scope) => walk_part(&roots, kind, scope.parts()),
@@ -687,7 +690,15 @@ impl Scanner {
                     walked = walk(&roots, kind);
                 }
                 let sidecars = Sidecars::new(std::mem::take(&mut walked.sidecars));
-                Ok((walked, Arc::new(sidecars), scope.map(Arc::new)))
+                let folder_ids: HashMap<PathBuf, (i64, i64)> = roots
+                    .iter()
+                    .zip(before)
+                    .filter_map(|(root, before)| {
+                        let id = before?;
+                        (super::walk::folder_id(root) == Some(id)).then(|| (root.clone(), id))
+                    })
+                    .collect();
+                Ok((walked, Arc::new(sidecars), scope.map(Arc::new), folder_ids))
             })
             .await?
         };
@@ -734,19 +745,81 @@ impl Scanner {
             }
             seen.insert(key);
         }
-        // A root that suddenly holds no media at all is far more likely an
-        // unmounted drive (the mount point exists but is empty) than a library
-        // whose every file was deleted: keep its items. A scan of part of the
-        // library takes the files it left as they were to be there (a folder
-        // that went may well have held all the media of what was looked at),
-        // and says nothing of a library folder it didn't list.
+        // A root that suddenly holds no media at all may be an unmounted
+        // drive: the mount point, another folder, exists but is empty. Its
+        // items are kept, unless it is the folder in which media was found
+        // before, emptied (where that can't be told, they are kept too). A
+        // scan of part of the library takes the files it left as they were
+        // to be there (a folder that went may well have held all the media
+        // of what was looked at), and says nothing of a library folder it
+        // didn't list.
+        let known_ids: HashMap<String, (i64, i64)> = sqlx::query_as::<_, (String, i64, i64)>(
+            "SELECT path, device, inode FROM library_folders WHERE library_id = ?",
+        )
+        .bind(library_id)
+        .fetch_all(&self.db.read)
+        .await?
+        .into_iter()
+        .map(|(path, device, inode)| (path, (device, inode)))
+        .collect();
         let listed = |root: &PathBuf| scope.is_none() || walked.listed.contains_key(root);
         let empty: Vec<&PathBuf> = roots.iter().filter(|root| !holds_media.contains(root) && listed(root)).collect();
         for root in empty {
             if !walked.offline_roots.contains(root) && existing.iter().any(|f| Path::new(&f.path).starts_with(root)) {
-                tracing::warn!("library folder {} is empty; assuming its drive is not mounted", root.display());
-                walked.offline_roots.push(root.clone());
+                let id = folder_ids.get(root);
+                if id.is_some() && id == known_ids.get(&path_str(root)) {
+                    tracing::info!("library folder {} was emptied; its titles go", root.display());
+                } else {
+                    tracing::warn!("library folder {} is empty; assuming its drive is not mounted", root.display());
+                    walked.offline_roots.push(root.clone());
+                }
             }
+        }
+        // The folders media was found in this time are those to tell apart
+        // next time, if it was all on their own device. Media on another (a
+        // drive mounted in the folder, or one a link leads to) can go while
+        // the folder stays the same: such a folder is never taken for
+        // emptied. Only a scan of the whole library sees all of a folder's
+        // media; any scan forgets a folder found to hold some elsewhere.
+        // Only what changed is written.
+        let mut found_in: HashMap<&PathBuf, bool> = HashMap::new();
+        for file in &walked.media {
+            let own = folder_ids.get(&file.root).is_some_and(|id| file.device == Some(id.0));
+            *found_in.entry(&file.root).or_insert(true) &= own;
+        }
+        let changed: Vec<(String, (i64, i64))> = folder_ids
+            .iter()
+            .filter(|(root, _)| scope.is_none() && found_in.get(root) == Some(&true))
+            .map(|(root, id)| (path_str(root), *id))
+            .filter(|(path, id)| known_ids.get(path) != Some(id))
+            .collect();
+        let paths: HashSet<String> = roots.iter().map(|root| path_str(root)).collect();
+        let elsewhere: HashSet<String> =
+            found_in.iter().filter(|(_, own)| !**own).map(|(root, _)| path_str(root)).collect();
+        let dropped: Vec<&String> =
+            known_ids.keys().filter(|path| !paths.contains(*path) || elsewhere.contains(*path)).collect();
+        if !changed.is_empty() || !dropped.is_empty() {
+            let mut tx = self.db.write.begin().await?;
+            for (path, (device, inode)) in &changed {
+                sqlx::query(
+                    "INSERT INTO library_folders (library_id, path, device, inode) VALUES (?, ?, ?, ?)
+                     ON CONFLICT (library_id, path) DO UPDATE SET device = excluded.device, inode = excluded.inode",
+                )
+                .bind(library_id)
+                .bind(path)
+                .bind(device)
+                .bind(inode)
+                .execute(&mut *tx)
+                .await?;
+            }
+            for path in dropped {
+                sqlx::query("DELETE FROM library_folders WHERE library_id = ? AND path = ?")
+                    .bind(library_id)
+                    .bind(path)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            tx.commit().await?;
         }
         let vanished: Vec<&KnownFile> = existing
             .iter()

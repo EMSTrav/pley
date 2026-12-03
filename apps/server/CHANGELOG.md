@@ -17,6 +17,10 @@ describes how they are made.
   in Settings → General, or let Pley follow your device's language.
 - Season folders named in Polish (`Sezon 01`) are read as seasons.
 
+### Fixed
+
+- Movies and shows deleted from a library folder, leaving it empty, leave the library and Continue Watching at the next scan.
+
 ## [0.1.21] - 2026-12-03
 
 ### Added
