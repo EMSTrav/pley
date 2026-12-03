@@ -1085,6 +1085,16 @@ async fn a_strm_file_can_name_a_local_media_file_without_giving_the_path_away() 
     assert!(jobs[0].input.starts_with("http://") && jobs[0].input.contains("/api/strm/"));
     assert!(!jobs[0].input.contains(secret_dir.as_ref()));
 
+    // Replaced under the same name, the file is looked at again: what is
+    // kept is the new file's.
+    let probes = w.fake.probes.lock().len();
+    let replaced = [media(), vec![0; 1000]].concat();
+    std::fs::write(&media_path, &replaced).unwrap();
+    let again = w.play("Mounted", plays_mkv()).await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(w.fake.probes.lock().len(), probes + 1);
+    assert_eq!(w.kept("Mounted").await.1, replaced.len() as i64);
+
     // A local file that isn't actually video or audio is refused.
     let fake_reply = w.play("Fake", plays_mkv()).await;
     assert_eq!(fake_reply.status, StatusCode::NOT_FOUND);

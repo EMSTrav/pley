@@ -397,6 +397,22 @@ impl Link {
     fn seen(&self) -> Option<(Arc<MediaInfo>, i64)> {
         self.seen.lock().clone()
     }
+
+    /// Whether the local file it names is no longer `size` bytes, the size
+    /// its media was found at: replaced since under the same name (a better
+    /// copy, say), so what was found of it is forgotten and it is looked at
+    /// again. Never for an address, nor for a file that can't be told now
+    /// (opening it says why).
+    async fn replaced(&self, size: i64) -> bool {
+        let Target::Path(path) = &self.target else { return false };
+        let named = path.clone();
+        let len = tokio::task::spawn_blocking(move || std::fs::metadata(named).map(|meta| meta.len())).await;
+        let replaced = matches!(len, Ok(Ok(len)) if i64::try_from(len).ok() != Some(size));
+        if replaced {
+            *self.seen.lock() = None;
+        }
+        replaced
+    }
 }
 
 /// How long a redirect's end is asked directly.
@@ -1184,8 +1200,8 @@ fn remote_inputs(state: &AppState) -> ApiResult<()> {
 pub async fn serve(state: &AppState, file: &FileRow, method: &Method, headers: &HeaderMap) -> ApiResult<Response> {
     let link = link(state, file).await?;
     let info = match link.seen() {
-        Some((info, _)) => info,
-        None => {
+        Some((info, size)) if !link.replaced(size).await => info,
+        _ => {
             find(state, file.clone(), &link, Wanted::Seen, true).await?;
             link.seen().ok_or(Failed::NotMedia)?.0
         }
@@ -1234,16 +1250,21 @@ async fn ready_for(state: &AppState, file: FileRow, urgent: bool) -> ApiResult<F
 /// `file` with what its media is, when that is known without a look: what
 /// is kept, when it is of the address the file names now, or for a file
 /// that names another since its scan, what a look through `link` found.
+/// Neither for a local file replaced since ([`Link::replaced`]).
 async fn known(state: &AppState, file: &FileRow, link: &Link) -> sqlx::Result<Option<FileRow>> {
     let key: Option<Option<String>> = sqlx::query_scalar("SELECT link_key FROM media_files WHERE id = ?")
         .bind(file.id)
         .fetch_optional(&state.db.read)
         .await?;
     let scanned = key.flatten().is_some_and(|key| key == link.target_key());
-    Ok(match link.seen() {
+    let found = match link.seen() {
         _ if scanned => file.media_info.is_some().then(|| file.clone()),
         Some((info, size)) => Some(described(file, &info, size)),
         None => None,
+    };
+    Ok(match found {
+        Some(found) if link.replaced(found.size).await => None,
+        found => found,
     })
 }
 
