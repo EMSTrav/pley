@@ -229,7 +229,7 @@ interface User {
   audio_language: string | null;    // ISO 639 code ("eng", "fr"); null = the file's default track
   subtitle_language: string | null; // null = the audio language
   subtitle_mode: "off" | "forced" | "foreign" | "always";
-  language: "en" | "fr" | "es" | "zh-CN" | "zh-TW" | null; // the language Pley is in for the account; null = automatic (see Language)
+  language: "en" | "fr" | "es" | "zh-CN" | "zh-TW" | "pl" | null; // the language Pley is in for the account; null = automatic (see Language)
   has_password: boolean;            // false: a managed profile, or an account without a password
   two_step: boolean;                // two-step sign-in is on
   request_access: "off" | "ask" | "auto"; // Requests: may not ask, asks an administrator, or approved as
@@ -693,7 +693,7 @@ it of every account with a password (`require_two_step` in the
 |---|---|---|---|
 | PATCH | `/api/me` | `user` | `{ display_name?, avatar_color?, audio_language?, subtitle_language?, subtitle_mode?, language? }` (`null` clears) → `User` |
 | PUT | `/api/me/track-defaults` | `play` | `{ audio_language?, subtitle_language?, subtitle_mode? }` → the profile as [`GET /api/auth/me`](#auth) shows it |
-| PUT | `/api/me/language` | `play` | `{ language }` (`"en"`, `"fr"`, `"es"`, `"zh-CN"`, `"zh-TW"`, or `null` for the server's) → the profile as [`GET /api/auth/me`](#auth) shows it |
+| PUT | `/api/me/language` | `play` | `{ language }` (`"en"`, `"fr"`, `"es"`, `"zh-CN"`, `"zh-TW"`, `"pl"`, or `null` for the server's) → the profile as [`GET /api/auth/me`](#auth) shows it |
 | PUT | `/api/me/pin` | `user` | `{ pin: string \| null, password }` → `204`. 4–8 digits; `null` removes it; `403` for a wrong password, and for a managed profile (an administrator sets its PIN) |
 | PUT | `/api/me/avatar` | `user` | raw image bytes (JPEG, PNG, WebP, GIF, BMP; ≤ 10 MB) → `User`. Stored as a 256 px square JPEG |
 | DELETE | `/api/me/avatar` | `user` | `204` |
@@ -727,11 +727,11 @@ as forced when flagged so, or when their title says so ("forced", or
 
 ## Language
 
-The server, its web app and the desktop app are in English, French, Spanish
-and Chinese (`en`, `fr`, `es`, `zh-CN`, `zh-TW`). Simplified and Traditional
-Chinese are separate languages: `zh-Hans` or plain `zh` picks `zh-CN`, while
-`zh-Hant`, `zh-TW` or a region that writes traditional characters picks
-`zh-TW`. The language an account sees is, in order:
+The server, its web app and the desktop app are in English, French, Spanish,
+Chinese and Polish (`en`, `fr`, `es`, `zh-CN`, `zh-TW`, `pl`). Simplified
+and Traditional Chinese are separate languages: `zh-Hans` or plain `zh`
+picks `zh-CN`, while `zh-Hant`, `zh-TW` or a region that writes traditional
+characters picks `zh-TW`. The language an account sees is, in order:
 
 1. its own, `User.language` (`PATCH /api/me` with `{ "language": "fr" }`,
    or `PUT /api/me/language` from an app; `null`, Automatic, goes back to
@@ -743,7 +743,7 @@ Chinese are separate languages: `zh-Hans` or plain `zh` picks `zh-CN`, while
    Settings → General; English until there is one), which
    `GET /api/server` shows as `language`.
 
-An account's language is one of those five codes; any other is `400`. The server writes its own words in that language:
+An account's language is one of those six codes; any other is `400`. The server writes its own words in that language:
 Home's and the libraries' hub titles (`Hub.title`), and on requests why one
 couldn't be sent (`MediaRequest.reason` of a failed one, `request_failed`'s
 `reason`, an approval option's `error`) and `MediaRequest.note`. What
@@ -1733,10 +1733,11 @@ app's window, which show them) and for an app's request that says it
 shows them with `X-Pley-Features: audiobooks` (comma-separated features,
 `audiobooks` the only one yet; the Android app sends it with every API
 request and on its event stream, not with pictures, which don't depend
-on it). Such a request gets them as Pley's own
-sign-in does, from the libraries the account may open; an app that sends
-it with some requests only keeps their answers apart from the others' (an
-HTTP cache of their own), as they differ. Any other
+on it, and the Kodi add-on with every request, through its proxy too).
+Such a request gets them as Pley's own sign-in does, from the libraries
+the account may open; an app that sends it with some requests only keeps
+their answers apart from the others' (an HTTP cache of their own), as
+they differ. Any other
 request with an app's token, an administrator's included, gets no
 audiobook library: none in
 `/api/libraries` or among Home's rows, `404` from a library's own routes,
@@ -3127,11 +3128,11 @@ A `.strm` file in a movie or TV library names the address its media is at
   read once more. A stream is made
   by the transcoder as for a file.
 - Errors: `404` when the file names nothing to play, `.strm` files are
-  turned off (`strm_files`), the address has nothing there (`404`, `410`)
-  or what it gives isn't video or audio; `503` when the address doesn't
-  answer or answers anything else; `501` when the transcoder is too old
-  to read an address (`capabilities.remote_inputs`). The message says
-  which.
+  turned off (`strm_files`), the address or local path has nothing there
+  (`404`, `410`) or can't be read, or what it gives isn't video or audio;
+  `503` when the address doesn't answer or answers anything else; `501`
+  when the transcoder is too old to read an address
+  (`capabilities.remote_inputs`). The message says which.
 - `GET /api/files/{id}/trickplay` answers `404` for good, an item's
   `thumb` isn't grabbed from the video, and `POST /api/items/{id}/prefetch`
   reads nothing.
@@ -5096,7 +5097,7 @@ interface Network {
 
 interface Settings {
   server_name: string;
-  language: "" | "en" | "fr" | "es" | "zh-CN" | "zh-TW"; // the server language (see Language); "" = not chosen, English
+  language: "" | "en" | "fr" | "es" | "zh-CN" | "zh-TW" | "pl"; // the server language (see Language); "" = not chosen, English
   tmdb_api_key: string;             // "" = movies only from file names and local artwork
   metadata_language: string;        // "en-US" (TMDB and TheTVDB; TVmaze is English)
   country: string;                  // "NZ" (ISO 3166-1 alpha-2): whose ratings are read, and the systems

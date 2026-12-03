@@ -11,26 +11,49 @@ describes how they are made.
 
 ### Added
 
+- `.strm` files can point to a local media file path as well as an `http` or `https` address.
+- Polish (`pl`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page. Pick it on your Account page or
+  in Settings → General, or let Pley follow your device's language.
+- Season folders named in Polish (`Sezon 01`) are read as seasons.
 - Artists get a picture and background from fanart.tv, with a free
   personal key in Settings → Server → Metadata. Pictures in an artist's
   folder win.
-- A music library's Library tab lists its albums as well as its artists.
-
-### Changed
-
-- On Rockchip boards whose Mali GPU tone maps HDR (`compose.mali.yaml`),
-  transcodes of HDR take less of the processor.
 
 ### Fixed
 
-- A music library's artists sorted by last played are in the order they
-  were played.
-- Live TV plays at 1080p in a browser that can't play a channel's 4K
+- Movies and shows deleted from a library folder, leaving it empty, leave the library and Continue Watching at the next scan.
+
+### Fixed
+
+- A movie's NFO file written as an episode's (`<episodedetails>`), as some
+  tools write for every video, gives the movie its title, summary, date
+  and other details, from the next scan.
+
+## [0.1.21] - 2026-12-03
+
+### Added
+
+- Music libraries list their albums as well as their artists.
+
+### Changed
+
+- HDR tone mapping on a Rockchip board's Mali GPU (`compose.mali.yaml`)
+  uses less CPU.
+- The Docker guide says where to get libmali, and that Rockchip's kernels
+  lack some of Arm's Mali security fixes.
+
+### Fixed
+
+- Music artists sorted by last played are in the order they were played.
+- Live TV drops to 1080p in a browser that can't play a channel's 4K
   picture, instead of stopping.
+- Full screen works in Live TV on an iPhone.
 - The dashboard lists Live TV channels among the transcoder's jobs, and
-  Watching now says when a channel is scaled down.
-- The transcoder's log names the tone mapper that runs, `tonemapx` and
-  Quick Sync's scaler included.
+  says when one is scaled down.
+- The transcoder's log names the tone mapper that actually runs.
+- 4K HDR10+ tone mapped with OpenCL no longer stalls, and HDR10+ without
+  brightness metadata is no longer too dark.
 
 ## [0.1.20] - 2026-12-01
 
@@ -1432,7 +1455,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-01...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-03...HEAD
+[0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
 [0.1.18]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
