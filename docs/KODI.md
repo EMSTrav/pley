@@ -76,6 +76,24 @@ python apps/kodi/package.py        # dist/plugin.video.pley-<version>.zip
   Settings. With more libraries, Libraries takes Collections' place. Its
   entries keep fixed places, nine of them over Settings at the other TV
   apps' size, so beside Live TV it lists four libraries.
+- **Home** opens on its rows, as on Android TV: focus on the first tile,
+  and over the rows an info block about the tile focus rests on, with its
+  backdrop. Back goes to the rail. Settings → Screens → Home banner puts
+  Android TV's banner over them: the newest movies and shows not yet
+  watched that have a backdrop, a library's at a time, then My List's (the
+  newest watched ones once everything has been), and in every third place
+  one of the movie and show libraries' Top Rated not yet watched, the same
+  ones all day (the first two places are always the newest). Over each
+  title is why it is there ("New in Movies", "Top rated in Shows", "On
+  your list"), and under it Play (or Resume), From start, Info and My List
+  (Mark as watched for anything but a movie or a show). The banner turns
+  to the next title every 9 seconds while Pley's window is on top with no
+  dialog over it, each key starting the time over. Dashes at the top right,
+  one per title, show which is on, its dash longer and filling with its
+  time: Up from the buttons reaches them, Left and Right turn to the title
+  before or after (round the ends), Select to the next, and Down goes
+  back to Play. With nothing to feature, the banner is Continue Watching's
+  first and stays. Home follows the setting as it is saved.
 - **The profile's menu** has Discover and Your requests where the server
   takes requests; they open in Kodi's lists ([Requests](#requests)).
 - **Pictures:** a tile shows its title's gradient with Pley's mark on it
@@ -206,6 +224,44 @@ that something follows (an after-credits scene, a show's last minutes)
 keep Skip Credits, and Up Next comes when the file ends, as it does for an
 episode without credits. An episode played from Kodi's video queue (a
 Shuffle, a playlist) has no Up Next: what the queue holds plays next.
+
+### Audiobooks
+
+Audiobook libraries are in the rail with a book's icon, as in the
+[Android app](ANDROID.md#libraries). The add-on asks for them with every
+request (`X-Pley-Features: audiobooks`, the proxy's too, for Kodi's player
+and artwork cache); an older server gives none.
+
+- **A book library** has Recommended (Continue Listening, Recently Added)
+  and Library, its books as square covers sorted by title, year or date
+  added, with no filters and no collections. Home has Continue Listening,
+  the books being heard, as squares; search finds books in a row of their
+  own. A book's tile says who wrote it.
+- **A book's page** says who wrote it under its title; its series ("Roads,
+  book 2", else Audiobook), year, length and parts; how far the profile
+  is in it, as a bar, the share heard, the time left and the part Play
+  goes on from ("Up to Part 4"); and who reads it, at its foot. **Play**
+  goes on where the profile is in the book on any device (the server's
+  on-deck part, from where it stopped), asked of the server as it is
+  pressed: Resume once started, Listen again once finished. From the
+  start and Mark as finished are beside it. Under it are the parts, each
+  with its length, how far it is heard, and a tick once heard to its end;
+  one plays the book from it, where it was left. A book in one file lists
+  its chapters instead, each from where it starts, and starts on the one
+  the profile is in.
+- **Playing:** a book plays in Kodi's music player, its parts as the music
+  queue, so Previous and Next go from part to part. Kodi's music player
+  starts a file at its beginning: once it plays, the service takes it to
+  where it goes on, and a moment of the file's start can be heard first.
+  Parts report their progress as tracks do, and one counts as heard in
+  its last 30 seconds (or its last tenth, when that is shorter), as the
+  server counts it. While Kodi plays the book, its page's Play pauses and
+  plays it on, the part playing does the same, and a chapter is sought.
+- **Kodi's lists** show a book library's books as folders, and a book's
+  parts under Resume (or Play, or Listen again), which plays the book as
+  its page's Play does. A part there goes on where it was left.
+- **Casts and the remote:** a book sent to Kodi plays as its Play does, a
+  part the book from it; the remote controls it as music.
 
 ### Live TV
 
@@ -520,6 +576,37 @@ same answers.
   settings screen, and Kodi's own dialogs' buttons. Track languages in the
   player's notices are named as Kodi's menus name them.
 
+### Appearance
+
+Pley's nine themes and six accents ([THEMES.md](THEMES.md)) are on the
+Appearance page, opened from the profile's menu (the rail's avatar) and
+from the add-on's settings (Screens → Appearance), laid out as on the
+other TVs: Theme and its hint, the themes five to a row, each a small Pley
+in its colors (in the accent shown) with its name and caption; then Accent
+and its hint, the accents as chips, Default (the theme's own) first, each
+a swatch in the color it gives the theme shown. The theme in use is
+outlined in the accent and checked, the accent in use filled. Focus starts
+on the theme in use, and Up and Down between the themes and the accents
+land on what is in use. A pick shows at once on every page of Pley's
+window.
+
+- **Kept for each profile on this Kodi**, in `remembered.json` by the
+  server's id and the profile's; nothing goes to the server. A profile
+  that picked none here is Midnight in its own accent. Outside a profile
+  ("Who's watching?", a start that couldn't reach the server) Pley's
+  window is Midnight in its own accent, and the sign-in window always is.
+  The window opens in the pick shown last, so a start straight into a
+  profile is in its pick from the first frame.
+- **Backdrops:** Twilight's sunset, Moonlight's moon, Nightshade's light
+  and Sunshine's bubbles are one picture under every page (the web's
+  `--glow`), and Sunshine's rainbow is over the open rail.
+- **Profile colors:** a profile's avatar, in the rail and on "Who's
+  watching?", is its own color with its initial, the same in every theme
+  ([THEMES.md](THEMES.md#profile-colors)).
+- **What Kodi draws itself** keeps its skin's look: Kodi's lists, its
+  player and its dialogs. Skip and Up Next over the video are see-through
+  black and white in every theme, as players stay dark.
+
 ## Building and testing
 
 ### How it works
@@ -569,6 +656,20 @@ same answers.
   fail. `bun scripts/render-kodi-skin.mjs` renders its pictures from the
   Android app's icons, and `bun scripts/render-icons.mjs` the add-on's icon
   and fanart.
+- **The themes' colors** are `packages/themes/themes.json`'s, which
+  `apps/kodi/skin.py` copies into the add-on (`resources/lib/pley/themes.json`).
+  The window's XML reads each color from a Home property,
+  `pley.color.<name>`, that `themes.py` fills: the tokens, and the few the
+  Android TV app makes of them (fg at 85 %, bg at 80 % on pictures, the
+  control edge…). Kodi reads a color's `$INFO` again as it draws, so a pick
+  shows at once; words the add-on colors itself (`[COLOR]`) are drawn
+  again as their page shows. The pictures are white and tinted, each part
+  of a control in a color of its own a picture of its own. Kodi gives a
+  button one picture, sized to its label: a pill or a chip with an icon is
+  a cap holding the icon beside its label's button, and a pill's edge at
+  rest is fg at half rather than the control color, as one tint colors its
+  whole picture. `test_themes.py` holds every theme under every accent to
+  the file, and the avatars to `packages/tv/test/fixtures/avatar.json`.
 - **The words** are in `resources/language/resource.language.<code>/strings.po`
   (`en_gb`, `fr_fr`, `es_es`, `zh_cn`, `zh_tw`), in Kodi's layout, each by
   its id. Kodi's `getLocalizedString` would give them in Kodi's language
@@ -606,10 +707,12 @@ needs the server and transcoder built
 PLEY_BIN=target/debug/pley PLEY_FFMPEG_DIR=/usr/bin python -m unittest test_e2e
 ```
 
-`test_asking.py` covers Discover, search's Discover entry, the picker
-and the requests' lists and actions, `test_news.py` the service's
-summary, refreshes and notices, and `test_requests.py` the rules and
-words; none reaches TMDB. `test_language.py` holds every language to
+`test_books.py` covers audiobooks: the header, a book's page and its
+words, where Play starts, the service's seek and when a part is heard,
+Kodi's lists and casts. `test_asking.py` covers Discover, search's
+Discover entry, the picker and the requests' lists and actions,
+`test_news.py` the service's summary, refreshes and notices, and
+`test_requests.py` the rules and words; none reaches TMDB. `test_language.py` holds every language to
 English's words with the same values, French and Spanish to their
 punctuation, Chinese to one plural form and Western numbers, the language
 order to `packages/tv/test/fixtures/language.json`, and checks the lookup,
@@ -643,9 +746,11 @@ add-on's changelog.
   episode's show from it, but Kodi's player is its own, and an add-on
   can't add a button to its OSD. Shuffle is on the show's and the
   season's pages.
-- No audiobooks: the server gives the add-on no audiobook library, nor
-  their books on Home, in search or in history. They are in the web and
-  desktop apps.
+- Audiobooks have no Speed, nor the other apps' back 15 seconds and
+  forward 30 seconds: Kodi's music player has no speed setting, and its
+  own skip steps apply. Previous and Next go from part to part, not
+  through the chapters of a book in one file, which its page lists; Kodi's
+  player names the part, not the chapter.
 - Picture subtitles picked in Kodi's player during a converted stream don't
   show; the profile's choice is burned in from the start.
 - Discover and the requests open in Kodi's lists, not Pley's own screens.
@@ -653,8 +758,6 @@ add-on's changelog.
   With no title page to stop on, a show partly in a library opens there,
   as one a library has whole does, with Request more seasons in its
   context menu; the other apps open its Discover page.
-- No themes: the add-on's own screens are drawn in Midnight, whichever theme
-  a profile picked in the other apps ([THEMES.md](THEMES.md)).
 - Live TV has no guide grid: Kodi draws one only for PVR add-ons. Kodi's
   PVR IPTV Simple client isn't used either: it would mean another add-on to
   set up, and favorites and recents the server doesn't know.

@@ -2215,6 +2215,152 @@ msgctxt "#30787"
 msgid "%s collections"
 msgstr "%s collections"
 
+#. A setting: Home opens on its rows unless it is on
+msgctxt "#30850"
+msgid "Home banner"
+msgstr "Bannière de l’accueil"
+
+#. The Home banner setting's hint
+msgctxt "#30851"
+msgid "Featured titles at the top of Home"
+msgstr "Des titres à la une en haut de l’accueil"
+
+#. Over a title Home's banner features, in capitals: %s is its library
+msgctxt "#30852"
+msgid "New in %s"
+msgstr "Nouveau dans %s"
+
+#. Over a title Home's banner features, in capitals, when its library has no name
+msgctxt "#30853"
+msgid "New"
+msgstr "Nouveau"
+
+#. Over a title Home's banner features from My List, in capitals
+msgctxt "#30854"
+msgid "On your list"
+msgstr "Dans votre liste"
+
+#. Over a top rated title Home's banner features, in capitals: %s is its library
+msgctxt "#30855"
+msgid "Top rated in %s"
+msgstr "Mieux notés dans %s"
+
+#. Over a top rated title Home's banner features, in capitals, when its library has no name
+msgctxt "#30856"
+msgid "Top rated"
+msgstr "Mieux notés"
+
+msgctxt "#30870"
+msgid "Audiobook"
+msgstr "Livre audio"
+
+msgctxt "#30871"
+msgid "Audiobooks"
+msgstr "Livres audio"
+
+#. A book's writers: By A and B
+msgctxt "#30872"
+msgid "By %s"
+msgstr "De %s"
+
+#. A book's narrators
+msgctxt "#30873"
+msgid "Read by %s"
+msgstr "Lu par %s"
+
+#. A book's series, and its place in it
+msgctxt "#30874"
+msgid "%s, book %s"
+msgstr "%s, tome %s"
+
+#. Between the last two names of a list: A, B and C
+msgctxt "#30875"
+msgid "and"
+msgstr "et"
+
+msgctxt "#30876"
+msgid "Listen again"
+msgstr "Réécouter"
+
+msgctxt "#30877"
+msgid "Mark as finished"
+msgstr "Marquer comme terminé"
+
+msgctxt "#30878"
+msgid "Mark as not finished"
+msgstr "Marquer comme non terminé"
+
+#. A book's files, in order
+msgctxt "#30879"
+msgid "Parts"
+msgstr "Parties"
+
+msgctxt "#30880"
+msgid "Chapters"
+msgstr "Chapitres"
+
+msgctxt "#30881"
+msgid "Chapter %d"
+msgstr "Chapitre %d"
+
+#. A book's part, heard to its end
+msgctxt "#30882"
+msgid "Finished"
+msgstr "Terminée"
+
+#. The part of a book Play goes on from
+msgctxt "#30883"
+msgid "Up to %s"
+msgstr "Vous en êtes à %s"
+
+#. How much of a book is heard: 37% heard
+msgctxt "#30884"
+msgid "%s%% heard"
+msgstr "%s %% écouté"
+
+msgctxt "#30885"
+msgid "Nothing to play: this book has no parts."
+msgstr "Rien à écouter : ce livre n’a aucune partie."
+
+msgctxt "#30886"
+msgid "Pause"
+msgstr "Pause"
+
+#. A book's Play
+msgctxt "#30887"
+msgid "Play"
+msgstr "Écouter"
+
+#. Counted, one: 1 in English and Spanish, 0 and 1 in French
+msgctxt "#30890"
+msgid "%s part"
+msgstr "%s partie"
+
+#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
+msgctxt "#30891"
+msgid "%s parts"
+msgstr "%s de parties"
+
+#. Counted, other
+msgctxt "#30892"
+msgid "%s parts"
+msgstr "%s parties"
+
+#. Counted, one: 1 in English and Spanish, 0 and 1 in French
+msgctxt "#30893"
+msgid "%s book"
+msgstr "%s livre"
+
+#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
+msgctxt "#30894"
+msgid "%s books"
+msgstr "%s de livres"
+
+#. Counted, other
+msgctxt "#30895"
+msgid "%s books"
+msgstr "%s livres"
+
 #. Named in itself, the same in every language
 msgctxt "#30608"
 msgid "简体中文"
@@ -2224,3 +2370,149 @@ msgstr "简体中文"
 msgctxt "#30609"
 msgid "繁體中文"
 msgstr "繁體中文"
+
+#. Pley's settings page of themes and accents
+msgctxt "#30800"
+msgid "Appearance"
+msgstr "Apparence"
+
+msgctxt "#30801"
+msgid "Theme"
+msgstr "Thème"
+
+msgctxt "#30802"
+msgid "How Pley looks for you on this device. Each profile keeps its own."
+msgstr "L’apparence de Pley pour vous sur cet appareil. Chaque profil garde la sienne."
+
+msgctxt "#30803"
+msgid "Accent"
+msgstr "Accent"
+
+msgctxt "#30804"
+msgid "Affects buttons, links and other focal items."
+msgstr "S’applique aux boutons, aux liens et aux autres éléments mis en avant."
+
+#. The theme's own accent
+msgctxt "#30805"
+msgid "Default"
+msgstr "Par défaut"
+
+#. A theme's name
+msgctxt "#30806"
+msgid "Midnight"
+msgstr "Minuit"
+
+#. A theme's name
+msgctxt "#30807"
+msgid "Midday"
+msgstr "Midi"
+
+#. A theme's name
+msgctxt "#30808"
+msgid "Twilight"
+msgstr "Crépuscule"
+
+#. A theme's name
+msgctxt "#30809"
+msgid "Starlight"
+msgstr "Clair d’étoiles"
+
+#. A theme's name
+msgctxt "#30810"
+msgid "Moonlight"
+msgstr "Clair de lune"
+
+#. A theme's name
+msgctxt "#30811"
+msgid "Nightshade"
+msgstr "Belladone"
+
+#. A theme's name
+msgctxt "#30812"
+msgid "Greenlight"
+msgstr "Feu vert"
+
+#. A theme's name
+msgctxt "#30813"
+msgid "Sunshine"
+msgstr "Soleil"
+
+#. A theme's name
+msgctxt "#30814"
+msgid "Blacklight"
+msgstr "Lumière noire"
+
+#. A theme's caption, under its name
+msgctxt "#30815"
+msgid "Lights off, popcorn on"
+msgstr "Lumière éteinte, pop-corn prêt"
+
+#. A theme's caption, under its name
+msgctxt "#30816"
+msgid "Midnight, but it's brunch"
+msgstr "Minuit, version brunch"
+
+#. A theme's caption, under its name
+msgctxt "#30817"
+msgid "Sunset, no sunburn"
+msgstr "Coucher de soleil, sans coup de soleil"
+
+#. A theme's caption, under its name
+msgctxt "#30818"
+msgid "Champagne, no hangover"
+msgstr "Champagne, sans gueule de bois"
+
+#. A theme's caption, under its name
+msgctxt "#30819"
+msgid "Tuxedo mode"
+msgstr "Mode smoking"
+
+#. A theme's caption, under its name
+msgctxt "#30820"
+msgid "Lurking in the ferns"
+msgstr "Tapi dans les fougères"
+
+#. A theme's caption, under its name
+msgctxt "#30821"
+msgid "Touch grass, indoors"
+msgstr "Toucher l’herbe sans sortir"
+
+#. A theme's caption, under its name
+msgctxt "#30822"
+msgid "Juice box approved"
+msgstr "Validé à l’heure du goûter"
+
+#. A theme's caption, under its name
+msgctxt "#30823"
+msgid "Zero colors given"
+msgstr "Aucune couleur, aucun regret"
+
+#. An accent's name
+msgctxt "#30824"
+msgid "Sky"
+msgstr "Ciel"
+
+#. An accent's name
+msgctxt "#30825"
+msgid "Violet"
+msgstr "Violet"
+
+#. An accent's name
+msgctxt "#30826"
+msgid "Miami"
+msgstr "Miami"
+
+#. An accent's name
+msgctxt "#30827"
+msgid "Gold"
+msgstr "Or"
+
+#. An accent's name
+msgctxt "#30828"
+msgid "Mint"
+msgstr "Menthe"
+
+#. An accent's name
+msgctxt "#30829"
+msgid "Amber"
+msgstr "Ambre"

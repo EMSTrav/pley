@@ -46,6 +46,31 @@ describes how they are made.
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
 
+## [0.1.21] - 2026-12-03
+
+### Added
+
+- Music libraries list their albums as well as their artists.
+
+### Changed
+
+- HDR tone mapping on a Rockchip board's Mali GPU (`compose.mali.yaml`)
+  uses less CPU.
+- The Docker guide says where to get libmali, and that Rockchip's kernels
+  lack some of Arm's Mali security fixes.
+
+### Fixed
+
+- Music artists sorted by last played are in the order they were played.
+- Live TV drops to 1080p in a browser that can't play a channel's 4K
+  picture, instead of stopping.
+- Full screen works in Live TV on an iPhone.
+- The dashboard lists Live TV channels among the transcoder's jobs, and
+  says when one is scaled down.
+- The transcoder's log names the tone mapper that actually runs.
+- 4K HDR10+ tone mapped with OpenCL no longer stalls, and HDR10+ without
+  brightness metadata is no longer too dark.
+
 ## [0.1.20] - 2026-12-01
 
 ### Added
@@ -1446,7 +1471,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-01...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-03...HEAD
+[0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
 [0.1.18]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27

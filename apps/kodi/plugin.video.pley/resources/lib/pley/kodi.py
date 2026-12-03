@@ -436,6 +436,62 @@ TEXT = {
     "language_tur": 30701,
     "language_ukr": 30702,
     "language_vie": 30703,
+    # Appearance: the themes and the accents, in themes.json's order.
+    "appearance": 30800,
+    "theme": 30801,
+    "appearance_hint": 30802,
+    "accent": 30803,
+    "accent_hint": 30804,
+    "accent_own": 30805,
+    "theme_midnight": 30806,
+    "theme_midday": 30807,
+    "theme_twilight": 30808,
+    "theme_starlight": 30809,
+    "theme_moonlight": 30810,
+    "theme_nightshade": 30811,
+    "theme_greenlight": 30812,
+    "theme_sunshine": 30813,
+    "theme_blacklight": 30814,
+    "theme_about_midnight": 30815,
+    "theme_about_midday": 30816,
+    "theme_about_twilight": 30817,
+    "theme_about_starlight": 30818,
+    "theme_about_moonlight": 30819,
+    "theme_about_nightshade": 30820,
+    "theme_about_greenlight": 30821,
+    "theme_about_sunshine": 30822,
+    "theme_about_blacklight": 30823,
+    "accent_sky": 30824,
+    "accent_violet": 30825,
+    "accent_miami": 30826,
+    "accent_gold": 30827,
+    "accent_mint": 30828,
+    "accent_amber": 30829,
+    # Why Home's banner features a title (window.featured_label).
+    "featured_new_in": 30852,
+    "featured_new": 30853,
+    "featured_on_list": 30854,
+    "featured_top_rated_in": 30855,
+    "featured_top_rated": 30856,
+    # Audiobooks (books.py).
+    "audiobook": 30870,
+    "audiobooks": 30871,
+    "book_by": 30872,
+    "book_read_by": 30873,
+    "book_series_place": 30874,
+    "book_and": 30875,
+    "listen_again": 30876,
+    "mark_finished": 30877,
+    "mark_unfinished": 30878,
+    "book_parts": 30879,
+    "book_chapters": 30880,
+    "book_chapter": 30881,
+    "book_heard": 30882,
+    "book_up_to": 30883,
+    "book_percent_heard": 30884,
+    "book_nothing_to_play": 30885,
+    "pause": 30886,
+    "listen": 30887,
 }
 
 # Words that count, by name: their first id, the form "one", then "many"
@@ -467,6 +523,8 @@ COUNTS = {
     "stars": 30779,
     "episodes_in_library": 30782,
     "collections": 30785,
+    "parts": 30890,
+    "books": 30893,
 }
 
 # The months' and the days' short names, January and Monday first.
@@ -704,6 +762,13 @@ def setting(name: str) -> str:
 
 def setting_int(name: str) -> int:
     return addon().getSettingInt(name)
+
+
+def setting_now(name: str) -> bool:
+    """A yes-or-no setting as it is now, for Pley's window, which outlives
+    the Addon it was opened with: that one keeps the settings as they were."""
+    _call.pop("addon", None)
+    return addon().getSettingBool(name)
 
 
 def set_setting(name: str, value: str) -> None:

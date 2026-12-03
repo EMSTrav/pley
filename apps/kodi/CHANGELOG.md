@@ -10,17 +10,36 @@ describes how they are made.
 
 ### Added
 
+- Themes: Appearance, in your profile's menu and in the add-on's settings
+  (Screens), picks one of the nine themes and an accent over it, kept for
+  each profile on this Kodi, as on the other TVs.
+- Audiobooks: book libraries in the rail, Continue Listening on Home,
+  books in search, and a page for each book with who wrote and reads it,
+  how far you are, Play where you left off on any device, From the start,
+  Mark as finished, and its parts or chapters. Books play in Kodi's music
+  player, part after part, and in Kodi's lists too.
 - Shuffle on a show's or a season's page, and in its context menu in
   Kodi's lists, plays its episodes in a random order, each once, and so
   does a show or a season cast to Kodi shuffled.
 
 ### Changed
 
+- A profile's avatar is in its own color in every theme, in the rail and
+  on "Who's watching?", with its initial.
+- Home opens on its rows, as on Android TV. Settings → Screens → Home
+  banner puts a banner of featured titles over them: the newest movies and
+  shows you haven't watched, with a top rated one every third, each saying
+  why it is there. It turns to the next title every 9 seconds, with a dash
+  for each at the top right that Up reaches and Left and Right turn.
+- The hero puts a movie or a show on My List, as on the other TV apps,
+  where it offered Mark as watched.
 - An episode in a playlist cast to Kodi goes on to the playlist's next
   title, without Up Next offering the show's next episode.
 
 ### Fixed
 
+- A track sent to Kodi from another device with a place to start at
+  starts there, where it started from its beginning.
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
 
