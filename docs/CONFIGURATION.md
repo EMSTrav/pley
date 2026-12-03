@@ -217,20 +217,22 @@ Shows/The Expanse/Season 01/The Expanse - S01E01.strm
   episode, edition, `-trailer`. Artwork, subtitle files and an NFO file
   beside it are its own, and several `.strm` files of one movie are its
   versions.
-- **Its first line is the address**: the first that isn't empty and
+- **Its first line is the target**: the first that isn't empty and
   doesn't start with `#`. It must be an `http://` or `https://` address of
-  a media file (MKV, MP4, WebM, MPEG-TS…), with ranges for seeking. A name
-  and password in it (`https://name:password@host/…`) are sent as the
-  address asks.
-- **Kodi's headers** after the address are sent with every request:
+  a media file (MKV, MP4, WebM, MPEG-TS…), with ranges for seeking, or an
+  absolute path to a video or audio file on the server (`/mnt/…`, `C:\…`,
+  `\\nas\…`). A name and password in an address
+  (`https://name:password@host/…`) are sent as the address asks.
+- **Kodi's headers** after an `http://` or `https://` address are sent with
+  every request:
   `https://host/film.mkv|User-Agent=VLC%2F3.0&Referer=https%3A%2F%2Fhost%2F`.
   Pley takes `User-Agent`, `Referer`, `Origin`, `Cookie`, `Authorization`,
   `Accept` and `Accept-Language`, and leaves Kodi's other options out.
-- **What isn't read**: a path (`/mnt/…`, `C:\…`, `\\nas\…`, `file://`),
-  a relative address, any other protocol (`rtsp`, `rtmp`, `smb`, `ftp`,
-  `plugin://`), a playlist (an `.m3u8` address) and a file over 64 KiB. Such
-  a file is listed, and playing it says what is wrong with it. To have a
-  video elsewhere on the disk in a library, link to it instead.
+- **What isn't read**: a relative path (`../film.mkv`, `film.mkv`), a path
+  to something other than a video or audio file, `file://`, any other
+  protocol (`rtsp`, `rtmp`, `smb`, `ftp`, `plugin://`), a playlist (an
+  `.m3u8` address) and a file over 64 KiB. Such a file is listed, and
+  playing it says what is wrong with it.
 - **The address stays on the server.** No app, no player and no log gets
   it. A player that plays the video as it is reads it through Pley, which
   asks the address; a stream is made by the transcoder from what Pley

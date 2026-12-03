@@ -11,6 +11,7 @@ describes how they are made.
 
 ### Added
 
+- `.strm` files can point to a local media file path as well as an `http` or `https` address.
 - A music library's Library tab lists its albums as well as its artists.
 
 ### Changed

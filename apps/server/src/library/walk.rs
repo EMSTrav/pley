@@ -259,6 +259,13 @@ pub fn is_strm(path: &Path) -> bool {
     STRM_EXTENSIONS.contains(&extension(path).as_str())
 }
 
+/// Whether `path` has a video or audio extension that a library or a `.strm`
+/// file's local path may play.
+pub fn is_playable_extension(path: &Path) -> bool {
+    let ext = extension(path);
+    VIDEO_EXTENSIONS.contains(&ext.as_str()) || AUDIO_EXTENSIONS.contains(&ext.as_str())
+}
+
 /// Whether a file with this extension is a sidecar file: a picture,
 /// subtitles or an NFO file, kept by name rather than as media.
 fn is_sidecar(ext: &str) -> bool {

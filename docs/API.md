@@ -3127,11 +3127,11 @@ A `.strm` file in a movie or TV library names the address its media is at
   read once more. A stream is made
   by the transcoder as for a file.
 - Errors: `404` when the file names nothing to play, `.strm` files are
-  turned off (`strm_files`), the address has nothing there (`404`, `410`)
-  or what it gives isn't video or audio; `503` when the address doesn't
-  answer or answers anything else; `501` when the transcoder is too old
-  to read an address (`capabilities.remote_inputs`). The message says
-  which.
+  turned off (`strm_files`), the address or local path has nothing there
+  (`404`, `410`) or can't be read, or what it gives isn't video or audio;
+  `503` when the address doesn't answer or answers anything else; `501`
+  when the transcoder is too old to read an address
+  (`capabilities.remote_inputs`). The message says which.
 - `GET /api/files/{id}/trickplay` answers `404` for good, an item's
   `thumb` isn't grabbed from the video, and `POST /api/items/{id}/prefetch`
   reads nothing.
