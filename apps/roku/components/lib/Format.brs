@@ -18,8 +18,10 @@ function fmtTwo(value as integer) as string
     return value.ToStr()
 end function
 
-' "1 h 42 min", "42 min"; "" without a duration.
-function fmtDuration(ms as dynamic) as string
+' "1 h 42 min", "42 min"; "" without a duration. Short, the hours'
+' minutes go without their word where the language writes them so ("1 h
+' 42" in French and Spanish), for a poster's narrow caption.
+function fmtDuration(ms as dynamic, short = false as boolean) as string
     total = httpNumber(ms, 0)
     if total <= 0 then return ""
     minutes = Int((total + 30000) / 60000)
@@ -28,14 +30,17 @@ function fmtDuration(ms as dynamic) as string
     minutes = minutes mod 60
     if hours = 0 then return t("format.duration.minutes", { minutes: minutes })
     if minutes = 0 then return t("format.duration.hours", { hours: hours })
+    if short then return t("format.duration.hoursMinutesShort", { hours: hours, minutes: minutes })
     return t("format.duration.hoursMinutes", { hours: hours, minutes: minutes })
 end function
 
-' "42 min left"; "" without a duration.
-function fmtLeft(positionMs as dynamic, durationMs as dynamic) as string
+' "42 min left"; "" without a duration. Short as fmtDuration says, for a
+' poster ("Quedan 1 h 30" fits under one where "Quedan 1 h 30 min" was
+' cut).
+function fmtLeft(positionMs as dynamic, durationMs as dynamic, short = false as boolean) as string
     remaining = httpNumber(durationMs, 0) - httpNumber(positionMs, 0)
     if httpNumber(durationMs, 0) <= 0 or remaining <= 0 then return ""
-    return t("format.duration.left", { time: fmtDuration(remaining) })
+    return t("format.duration.left", { time: fmtDuration(remaining, short) })
 end function
 
 ' How far along, from 0 to 1.
@@ -55,11 +60,6 @@ function fmtEpisode(season as dynamic, episode as dynamic) as string
     if e < 0 then return ""
     if s < 0 then return t("format.episode.episode", { episode: Int(e) })
     return t("format.episode.both", { season: Int(s), episode: Int(e) })
-end function
-
-' "Resume from 12:34".
-function fmtResume(ms as dynamic) as string
-    return t("format.resume", { time: fmtClock(ms) })
 end function
 
 ' Whether a title has a place to resume from: started, not near its end.
@@ -93,6 +93,18 @@ function fmtCount(count as dynamic, kind as string) as string
     if kind = "shows" then noun = "shows"
     if kind = "music" then noun = "artists"
     return t("format.counts." + noun, { count: n })
+end function
+
+' "3 of 175 movies": how many titles filters keep (shown) of the library's
+' (total), as Android TV says it, in as many forms as the library holds;
+' "" for a library of other titles, which has no such words.
+function fmtCountOf(shown as dynamic, total as dynamic, kind as string) as string
+    noun = ""
+    if kind = "movies" then noun = "movies"
+    if kind = "shows" then noun = "shows"
+    if kind = "music" then noun = "artists"
+    if noun = "" then return ""
+    return t("format.counts." + noun + "Of", { count: Int(httpNumber(total, 0)), shown: Int(httpNumber(shown, 0)) })
 end function
 
 ' 7.5, 8 (no ".0"); "7,5" in French and Spanish.

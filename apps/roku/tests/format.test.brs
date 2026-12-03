@@ -18,6 +18,24 @@ sub test_format_durations()
     tkEqual(fmtLeft(3000000, 3000000), "")
 end sub
 
+' A poster's caption is narrow (192 px): its time left writes the hours'
+' minutes without their word where the language does, so "Quedan 1 h 30"
+' fits where "Quedan 1 h 30 min" was cut; English fits whole.
+sub test_format_short_time_left_on_posters()
+    tkEqual(fmtLeft(600000, 6000000, true), "1 h 30 min left")
+    i18nUse("fr")
+    tkEqual(fmtLeft(600000, 6000000, true), "Reste 1 h 30")
+    tkEqual(fmtLeft(600000, 6000000), "Reste 1 h 30 min", "a page writes it whole")
+    i18nUse("es")
+    tkEqual(fmtLeft(600000, 6000000, true), "Quedan 1 h 30")
+    tkEqual(fmtLeft(600000, 3000000, true), "Quedan 40 min")
+    tkEqual(fmtLeft(0, 7200000, true), "Quedan 2 h")
+    i18nUse("zh-CN")
+    tkEqual(fmtLeft(600000, 6000000, true), "剩余 1小时30分")
+    i18nUse("zh-TW")
+    tkEqual(fmtLeft(600000, 6000000, true), "剩餘 1小時30分")
+end sub
+
 sub test_format_progress()
     tkEqual(fmtProgress(500, 1000), 0.5)
     tkEqual(fmtProgress(0, 1000), 0)
@@ -33,7 +51,6 @@ sub test_format_episode_codes()
 end sub
 
 sub test_format_resume_points()
-    tkEqual(fmtResume(754000), "Resume from 12:34")
     tkTrue(fmtResumable(600000, 6000000))
     tkFalse(fmtResumable(0, 6000000))
     tkFalse(fmtResumable(500, 6000000), "under a second")
@@ -47,6 +64,19 @@ sub test_format_library_counts()
     tkEqual(fmtCount(0, "shows"), "0 shows")
     tkEqual(fmtCount(3, "music"), "3 artists")
     tkEqual(fmtCount(3, "other"), "3 titles")
+end sub
+
+sub test_format_library_counts_of_the_whole()
+    tkEqual(fmtCountOf(3, 175, "movies"), "3 of 175 movies")
+    tkEqual(fmtCountOf(0, 1, "shows"), "0 of 1 show", "the noun as many as the library holds")
+    tkEqual(fmtCountOf(2, 12, "music"), "2 of 12 artists")
+    tkEqual(fmtCountOf(3, 10, "other"), "", "a library of other titles has no such words")
+    i18nUse("fr")
+    tkEqual(fmtCountOf(0, 1, "shows"), "0 sur 1 série")
+    tkEqual(fmtCountOf(2, 12, "music"), "2 sur 12 artistes")
+    i18nUse("zh-CN")
+    tkEqual(fmtCountOf(3, 175, "movies"), "175 部电影中的 3 部")
+    i18nUse("en")
 end sub
 
 sub test_format_sizes_as_the_other_apps()

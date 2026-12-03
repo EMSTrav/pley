@@ -12,31 +12,31 @@ describes how they are made.
 ### Added
 
 - `.strm` files can point to a local media file path as well as an `http` or `https` address.
-- A music library's Library tab lists its albums as well as its artists.
+
+## [0.1.21] - 2026-12-03
+
+### Added
+
+- Music libraries list their albums as well as their artists.
 
 ### Changed
 
-- On Rockchip boards whose Mali GPU tone maps HDR (`compose.mali.yaml`),
-  transcodes of HDR take less of the processor.
-- The Docker guide says where to get libmali for `compose.mali.yaml`, and
-  that Rockchip's kernels so far lack some of Arm's security fixes for the
-  Mali GPU.
+- HDR tone mapping on a Rockchip board's Mali GPU (`compose.mali.yaml`)
+  uses less CPU.
+- The Docker guide says where to get libmali, and that Rockchip's kernels
+  lack some of Arm's Mali security fixes.
 
 ### Fixed
 
-- A music library's artists sorted by last played are in the order they
-  were played.
-- Live TV plays at 1080p in a browser that can't play a channel's 4K
+- Music artists sorted by last played are in the order they were played.
+- Live TV drops to 1080p in a browser that can't play a channel's 4K
   picture, instead of stopping.
-- Full screen works in Live TV in an iPhone's browser.
+- Full screen works in Live TV on an iPhone.
 - The dashboard lists Live TV channels among the transcoder's jobs, and
-  Watching now says when a channel is scaled down.
-- The transcoder's log names the tone mapper that runs, `tonemapx` and
-  Quick Sync's scaler included.
-- HDR10+ video that OpenCL tone maps is decoded by Rockchip's or Quick
-  Sync's decoder rather than the processor, so 4K HDR10+ plays without
-  stalling, and HDR10+ that doesn't give its brightness is no longer too
-  dark.
+  says when one is scaled down.
+- The transcoder's log names the tone mapper that actually runs.
+- 4K HDR10+ tone mapped with OpenCL no longer stalls, and HDR10+ without
+  brightness metadata is no longer too dark.
 
 ## [0.1.20] - 2026-12-01
 
@@ -1438,7 +1438,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-01...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-03...HEAD
+[0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
 [0.1.18]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
