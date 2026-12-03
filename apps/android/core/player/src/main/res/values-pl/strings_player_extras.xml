@@ -10,7 +10,7 @@
     <string name="live_why_audio">To urządzenie nie odtwarza dźwięku %1$s.</string>
     <string name="live_details_interlaced">z przeplotem</string>
 
-    <string name="cast_playing_from">Odtwarzanie z urządzenia %1$s</string>
+    <string name="cast_playing_from">Odtwarzanie z: %1$s</string>
     <string name="cast_playing_from_another">Odtwarzanie z innego urządzenia</string>
     <string name="cast_switch_failed">Nie udało się przełączyć na profil pilota</string>
 

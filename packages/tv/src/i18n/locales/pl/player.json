@@ -188,7 +188,7 @@
     }
   },
   "cast": {
-    "playingFrom": "Odtwarzanie z urządzenia {{device}}",
+    "playingFrom": "Odtwarzanie z: {{device}}",
     "playingFromAnother": "Odtwarzanie z innego urządzenia",
     "nothingToPlay": "Nic do odtworzenia",
     "switchFailed": "Nie udało się przełączyć na profil z pilota"

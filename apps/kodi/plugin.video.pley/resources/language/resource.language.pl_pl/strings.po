@@ -1343,7 +1343,7 @@ msgstr "TV na żywo została zatrzymana przez administratora serwera."
 
 msgctxt "#30563"
 msgid "Playing from %s"
-msgstr "Odtwarzanie z urządzenia %s"
+msgstr "Odtwarzanie z: %s"
 
 msgctxt "#30564"
 msgid "Playing from another device"

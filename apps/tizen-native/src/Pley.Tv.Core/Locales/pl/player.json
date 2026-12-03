@@ -186,7 +186,7 @@
   "cast": {
     "nothingToPlay": "Nic do odtworzenia",
     "switchFailed": "Nie udało się przełączyć na profil z pilota",
-    "playingFrom": "Odtwarzanie z urządzenia {{device}}",
+    "playingFrom": "Odtwarzanie z: {{device}}",
     "anotherDevice": "inne urządzenie"
   },
   "remote": {

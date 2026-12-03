@@ -127,7 +127,7 @@
     "playTitle": "Odtwórz {{title}}"
   },
   "castReceiver": {
-    "playingFrom": "Odtwarzanie z urządzenia {{device}}",
+    "playingFrom": "Odtwarzanie z: {{device}}",
     "anotherDevice": "inne urządzenie",
     "switchFailed": "Nie udało się przełączyć na profil z pilota"
   },
