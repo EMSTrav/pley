@@ -32,8 +32,9 @@ It isn't in a store: it is installed on a TV in developer mode.
 
 ## Install
 
-There is no store release: build the package ([Commands](#commands)), then
-install it on a TV in developer mode.
+There is no store release: take the package from a Pley release and sign it
+([Installing a release](#installing-a-release-of-the-web-app)), or build it
+([Commands](#commands)), then install it on a TV in developer mode.
 
 1. **Certificate.** TVs from 2023 (Tizen 7.0) in developer mode, and the TV
    emulator, install only packages signed with a Samsung certificate
@@ -44,7 +45,9 @@ install it on a TV in developer mode.
    mode On with your computer's IP address, then restart the TV.
 3. `sdb connect <TV address>`; `sdb devices` names the target.
 4. With a Samsung certificate, run `tizen install-permit -t <target>` once.
-5. `tizen install -n pley.wgt -t <target> -- apps/tizen/out`.
+5. `tizen install -n pley.wgt -t <target> -- apps/tizen/out`, or a
+   release's package once signed
+   ([Installing a release](#installing-a-release-of-the-web-app)).
 
 The native Samsung app installs the same way, as a `.tpk`
 ([Setting up](#setting-up)).
@@ -560,6 +563,7 @@ in each package has Bun run the tools (TypeScript, Vitest).
 ```sh
 bun run tv:check                     # type checks and tests: picture-subtitles, placeholder, packages/tv, the Samsung app
 bun run tizen                        # apps/tizen/out/pley.wgt, signed
+bun run tizen --unsigned             # apps/tizen/out/pley-unsigned.wgt, the release's package
 bun run --cwd apps/tizen build       # only the app's dist/; --dev keeps it readable
 ```
 
@@ -751,15 +755,31 @@ ladder`.
 ## Releases
 
 The app is the `samsung` unit in [RELEASING.md](RELEASING.md); the native
-app is `samsung-native` ([Installing a release](#installing-a-release)). The
-web app's package is signed with a Samsung certificate, so it is made by hand
-(`bun run tizen`); keep the author certificate, since every store update
-must be signed with it.
+app is `samsung-native` ([Installing a release](#installing-a-release)).
+For a store release, keep the author certificate: every store update must be
+signed with it.
 
 The web app is released with the other units all the same, so its version
-goes up with its changes. Community catalogs such as Apps2Samsung build its
-package from master and offer an installed app an update only when the
-version in its `config.xml` is newer.
+goes up with its changes. Community catalogs such as Apps2Samsung offer an
+installed app an update only when the version in its `config.xml` is newer.
+
+### Installing a release of the web app
+
+Pley's releases have the web app's package, `pley-samsung-web-<version>.wgt`,
+unsigned: TVs from 2023 take a package only when it is signed with a
+certificate that lists the TV, which only its owner can make, and older
+ones with their owner's author certificate ([Install](#install)). Signed
+with yours, it installs as a package built here does:
+
+```sh
+tizen package -t wgt -s <profile> -- pley-samsung-web-<version>.wgt
+tizen install -n pley-samsung-web-<version>.wgt -t <target> -- <its folder>
+```
+
+The release's build is `bun run tizen --unsigned`
+(`apps/tizen/out/pley-unsigned.wgt`): `dist/` zipped, with nothing signed.
+Community installers such as Apps2Samsung sign a package with the user's
+certificate as they install it.
 
 Store requirements (**Samsung Apps TV Seller Office**): a public seller
 launches in the United States only; other countries need a partner
