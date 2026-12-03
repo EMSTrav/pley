@@ -1439,7 +1439,7 @@ msgctxt "#30607"
 msgid "Automatic"
 msgstr "Automatique"
 
-#. A month's short name
+#. A month as a date writes it: its short name (Mar 5), or Polish's genitive (5 marca)
 msgctxt "#30610"
 msgid "Jan"
 msgstr "janv."
@@ -1517,7 +1517,7 @@ msgctxt "#30628"
 msgid "Sun"
 msgstr "dim."
 
-#. A date: {month} is a month's short name
+#. A date: {month} is a month as a date writes it
 msgctxt "#30629"
 msgid "{month} {day}, {year}"
 msgstr "{day} {month} {year}"
@@ -1688,6 +1688,11 @@ msgctxt "#30665"
 msgid "“%s”"
 msgstr "« %s »"
 
+#. Your rating: half a star, said as a fraction where a language does (Polish: ½ gwiazdki)
+msgctxt "#30666"
+msgid "½ star"
+msgstr "½ étoile"
+
 #. A track's language
 msgctxt "#30670"
 msgid "Arabic"
@@ -1825,395 +1830,565 @@ msgctxt "#30703"
 msgid "Vietnamese"
 msgstr "Vietnamien"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30710"
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30300"
 msgid "%s season"
 msgstr "%s saison"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30711"
-msgid "%s seasons"
-msgstr "%s de saisons"
-
-#. Counted, other
-msgctxt "#30712"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30301"
 msgid "%s seasons"
 msgstr "%s saisons"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30713"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30302"
+msgid "%s seasons"
+msgstr "%s de saisons"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30303"
+msgid "%s seasons"
+msgstr "%s saisons"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30304"
 msgid "%s episode"
 msgstr "%s épisode"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30714"
-msgid "%s episodes"
-msgstr "%s d’épisodes"
-
-#. Counted, other
-msgctxt "#30715"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30305"
 msgid "%s episodes"
 msgstr "%s épisodes"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30716"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30306"
+msgid "%s episodes"
+msgstr "%s d’épisodes"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30307"
+msgid "%s episodes"
+msgstr "%s épisodes"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30308"
 msgid "%s album"
 msgstr "%s album"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30717"
-msgid "%s albums"
-msgstr "%s d’albums"
-
-#. Counted, other
-msgctxt "#30718"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30309"
 msgid "%s albums"
 msgstr "%s albums"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30719"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30310"
+msgid "%s albums"
+msgstr "%s d’albums"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30311"
+msgid "%s albums"
+msgstr "%s albums"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30312"
 msgid "%s track"
 msgstr "%s titre"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30720"
-msgid "%s tracks"
-msgstr "%s de titres"
-
-#. Counted, other
-msgctxt "#30721"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30313"
 msgid "%s tracks"
 msgstr "%s titres"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30722"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30314"
+msgid "%s tracks"
+msgstr "%s de titres"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30315"
+msgid "%s tracks"
+msgstr "%s titres"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30316"
 msgid "%s movie"
 msgstr "%s film"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30723"
-msgid "%s movies"
-msgstr "%s de films"
-
-#. Counted, other
-msgctxt "#30724"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30317"
 msgid "%s movies"
 msgstr "%s films"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30725"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30318"
+msgid "%s movies"
+msgstr "%s de films"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30319"
+msgid "%s movies"
+msgstr "%s films"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30320"
 msgid "%s show"
 msgstr "%s série"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30726"
-msgid "%s shows"
-msgstr "%s de séries"
-
-#. Counted, other
-msgctxt "#30727"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30321"
 msgid "%s shows"
 msgstr "%s séries"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30728"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30322"
+msgid "%s shows"
+msgstr "%s de séries"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30323"
+msgid "%s shows"
+msgstr "%s séries"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30324"
 msgid "%s artist"
 msgstr "%s artiste"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30729"
-msgid "%s artists"
-msgstr "%s d’artistes"
-
-#. Counted, other
-msgctxt "#30730"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30325"
 msgid "%s artists"
 msgstr "%s artistes"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30731"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30326"
+msgid "%s artists"
+msgstr "%s d’artistes"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30327"
+msgid "%s artists"
+msgstr "%s artistes"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30328"
 msgid "%s item"
 msgstr "%s élément"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30732"
-msgid "%s items"
-msgstr "%s d’éléments"
-
-#. Counted, other
-msgctxt "#30733"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30329"
 msgid "%s items"
 msgstr "%s éléments"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30734"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30330"
+msgid "%s items"
+msgstr "%s d’éléments"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30331"
+msgid "%s items"
+msgstr "%s éléments"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30332"
 msgid "%s title"
 msgstr "%s titre"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30735"
-msgid "%s titles"
-msgstr "%s de titres"
-
-#. Counted, other
-msgctxt "#30736"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30333"
 msgid "%s titles"
 msgstr "%s titres"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30737"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30334"
+msgid "%s titles"
+msgstr "%s de titres"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30335"
+msgid "%s titles"
+msgstr "%s titres"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30336"
 msgid "%s channel"
 msgstr "%s chaîne"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30738"
-msgid "%s channels"
-msgstr "%s de chaînes"
-
-#. Counted, other
-msgctxt "#30739"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30337"
 msgid "%s channels"
 msgstr "%s chaînes"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30740"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30338"
+msgid "%s channels"
+msgstr "%s de chaînes"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30339"
+msgid "%s channels"
+msgstr "%s chaînes"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30340"
 msgid "%s person"
 msgstr "%s personne"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30741"
-msgid "%s people"
-msgstr "%s de personnes"
-
-#. Counted, other
-msgctxt "#30742"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30341"
 msgid "%s people"
 msgstr "%s personnes"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30743"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30342"
+msgid "%s people"
+msgstr "%s de personnes"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30343"
+msgid "%s people"
+msgstr "%s personnes"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30344"
 msgid "in %s hour"
 msgstr "dans %s heure"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30744"
-msgid "in %s hours"
-msgstr "dans %s d’heures"
-
-#. Counted, other
-msgctxt "#30745"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30345"
 msgid "in %s hours"
 msgstr "dans %s heures"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30746"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30346"
+msgid "in %s hours"
+msgstr "dans %s d’heures"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30347"
+msgid "in %s hours"
+msgstr "dans %s heures"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30348"
 msgid "%s hour ago"
 msgstr "il y a %s heure"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30747"
-msgid "%s hours ago"
-msgstr "il y a %s d’heures"
-
-#. Counted, other
-msgctxt "#30748"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30349"
 msgid "%s hours ago"
 msgstr "il y a %s heures"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30749"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30350"
+msgid "%s hours ago"
+msgstr "il y a %s d’heures"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30351"
+msgid "%s hours ago"
+msgstr "il y a %s heures"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30352"
 msgid "in %s day"
 msgstr "dans %s jour"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30750"
-msgid "in %s days"
-msgstr "dans %s de jours"
-
-#. Counted, other
-msgctxt "#30751"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30353"
 msgid "in %s days"
 msgstr "dans %s jours"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30752"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30354"
+msgid "in %s days"
+msgstr "dans %s de jours"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30355"
+msgid "in %s days"
+msgstr "dans %s jours"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30356"
 msgid "%s day ago"
 msgstr "il y a %s jour"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30753"
-msgid "%s days ago"
-msgstr "il y a %s de jours"
-
-#. Counted, other
-msgctxt "#30754"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30357"
 msgid "%s days ago"
 msgstr "il y a %s jours"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30755"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30358"
+msgid "%s days ago"
+msgstr "il y a %s de jours"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30359"
+msgid "%s days ago"
+msgstr "il y a %s jours"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30360"
 msgid "%s more movie"
 msgstr "%s film"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30756"
-msgid "%s more movies"
-msgstr "%s de films"
-
-#. Counted, other
-msgctxt "#30757"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30361"
 msgid "%s more movies"
 msgstr "%s films"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30758"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30362"
+msgid "%s more movies"
+msgstr "%s de films"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30363"
+msgid "%s more movies"
+msgstr "%s films"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30364"
 msgid "%s more season"
 msgstr "%s saison"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30759"
-msgid "%s more seasons"
-msgstr "%s de saisons"
-
-#. Counted, other
-msgctxt "#30760"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30365"
 msgid "%s more seasons"
 msgstr "%s saisons"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30761"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30366"
+msgid "%s more seasons"
+msgstr "%s de saisons"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30367"
+msgid "%s more seasons"
+msgstr "%s saisons"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30368"
 msgid "%s of %s movie"
 msgstr "%s sur %s film"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30762"
-msgid "%s of %s movies"
-msgstr "%s sur %s de films"
-
-#. Counted, other
-msgctxt "#30763"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30369"
 msgid "%s of %s movies"
 msgstr "%s sur %s films"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30764"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30370"
+msgid "%s of %s movies"
+msgstr "%s sur %s de films"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30371"
+msgid "%s of %s movies"
+msgstr "%s sur %s films"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30372"
 msgid "%s of %s show"
 msgstr "%s sur %s série"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30765"
-msgid "%s of %s shows"
-msgstr "%s sur %s de séries"
-
-#. Counted, other
-msgctxt "#30766"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30373"
 msgid "%s of %s shows"
 msgstr "%s sur %s séries"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30767"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30374"
+msgid "%s of %s shows"
+msgstr "%s sur %s de séries"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30375"
+msgid "%s of %s shows"
+msgstr "%s sur %s séries"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30376"
 msgid "%s of %s artist"
 msgstr "%s sur %s artiste"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30768"
-msgid "%s of %s artists"
-msgstr "%s sur %s d’artistes"
-
-#. Counted, other
-msgctxt "#30769"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30377"
 msgid "%s of %s artists"
 msgstr "%s sur %s artistes"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30770"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30378"
+msgid "%s of %s artists"
+msgstr "%s sur %s d’artistes"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30379"
+msgid "%s of %s artists"
+msgstr "%s sur %s artistes"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30380"
 msgid "%s of %s item"
 msgstr "%s sur %s élément"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30771"
-msgid "%s of %s items"
-msgstr "%s sur %s d’éléments"
-
-#. Counted, other
-msgctxt "#30772"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30381"
 msgid "%s of %s items"
 msgstr "%s sur %s éléments"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30773"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30382"
+msgid "%s of %s items"
+msgstr "%s sur %s d’éléments"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30383"
+msgid "%s of %s items"
+msgstr "%s sur %s éléments"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30384"
 msgid "Waiting for approval. The code works for %s more minute."
 msgstr "En attente d’approbation. Le code est encore valable %s minute."
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30774"
-msgid "Waiting for approval. The code works for %s more minutes."
-msgstr "En attente d’approbation. Le code est encore valable %s de minutes."
-
-#. Counted, other
-msgctxt "#30775"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30385"
 msgid "Waiting for approval. The code works for %s more minutes."
 msgstr "En attente d’approbation. Le code est encore valable %s minutes."
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30776"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30386"
+msgid "Waiting for approval. The code works for %s more minutes."
+msgstr "En attente d’approbation. Le code est encore valable %s de minutes."
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30387"
+msgid "Waiting for approval. The code works for %s more minutes."
+msgstr "En attente d’approbation. Le code est encore valable %s minutes."
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30388"
 msgid "%s of your requests has news"
 msgstr "%s de vos demandes a du nouveau"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30777"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30389"
 msgid "%s of your requests have news"
 msgstr "%s de vos demandes ont du nouveau"
 
-#. Counted, other
-msgctxt "#30778"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30390"
 msgid "%s of your requests have news"
 msgstr "%s de vos demandes ont du nouveau"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30779"
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30391"
+msgid "%s of your requests have news"
+msgstr "%s de vos demandes ont du nouveau"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30392"
 msgid "%s star"
 msgstr "%s étoile"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30780"
-msgid "%s stars"
-msgstr "%s d’étoiles"
-
-#. Counted, other
-msgctxt "#30781"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30393"
 msgid "%s stars"
 msgstr "%s étoiles"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30782"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30394"
+msgid "%s stars"
+msgstr "%s d’étoiles"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30395"
+msgid "%s stars"
+msgstr "%s étoiles"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30396"
 msgid "%s of %s episode in library"
 msgstr "%s sur %s épisode dans la bibliothèque"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30783"
-msgid "%s of %s episodes in library"
-msgstr "%s sur %s d’épisodes dans la bibliothèque"
-
-#. Counted, other
-msgctxt "#30784"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30397"
 msgid "%s of %s episodes in library"
 msgstr "%s sur %s épisodes dans la bibliothèque"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30785"
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30398"
+msgid "%s of %s episodes in library"
+msgstr "%s sur %s d’épisodes dans la bibliothèque"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30399"
+msgid "%s of %s episodes in library"
+msgstr "%s sur %s épisodes dans la bibliothèque"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30400"
 msgid "%s collection"
 msgstr "%s collection"
 
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30786"
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30401"
+msgid "%s collections"
+msgstr "%s collections"
+
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30402"
 msgid "%s collections"
 msgstr "%s de collections"
 
-#. Counted, other
-msgctxt "#30787"
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30403"
 msgid "%s collections"
 msgstr "%s collections"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30404"
+msgid "%s part"
+msgstr "%s partie"
+
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30405"
+msgid "%s parts"
+msgstr "%s parties"
+
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30406"
+msgid "%s parts"
+msgstr "%s de parties"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30407"
+msgid "%s parts"
+msgstr "%s parties"
+
+#. Counted, one: 1 in English, Spanish and Polish, 0 and 1 in French
+msgctxt "#30408"
+msgid "%s book"
+msgstr "%s livre"
+
+#. Counted, few: in Polish, a whole number ending in 2 to 4 but not 12 to 14 (2 filmy, 24 filmy); English, French and Spanish write it as other
+msgctxt "#30409"
+msgid "%s books"
+msgstr "%s livres"
+
+#. Counted, many: a whole number of millions in French and Spanish (1 000 000 de films), every other whole number in Polish (5 filmów, 12 filmów); English writes it as other
+msgctxt "#30410"
+msgid "%s books"
+msgstr "%s de livres"
+
+#. Counted, other: in Polish, a number with a fraction (1,5 filmu)
+msgctxt "#30411"
+msgid "%s books"
+msgstr "%s livres"
 
 #. A setting: Home opens on its rows unless it is on
 msgctxt "#30850"
@@ -2331,36 +2506,6 @@ msgctxt "#30887"
 msgid "Play"
 msgstr "Écouter"
 
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30890"
-msgid "%s part"
-msgstr "%s partie"
-
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30891"
-msgid "%s parts"
-msgstr "%s de parties"
-
-#. Counted, other
-msgctxt "#30892"
-msgid "%s parts"
-msgstr "%s parties"
-
-#. Counted, one: 1 in English and Spanish, 0 and 1 in French
-msgctxt "#30893"
-msgid "%s book"
-msgstr "%s livre"
-
-#. Counted, many: a whole number of millions, in French and Spanish (1 000 000 de films); English writes it as other
-msgctxt "#30894"
-msgid "%s books"
-msgstr "%s de livres"
-
-#. Counted, other
-msgctxt "#30895"
-msgid "%s books"
-msgstr "%s livres"
-
 #. Named in itself, the same in every language
 msgctxt "#30608"
 msgid "简体中文"
@@ -2370,6 +2515,11 @@ msgstr "简体中文"
 msgctxt "#30609"
 msgid "繁體中文"
 msgstr "繁體中文"
+
+#. Named in itself, the same in every language
+msgctxt "#30606"
+msgid "Polski"
+msgstr "Polski"
 
 #. Pley's settings page of themes and accents
 msgctxt "#30800"

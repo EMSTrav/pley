@@ -401,6 +401,7 @@ TEXT = {
     "unknown": 30663,
     "label_value": 30664,
     "quoted": 30665,
+    "half_star": 30666,
     # The track languages the profile picks its defaults from (tracks.py).
     "language_ara": 30670,
     "language_bul": 30671,
@@ -494,46 +495,47 @@ TEXT = {
     "listen": 30887,
 }
 
-# Words that count, by name: their first id, the form "one", then "many"
-# and "other" (i18n.py).
+# Words that count, by name: their first id, the form "one", then "few",
+# "many" and "other" (i18n.py).
 COUNTS = {
-    "seasons": 30710,
-    "episodes": 30713,
-    "albums": 30716,
-    "tracks": 30719,
-    "movies": 30722,
-    "shows": 30725,
-    "artists": 30728,
-    "items": 30731,
-    "titles": 30734,
-    "channels": 30737,
-    "people": 30740,
-    "in_hours": 30743,
-    "hours_ago": 30746,
-    "in_days": 30749,
-    "days_ago": 30752,
-    "more_movies": 30755,
-    "more_seasons": 30758,
-    "count_of_movies": 30761,
-    "count_of_shows": 30764,
-    "count_of_artists": 30767,
-    "count_of_items": 30770,
-    "waiting_minutes": 30773,
-    "news": 30776,
-    "stars": 30779,
-    "episodes_in_library": 30782,
-    "collections": 30785,
-    "parts": 30890,
-    "books": 30893,
+    "seasons": 30300,
+    "episodes": 30304,
+    "albums": 30308,
+    "tracks": 30312,
+    "movies": 30316,
+    "shows": 30320,
+    "artists": 30324,
+    "items": 30328,
+    "titles": 30332,
+    "channels": 30336,
+    "people": 30340,
+    "in_hours": 30344,
+    "hours_ago": 30348,
+    "in_days": 30352,
+    "days_ago": 30356,
+    "more_movies": 30360,
+    "more_seasons": 30364,
+    "count_of_movies": 30368,
+    "count_of_shows": 30372,
+    "count_of_artists": 30376,
+    "count_of_items": 30380,
+    "waiting_minutes": 30384,
+    "news": 30388,
+    "stars": 30392,
+    "episodes_in_library": 30396,
+    "collections": 30400,
+    "parts": 30404,
+    "books": 30408,
 }
 
-# The months' and the days' short names, January and Monday first.
+# The months as a date writes them ("Mar", Polish's genitive "marca") and the
+# days' short names, January and Monday first.
 MONTHS = tuple(range(30610, 30622))
 WEEKDAYS = tuple(range(30622, 30629))
 # The byte units: B, KB, MB, GB, TB.
 BYTES = tuple(range(30652, 30657))
 # Each language as it names itself, the same in every language: ids.
-LANGUAGE_NAMES = {"en": 30602, "fr": 30603, "es": 30604, "zh-CN": 30608, "zh-TW": 30609}
+LANGUAGE_NAMES = {"en": 30602, "fr": 30603, "es": 30604, "zh-CN": 30608, "zh-TW": 30609, "pl": 30606}
 
 # What the add-on keeps of the language (remembered.json): the account's
 # own and the server's, as last heard ("" for none); the device's choice is

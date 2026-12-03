@@ -18,6 +18,9 @@ describes how they are made.
   how far you are, Play where you left off on any device, From the start,
   Mark as finished, and its parts or chapters. Books play in Kodi's music
   player, part after part, and in Kodi's lists too.
+- The add-on is in Polish too, in your profile's language or the one
+  chosen in Screens → Language, with dates, numbers and counts written the
+  Polish way.
 
 ### Changed
 

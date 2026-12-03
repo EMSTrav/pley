@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Choose Polish (Polski) as the app's language, for your account or on
+  this device.
+
 ## [0.1.23] - 2026-12-03
 
 ### Changed

@@ -10,6 +10,8 @@ describes how they are made.
 
 ### Added
 
+- The app is in Polish too, in your profile's language or the one picked
+  with the globe, with dates, numbers and counts written the Polish way.
 - An album's page marks the track playing.
 - Live TV's guide shows each channel's number and name beside its logo,
   with a star for a favorite.

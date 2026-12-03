@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Pley is also in Polish, picked with the globe or under Settings →
+  Profile → Language.
+
 ## [0.1.19] - 2026-12-03
 
 ### Added
