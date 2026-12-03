@@ -220,8 +220,8 @@ Shows/The Expanse/Season 01/The Expanse - S01E01.strm
 - **Its first line is the target**: the first that isn't empty and
   doesn't start with `#`. It must be an `http://` or `https://` address of
   a media file (MKV, MP4, WebM, MPEG-TS…), with ranges for seeking, or an
-  absolute path to a video or audio file on the server (`/mnt/…`, `C:\…`,
-  `\\nas\…`). A name and password in an address
+  absolute path to a video or audio file on the server (`/mnt/…`, or on
+  Windows a drive's, `C:\…`). A name and password in an address
   (`https://name:password@host/…`) are sent as the address asks.
 - **Kodi's headers** after an `http://` or `https://` address are sent with
   every request:
@@ -229,7 +229,9 @@ Shows/The Expanse/Season 01/The Expanse - S01E01.strm
   Pley takes `User-Agent`, `Referer`, `Origin`, `Cookie`, `Authorization`,
   `Accept` and `Accept-Language`, and leaves Kodi's other options out.
 - **What isn't read**: a relative path (`../film.mkv`, `film.mkv`), a path
-  to something other than a video or audio file, `file://`, any other
+  to something other than a video or audio file, a Windows network or
+  device path (`\\nas\…`, `\\?\…`; link a folder on a drive to the share
+  instead, `mklink /D`), `file://`, any other
   protocol (`rtsp`, `rtmp`, `smb`, `ftp`, `plugin://`), a playlist (an
   `.m3u8` address) and a file over 64 KiB. Such a file is listed, and
   playing it says what is wrong with it.

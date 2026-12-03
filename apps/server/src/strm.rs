@@ -196,10 +196,26 @@ pub fn parse(bytes: &[u8]) -> Result<Target, Refused> {
         return Ok(Target::Url { url, headers });
     }
     let path = Path::new(line);
-    if path.is_absolute() && walk::is_playable_extension(path) {
+    if is_local_media(path) {
         return Ok(Target::Path(path.to_path_buf()));
     }
     Err(Refused::Unsupported)
+}
+
+/// Whether `path` is one a `.strm` file may name: absolute, and named as a
+/// video or audio file. On Windows, on a drive (`C:\…`) only: opening a
+/// network path (`\\host\share\…`, `\\?\UNC\…`) signs in to that host as
+/// the account Pley runs as, so a `.strm` file could have the server hand
+/// its credentials to any computer; a device path (`\\.\…`, `\\?\…`) is no
+/// file to play.
+fn is_local_media(path: &Path) -> bool {
+    #[cfg(windows)]
+    if !matches!(path.components().next(), Some(std::path::Component::Prefix(prefix))
+        if matches!(prefix.kind(), std::path::Prefix::Disk(_)))
+    {
+        return false;
+    }
+    path.is_absolute() && walk::is_playable_extension(path)
 }
 
 /// The first line of a `.strm` file that isn't empty or a comment (`#`),
@@ -930,8 +946,8 @@ impl Relay {
 async fn open_local(path: &Path) -> Result<(std::fs::File, std::fs::Metadata), Failed> {
     let named = path.to_path_buf();
     tokio::task::spawn_blocking(move || {
-        if !walk::is_playable_extension(&named) {
-            return Err(Failed::NotMedia);
+        if !is_local_media(&named) {
+            return Err(Failed::Refused(Refused::Unsupported));
         }
         if let Some(opened) = walk::open_of_its_kind(&named) {
             return Ok(opened);
@@ -1628,7 +1644,7 @@ mod tests {
         #[cfg(not(windows))]
         let valid_paths = ["/mnt/media/film.mkv", "/CloudNAS/115/音乐/song.flac"];
         #[cfg(windows)]
-        let valid_paths = [r"C:\Media\film.mkv", r"\\nas\media\film.mkv"];
+        let valid_paths = [r"C:\Media\film.mkv", "D:/Cloud/115/film.mkv"];
         for path in valid_paths {
             assert_eq!(parse(path.as_bytes()), Ok(Target::Path(PathBuf::from(path))), "{path}");
         }
@@ -1645,9 +1661,18 @@ mod tests {
             "ftp://host/film.mkv",
             "concat:http://a|http://b",
             "plugin://plugin.video.example/?id=1",
+            // A network or device path on Windows; no absolute path elsewhere.
+            r"\\nas\media\film.mkv",
+            r"\\?\UNC\nas\media\film.mkv",
+            r"\\?\C:\Media\film.mkv",
+            r"\\?\GLOBALROOT\Device\film.mkv",
+            r"\\.\pipe\film.mkv",
+            r"C:film.mkv",
         ];
-        if !cfg!(windows) {
-            refused.extend([r"C:\Media\film.mkv", r"\\nas\media\film.mkv"]);
+        if cfg!(windows) {
+            refused.push("//nas/media/film.mkv");
+        } else {
+            refused.push(r"C:\Media\film.mkv");
         }
         for other in refused {
             assert_eq!(address(other), Err(Refused::Unsupported), "{other}");

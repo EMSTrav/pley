@@ -533,8 +533,11 @@ can write one ([CONFIGURATION.md](docs/CONFIGURATION.md#strm-files)).
   path whose name isn't video or audio, so a `.strm` file can't hand out
   a password file or Pley's database. A local path is opened and checked
   like a library link (a symbolic link must lead to a regular file of the
-  same media kind, never swapped in between). The `.strm` file is read up
-  to 64 KiB, and a link to it is followed only to another `.strm` file.
+  same media kind, never swapped in between). On Windows only a path on a
+  drive is read, never a network or device path (`\\host\…`, `\\?\…`):
+  opening `\\host\…` signs in to that host as Pley's account, so a `.strm`
+  file could hand its credentials to any computer. The `.strm` file is read
+  up to 64 KiB, and a link to it is followed only to another `.strm` file.
 - The address never leaves the server. Apps and both compatibility APIs
   get the file's name, never what it names; players read the media through
   Pley; the transcoder and FFmpeg are given an address of Pley's own
