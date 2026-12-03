@@ -240,6 +240,25 @@ impl Walked {
     }
 }
 
+/// What tells the folder at `path` from another put there later, such as
+/// the empty mount point a drive leaves when it isn't mounted: its device
+/// and inode. `None` where they can't be read, and on Windows, whose
+/// standard library doesn't give them.
+pub fn folder_id(path: &Path) -> Option<(i64, i64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let meta = std::fs::metadata(path).ok()?;
+        // Stored as SQLite's integers: the same bits, compared only.
+        Some((meta.dev() as i64, meta.ino() as i64))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        None
+    }
+}
+
 fn extension(path: &Path) -> String {
     path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
 }

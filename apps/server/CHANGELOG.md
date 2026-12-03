@@ -13,6 +13,10 @@ describes how they are made.
 
 - `.strm` files can point to a local media file path as well as an `http` or `https` address.
 
+### Fixed
+
+- Movies and shows deleted from a library folder, leaving it empty, now leave the library and Continue Watching at the next scan instead of staying there.
+
 ## [0.1.21] - 2026-12-03
 
 ### Added
