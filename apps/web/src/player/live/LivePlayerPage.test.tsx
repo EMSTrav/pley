@@ -1296,11 +1296,13 @@ describe("LivePlayerPage in full screen", () => {
     serve();
     renderWithProviders(<PlayerWithEvents />, { route: "/live/5" });
     await waitFor(() => expect(hlsInstances[0]?.calls).toContain("attachMedia"));
-    await user.click(screen.getByRole("button", { name: "Full screen" }));
+    const button = screen.getByRole("button", { name: "Full screen" });
+    await user.click(button);
     expect(requestFullscreen).toHaveBeenCalledTimes(1);
+    expect(requestFullscreen.mock.contexts[0]).toContainElement(button);
   });
 
-  it("fills it with the video alone on the iPhone, whose Safari has nothing else", async () => {
+  it("fills it with the video alone on the iPhone, whose browsers have nothing else", async () => {
     const user = userEvent.setup();
     const enter = vi.fn();
     Object.defineProperty(HTMLVideoElement.prototype, "webkitEnterFullscreen", { configurable: true, value: enter });

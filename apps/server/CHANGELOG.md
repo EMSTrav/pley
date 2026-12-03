@@ -24,7 +24,7 @@ describes how they are made.
   were played.
 - Live TV plays at 1080p in a browser that can't play a channel's 4K
   picture, instead of stopping.
-- Full screen works in Live TV on an iPhone.
+- Full screen works in Live TV in an iPhone's browser.
 - The dashboard lists Live TV channels among the transcoder's jobs, and
   Watching now says when a channel is scaled down.
 - The transcoder's log names the tone mapper that runs, `tonemapx` and

@@ -51,6 +51,7 @@ import { ChannelLogo, formatSpan, formatTime, liveUrl, setLastWatched, timeLeft,
 import { ChannelPanel } from "./ChannelPanel";
 import { keepCushion } from "./cushion";
 import { tracksPlay, type StreamTracks } from "./direct";
+import { enterFullscreen } from "../fullscreen";
 import { methodLabel } from "../PlaybackDetails";
 import { LiveDetails, liveMethod, playbackWhy, type LivePlayback } from "./LiveDetails";
 import { whenStuck } from "./stuck";
@@ -795,12 +796,7 @@ function LivePlayer({
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-    else if (containerRef.current?.requestFullscreen) void containerRef.current.requestFullscreen().catch(() => undefined);
-    else {
-      // The iPhone's Safari has full screen only on the video element itself.
-      const video: (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null = videoRef.current;
-      video?.webkitEnterFullscreen?.();
-    }
+    else if (containerRef.current) enterFullscreen(containerRef.current, videoRef.current);
   }, []);
   const goBack = useCallback(() => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
