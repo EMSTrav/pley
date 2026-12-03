@@ -226,6 +226,7 @@ pub const APP_ROUTES: &[(&str, &str, Need)] = &[
     ("GET", "/api/collections/{id}/images/{kind}", Need::Scope(Library)),
     ("GET", "/api/collections/merged", Need::Scope(Library)),
     ("GET", "/api/collection-categories", Need::Scope(Library)),
+    ("GET", "/api/mixes", Need::Scope(Library)),
     ("GET", "/api/playlists", Need::Scope(Library)),
     ("GET", "/api/playlists/{id}", Need::Scope(Library)),
     ("GET", "/api/items/{id}", Need::Scope(Library)),
@@ -317,6 +318,7 @@ pub const APP_ROUTES: &[(&str, &str, Need)] = &[
     ("PUT", "/api/me/libraries/order", Need::Scope(Play)),
     ("DELETE", "/api/me/libraries/order", Need::Scope(Play)),
     // playlists
+    ("POST", "/api/mixes", Need::Scope(Playlists)),
     ("POST", "/api/playlists", Need::Scope(Playlists)),
     ("PATCH", "/api/playlists/{id}", Need::Scope(Playlists)),
     ("DELETE", "/api/playlists/{id}", Need::Scope(Playlists)),
