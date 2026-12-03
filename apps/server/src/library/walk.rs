@@ -243,19 +243,50 @@ impl Walked {
     }
 }
 
-/// What tells the folder at `path` from another put there later, such as
-/// the empty mount point a drive leaves when it isn't mounted: its device
-/// and inode. `None` where they can't be read, and on Windows, whose
-/// standard library doesn't give them. It tells only of the folder itself,
-/// not of drives mounted inside it, nor of what links in it lead to: their
-/// files are on other devices ([`FoundFile::device`]).
-pub fn folder_id(path: &Path) -> Option<(i64, i64)> {
+/// What tells a folder from another put at its path later: its device and
+/// inode, and when it was made where the file system says.
+///
+/// The device and inode tell a drive's folder from the empty mount point it
+/// leaves when it isn't mounted. They don't tell one drive from another
+/// mounted at the same place: their first folders have the same inode (2 on
+/// ext4 and APFS), and the drive in the same port the same device. When each
+/// was made does, where both times are known.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FolderId {
+    /// Stored as SQLite's integers: the same bits, compared only.
+    pub device: i64,
+    pub inode: i64,
+    /// Nanoseconds since 1970.
+    pub created: Option<i64>,
+}
+
+impl FolderId {
+    /// Whether `self` and `other` are the same folder, as far as can be told.
+    pub fn same_folder(&self, other: &FolderId) -> bool {
+        let created = match (self.created, other.created) {
+            (Some(a), Some(b)) => a == b,
+            _ => true,
+        };
+        self.device == other.device && self.inode == other.inode && created
+    }
+}
+
+/// The [`FolderId`] of the folder at `path`. `None` where it can't be read,
+/// and on Windows, whose standard library doesn't give a folder's device
+/// and inode. It tells only of the folder itself, not of drives mounted
+/// inside it, nor of what links in it lead to: their files are on other
+/// devices ([`FoundFile::device`]).
+pub fn folder_id(path: &Path) -> Option<FolderId> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         let meta = std::fs::metadata(path).ok()?;
-        // Stored as SQLite's integers: the same bits, compared only.
-        Some((meta.dev() as i64, meta.ino() as i64))
+        let created = meta.created().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
+        Some(FolderId {
+            device: meta.dev() as i64,
+            inode: meta.ino() as i64,
+            created: created.and_then(|at| i64::try_from(at.as_nanos()).ok()),
+        })
     }
     #[cfg(not(unix))]
     {
@@ -1616,6 +1647,35 @@ mod tests {
         // Not a link: whatever its name says, what the scan found.
         std::fs::write(dir.path().join("notes"), b"x").unwrap();
         assert!(open_of_its_kind(&dir.path().join("notes")).is_some());
+    }
+
+    #[test]
+    fn folders_are_told_apart_by_when_they_were_made_where_known() {
+        let drive = FolderId { device: 66, inode: 2, created: Some(1_000) };
+        // Another drive in the same port: its first folder has the same
+        // device and inode, but was made at another time.
+        assert!(!drive.same_folder(&FolderId { created: Some(2_000), ..drive }));
+        assert!(drive.same_folder(&drive));
+        // Where a file system doesn't say (or didn't when it was recorded),
+        // the device and inode decide.
+        assert!(drive.same_folder(&FolderId { created: None, ..drive }));
+        assert!(FolderId { created: None, ..drive }.same_folder(&drive));
+        assert!(!drive.same_folder(&FolderId { inode: 3, ..drive }));
+        assert!(!drive.same_folder(&FolderId { device: 67, ..drive }));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_made_again_at_its_path_is_another() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Movies");
+        std::fs::create_dir(&path).unwrap();
+        let first = folder_id(&path).unwrap();
+        assert_eq!(folder_id(&path), Some(first), "read twice, the same");
+        // The first stays, so that the second can't have its inode.
+        std::fs::rename(&path, dir.path().join("Away")).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        assert!(!folder_id(&path).unwrap().same_folder(&first));
     }
 
     #[test]
