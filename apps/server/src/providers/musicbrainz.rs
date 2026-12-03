@@ -560,7 +560,7 @@ fn quote(value: &str) -> String {
 }
 
 /// `8-4-4-4-12` lowercase or uppercase hex.
-fn is_mbid(value: &str) -> bool {
+pub(super) fn is_mbid(value: &str) -> bool {
     let b = value.as_bytes();
     b.len() == 36
         && b.iter()

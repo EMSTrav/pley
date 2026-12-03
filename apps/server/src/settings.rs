@@ -793,7 +793,14 @@ impl SettingsStore {
             next.music_metadata = v;
         }
         if let Some(v) = patch.fanart_api_key {
-            next.fanart_api_key = v.trim().to_owned();
+            // It's sent as a header's value.
+            let v = v.trim().to_owned();
+            if v.len() > 128 || !v.bytes().all(|b| b.is_ascii_graphic()) {
+                return Err(AppError::bad_request(
+                    "the fanart.tv key must be up to 128 ASCII characters, without spaces",
+                ));
+            }
+            next.fanart_api_key = v;
         }
         if let Some(v) = patch.book_metadata {
             next.book_metadata = v;
@@ -1193,6 +1200,19 @@ mod tests {
         // Auto never needs a key.
         let s = set(serde_json::json!({"tv_metadata": "auto", "tvdb_api_key": ""})).await.unwrap();
         assert_eq!((s.tv_metadata, s.tvdb_api_key.as_str()), (TvMetadata::Auto, ""));
+    }
+
+    #[tokio::test]
+    async fn the_fanart_tv_key_is_off_by_default_and_must_be_sendable() {
+        let (_dir, db, store) = store().await;
+        assert_eq!(store.get().fanart_api_key, "", "artists' pictures are off until a key is set");
+        let set = |json: serde_json::Value| store.update(&db, patch(json));
+        assert_eq!(set(serde_json::json!({"fanart_api_key": " 0123abcd "})).await.unwrap().fanart_api_key, "0123abcd");
+        for refused in ["two words", "k\u{e9}y", "k\ney", &"k".repeat(129)] {
+            assert!(set(serde_json::json!({ "fanart_api_key": refused })).await.is_err(), "{refused:?}");
+        }
+        assert_eq!(store.get().fanart_api_key, "0123abcd");
+        assert_eq!(set(serde_json::json!({"fanart_api_key": ""})).await.unwrap().fanart_api_key, "");
     }
 
     #[tokio::test]

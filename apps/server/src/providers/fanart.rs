@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use super::musicbrainz::is_mbid;
 use super::{Api, ProviderError, Throttle, loose_id, nullable, text};
 
 pub const API: &str = "https://webservice.fanart.tv/v3";
@@ -133,9 +134,18 @@ impl Fanart {
 
     /// The pictures of the artist with MusicBrainz id `mbid`.
     async fn artist(&self, mbid: &str, key: &str) -> Result<ArtistPictures, ProviderError> {
+        // The id goes in the address: only an id's characters do.
+        if !is_mbid(mbid) {
+            return Err(ProviderError::NotFound);
+        }
         // An administrator's personal key is a client key, which fanart.tv
         // takes on its own (project keys are for applications' developers).
-        // It goes in a header, not the address, which errors may show.
+        // It goes in a header, not the address, which errors may show. A key
+        // with a space or a character outside ASCII, as the settings refuse,
+        // isn't fanart.tv's (and one with a control character can't be sent).
+        if !key.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(ProviderError::Unauthorized(NAME));
+        }
         let request = self.api.http.get(format!("{}/music/{mbid}", self.base)).header("client-key", key);
         let artist: Artist = self.api.json(request).await?;
         Ok(ArtistPictures {
@@ -223,5 +233,16 @@ mod tests {
             pass.answered(failure());
         }
         assert_eq!(pass.skipped(), Some(Answer::Later));
+    }
+
+    #[tokio::test]
+    async fn neither_an_id_nor_a_key_that_cant_be_sent_reaches_fanart_tv() {
+        // An address nothing listens on: a request sent would fail otherwise.
+        let fanart = Fanart::new(reqwest::Client::new(), "http://127.0.0.1:9");
+        let daft_punk = "056e4f3e-d505-4dad-8ec1-d04f521cbb56";
+        assert!(matches!(fanart.artist("../tv/1?x=", "key").await, Err(ProviderError::NotFound)));
+        assert!(matches!(fanart.artist(daft_punk, "k\u{e9}y").await, Err(ProviderError::Unauthorized(NAME))));
+        assert!(matches!(fanart.artist(daft_punk, "k\ney").await, Err(ProviderError::Unauthorized(NAME))));
+        assert!(matches!(fanart.artist(daft_punk, "two words").await, Err(ProviderError::Unauthorized(NAME))));
     }
 }

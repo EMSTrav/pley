@@ -5108,8 +5108,10 @@ interface Settings {
   tvdb_api_key: string;             // TheTVDB v4 key; "" = not set
   tvdb_pin: string;                 // TheTVDB subscriber PIN, for user-supported keys
   music_metadata: boolean;          // MusicBrainz + Cover Art Archive for music libraries (default true)
-  fanart_api_key: string;           // fanart.tv personal key, for artists' pictures; "" = not set. A new
-                                    // key looks up again the artists missing a picture or background
+  fanart_api_key: string;           // fanart.tv personal key, for artists' pictures; "" = not set (the
+                                    // default: fanart.tv isn't asked). Up to 128 ASCII characters, no
+                                    // spaces. A new key looks up again the artists MusicBrainz knows
+                                    // that miss a picture or background
   book_metadata: boolean;           // Open Library and Audnexus for audiobook libraries (default true)
   read_nfo: boolean;                // read NFO files next to movies, shows, seasons and episodes (default
                                     // true; see CONFIGURATION.md). A change scans every library

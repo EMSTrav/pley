@@ -226,7 +226,9 @@ impl Providers {
                     client(true),
                     &e.musicbrainz,
                     &e.cover_art,
-                    fanart::Fanart::new(client(true), &e.fanart),
+                    // fanart.tv's key goes in a header, which a redirect
+                    // would carry to another host; its API doesn't redirect.
+                    fanart::Fanart::new(client(false), &e.fanart),
                     db.clone(),
                     store.clone(),
                 )),
