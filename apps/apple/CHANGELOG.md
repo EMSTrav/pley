@@ -13,6 +13,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Shows and seasons have a Shuffle button, which plays their episodes in a random order, each
   once, and the player's Episodes menu has Previous, Next, Shuffle and the season's episodes or
   the queue to jump to.
+- On iPhone and iPad, an administrator manages the server from Me → Manage server: the
+  dashboard (what plays, with Stop, the server's load and network, the transcoder, everyone's
+  plays and storage), the libraries, accounts and profiles, and invitations.
 - Apple TV's Home shows the backdrop of the title you rest on behind the page.
 - Home opens on a banner of new and top rated titles, with Play, My List and Details, and on
   iPhone, iPad and Mac its rows have larger titles and rounder pictures. On Apple TV, left and
