@@ -249,14 +249,18 @@ impl Walked {
 /// The device and inode tell a drive's folder from the empty mount point it
 /// leaves when it isn't mounted. They don't tell one drive from another
 /// mounted at the same place: their first folders have the same inode (2 on
-/// ext4 and APFS), and the drive in the same port the same device. When each
-/// was made does, where both times are known.
+/// ext4 and APFS), and the next drive plugged in often the device the last
+/// one had. When each was made does, where both times are known: Linux
+/// builds with glibc read it through statx, macOS gives it. FAT and exFAT
+/// drives give none (0, the epoch, on macOS), and builds with musl never
+/// read one: there the device and inode decide alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FolderId {
     /// Stored as SQLite's integers: the same bits, compared only.
     pub device: i64,
     pub inode: i64,
-    /// Nanoseconds since 1970.
+    /// Nanoseconds since 1970; never 0, which file systems that keep no
+    /// such time give.
     pub created: Option<i64>,
 }
 
@@ -281,11 +285,10 @@ pub fn folder_id(path: &Path) -> Option<FolderId> {
     {
         use std::os::unix::fs::MetadataExt;
         let meta = std::fs::metadata(path).ok()?;
-        let created = meta.created().ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
         Some(FolderId {
             device: meta.dev() as i64,
             inode: meta.ino() as i64,
-            created: created.and_then(|at| i64::try_from(at.as_nanos()).ok()),
+            created: meta.created().ok().and_then(known_time),
         })
     }
     #[cfg(not(unix))]
@@ -293,6 +296,14 @@ pub fn folder_id(path: &Path) -> Option<FolderId> {
         let _ = path;
         None
     }
+}
+
+/// A folder's creation time in nanoseconds since 1970, unless it is the
+/// epoch itself: what macOS gives for FAT and exFAT drives, whose every
+/// first folder would otherwise look made at the same time.
+fn known_time(at: std::time::SystemTime) -> Option<i64> {
+    let since = at.duration_since(std::time::UNIX_EPOCH).ok().filter(|since| !since.is_zero())?;
+    i64::try_from(since.as_nanos()).ok()
 }
 
 /// The device of a file's metadata, as [`folder_id`] gives it.
@@ -1662,6 +1673,17 @@ mod tests {
         assert!(FolderId { created: None, ..drive }.same_folder(&drive));
         assert!(!drive.same_folder(&FolderId { inode: 3, ..drive }));
         assert!(!drive.same_folder(&FolderId { device: 67, ..drive }));
+    }
+
+    #[test]
+    fn a_creation_time_of_the_epoch_is_none() {
+        use std::time::{Duration, UNIX_EPOCH};
+        assert_eq!(known_time(UNIX_EPOCH), None);
+        assert_eq!(known_time(UNIX_EPOCH - Duration::from_secs(1)), None);
+        assert_eq!(
+            known_time(UNIX_EPOCH + Duration::from_nanos(1_796_324_511_949_139_249)),
+            Some(1_796_324_511_949_139_249)
+        );
     }
 
     #[cfg(unix)]
