@@ -12,6 +12,10 @@ describes how they are made.
 ### Added
 
 - `.strm` files can point to a local media file path as well as an `http` or `https` address.
+- Polish (`pl`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page. Pick it on your Account page or
+  in Settings → General, or let Pley follow your device's language.
+- Season folders named in Polish (`Sezon 01`) are read as seasons.
 
 ## [0.1.21] - 2026-12-03
 
