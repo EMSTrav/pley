@@ -1735,15 +1735,11 @@ export function VideoPlayer({
     toast.info(subtitlesText(next ?? null));
   };
 
-  /**
-   * Plays `picked` (entry `index` of the queue, or an episode on its own)
-   * where it was left, the sleep timer going on with it, as Next does.
-   */
+  /** Plays `picked` (entry `index` of the queue, or an episode on its own) where it was left, as Next does. */
   const playPicked = (picked: ItemSummary, index: number | null) => {
     const at = picked.user_state.watched ? 0 : picked.user_state.position_ms;
     const url = queue && index != null ? queuePlayUrl(queue.queue, index, picked.id, at) : playUrl(picked.id, { startMs: at });
-    const timer = sleep.timer && "endsAt" in sleep.timer ? sleep.timer : null;
-    void navigate(url, { replace: true, state: timer ? { sleep: timer } : null });
+    void navigate(url, { replace: true });
   };
 
   /** The queue's entry before this one, or the show's episode before this one (in its order, Specials aside). */
