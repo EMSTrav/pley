@@ -9,6 +9,11 @@
   },
   "video": {
     "nextEpisode": "Siguiente episodio",
+    "shuffle": "Aleatorio",
+    "shuffleOn": "Aleatorio activado: los episodios de la serie en orden aleatorio",
+    "shuffleOff": "Aleatorio desactivado: los siguientes episodios en orden",
+    "nothingToShuffle": "Esta serie no tiene otros episodios que mezclar.",
+    "previousEpisode": "Episodio anterior",
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
     "fullscreenShortcut": "Pantalla completa (f)",
@@ -21,6 +26,8 @@
     "subtitlesNotLoaded": "No se pudieron cargar estos subtítulos.",
     "lastInQueue": "Es el último de la lista",
     "lastEpisode": "Es el último episodio",
+    "firstInQueue": "Este es el primero",
+    "firstEpisode": "Este es el primer episodio",
     "qualityLowered": "Calidad reducida a {{quality}}",
     "remotePlaying": "Reproduciendo",
     "remotePaused": "En pausa",
@@ -74,6 +81,15 @@
   "chapters": {
     "title": "Capítulos",
     "numbered": "Capítulo {{number}}"
+  },
+  "episodes": {
+    "title": "Episodios",
+    "queue": "Cola",
+    "position": "{{n}} de {{count}}",
+    "season": "Temporada",
+    "loading": "Cargando…",
+    "playing": "Reproduciendo ahora",
+    "watched": "Visto"
   },
   "details": {
     "method": {

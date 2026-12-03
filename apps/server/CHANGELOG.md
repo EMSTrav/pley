@@ -178,6 +178,13 @@ describes how they are made.
   fix its match by picking an Open Library work or an Audible recording
   (searched by title and author, or by its ASIN), choose its cover from
   Audible's and Open Library's, and refresh its metadata.
+- Shows and seasons have a Shuffle button, which plays their episodes in a
+  random order, each once; a show's leaves out its Specials. The player's
+  Shuffle does the same from the episode playing, and turned off goes on
+  with the next episodes in order.
+- The web player has an Episodes button that lists the season playing, or
+  the whole queue for a shuffle, playlist or collection, to jump to any of
+  them, and a Previous button beside Next.
 - Editions named in a movie's file or folder name without the
   `{edition-…}` tag, such as Director's Cut, Extended, Theatrical,
   Unrated, Remastered or IMAX, are versions of one movie with their names.
