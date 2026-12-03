@@ -251,9 +251,15 @@ impl Walked {
 /// mounted at the same place: their first folders have the same inode (2 on
 /// ext4 and APFS), and the next drive plugged in often the device the last
 /// one had. When each was made does, where both times are known: Linux
-/// builds with glibc read it through statx, macOS gives it. FAT and exFAT
-/// drives give none (0, the epoch, on macOS), and builds with musl never
-/// read one: there the device and inode decide alone.
+/// builds with glibc read it through statx, and macOS gives it.
+///
+/// Where no time is known, the device and inode decide alone: in builds
+/// with musl, and for the first folder of a FAT or exFAT drive, whose time
+/// is 0 (the epoch). On Linux, an exFAT drive's first folder has the time
+/// it was mounted instead; on macOS, a folder's time moves back when its
+/// modification time is set earlier (`touch -t`, `rsync -a`). Until a full
+/// scan records such a folder again, it is taken for another: more is
+/// kept, never more removed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FolderId {
     /// Stored as SQLite's integers: the same bits, compared only.
@@ -299,8 +305,9 @@ pub fn folder_id(path: &Path) -> Option<FolderId> {
 }
 
 /// A folder's creation time in nanoseconds since 1970, unless it is the
-/// epoch itself: what macOS gives for FAT and exFAT drives, whose every
-/// first folder would otherwise look made at the same time.
+/// epoch itself: what FAT and exFAT drives give their first folder, which
+/// would otherwise look made at the same time on every such drive.
+#[cfg(unix)]
 fn known_time(at: std::time::SystemTime) -> Option<i64> {
     let since = at.duration_since(std::time::UNIX_EPOCH).ok().filter(|since| !since.is_zero())?;
     i64::try_from(since.as_nanos()).ok()
@@ -1675,6 +1682,7 @@ mod tests {
         assert!(!drive.same_folder(&FolderId { device: 67, ..drive }));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_creation_time_of_the_epoch_is_none() {
         use std::time::{Duration, UNIX_EPOCH};
