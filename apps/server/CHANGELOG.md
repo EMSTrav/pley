@@ -21,6 +21,12 @@ describes how they are made.
 
 - Movies and shows deleted from a library folder, leaving it empty, leave the library and Continue Watching at the next scan.
 
+### Fixed
+
+- A movie's NFO file written as an episode's (`<episodedetails>`), as some
+  tools write for every video, gives the movie its title, summary, date
+  and other details, from the next scan.
+
 ## [0.1.21] - 2026-12-03
 
 ### Added
