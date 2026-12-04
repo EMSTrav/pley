@@ -821,6 +821,12 @@
             "value" : "Aléatoire"
           }
         },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzaj losowo"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",

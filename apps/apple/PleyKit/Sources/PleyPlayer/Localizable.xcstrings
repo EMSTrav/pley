@@ -1381,6 +1381,12 @@
             "value" : "La lecture aléatoire est désactivée. Les épisodes seront lus dans l’ordre."
           }
         },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzanie losowe wyłączone. Odcinki będą odtwarzane po kolei."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1408,6 +1414,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La lecture aléatoire est activée. Les épisodes seront lus dans le désordre."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzanie losowe włączone. Odcinki będą odtwarzane w losowej kolejności."
           }
         },
         "zh-Hans" : {
@@ -1962,6 +1974,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette série n’a pas d’autre épisode à mélanger."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten serial nie ma innych odcinków do odtwarzania losowego."
           }
         },
         "zh-Hans" : {
