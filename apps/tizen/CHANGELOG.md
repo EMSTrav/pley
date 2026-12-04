@@ -13,6 +13,11 @@ describes how they are made.
 - Pley is also in Polish, picked with the globe or under Settings →
   Profile → Language.
 
+### Fixed
+
+- A video the TV's player refuses once is played as it is again, with its
+  own audio, before the server converts it.
+
 ## [0.1.19] - 2026-12-03
 
 ### Added
