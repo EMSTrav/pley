@@ -2349,6 +2349,34 @@ in the user's language.
 | GET | `/api/mixes` | `library` | `{ ai: boolean, max_artists: 5, max_length: 100 }`: whether an AI service makes mixes |
 | POST | `/api/mixes` | `playlists` | `{ artist_ids: Id[], length?: number, prompt?: string }` → `201` `{ playlist_id, title, item_count, by_ai }`. 1 to 5 artists, 1 to 100 tracks (default 50), a `prompt` of at most 200 characters (what the mix is for: "a long drive"), else `400`; an artist the user can't see: `404`; no tracks: `400` |
 
+### Themed lists
+
+A themed list holds what fits a few words (`prompt`: "Christmas episodes"),
+from one movie or TV library the user may open: as one of their video
+playlists, the library's movies, or a TV library's episodes; or, made by an
+administrator, as a collection of the library's movies or shows, in the
+order chosen ([Collections](#collections)).
+
+Without an AI service, Pley lists what holds the most of the prompt's words
+in its name, tagline, genres or summary (as whole words), names in the lead,
+and names the list after the prompt. With the [AI service](#mixes), it's
+asked twice. First it's sent the prompt, the language, and the ids, titles
+and years of up to 2,000 of the library's movies or shows (the latest
+added), and answers with ids of those it knows fit, for episodes
+`[show, season, episode]` of those shows, and words to look for. Then it's
+sent up to 150 candidates, those it named first and then those holding its
+words (ids, names, years, genres, taglines, the first 160 characters of
+their summaries; an episode's show and number), and answers with the ids
+to keep, in order, a name, and a line saying what the list holds (a
+collection's summary). Only ids it was sent are kept, each once. When it
+fails, Pley makes the list itself.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/api/themed` | `library` | `{ ai: boolean, max_length: 100, max_prompt: 200 }`: whether an AI service makes themed lists |
+| POST | `/api/themed` | `playlists` | `{ library_id, prompt, length?: number }` → `201` `{ playlist_id, title, item_count, by_ai }`. A prompt of 1 to 200 characters, 1 to 100 items (default 25), a movie or TV library, else `400`; a library the user can't open: `404`; nothing fits: `400` |
+| POST | `/api/libraries/{id}/collections/themed` | `admin` | `{ prompt, length?: number }` → `201` `{ collection_id, title, item_count, by_ai }`, with the same limits |
+
 ## Playback
 
 | Method | Path | Who | What |
@@ -5086,7 +5114,7 @@ interface Settings {
   tvdb_api_key: string;             // TheTVDB v4 key; "" = not set
   tvdb_pin: string;                 // TheTVDB subscriber PIN, for user-supported keys
   music_metadata: boolean;          // MusicBrainz + Cover Art Archive for music libraries (default true)
-  ai_mixes: boolean;                // mixes ask the AI service (default false; needs ai_endpoint and ai_model)
+  ai_mixes: boolean;                // mixes and themed lists ask the AI service (default false; needs ai_endpoint and ai_model)
   ai_endpoint: string;              // an OpenAI-compatible API's base: https://api.openai.com/v1, http://localhost:11434/v1 (Ollama)
   ai_model: string;                 // as the service names it: gpt-4o-mini
   ai_api_key: string;               // empty for a service without one; the saved key goes only to the saved endpoint

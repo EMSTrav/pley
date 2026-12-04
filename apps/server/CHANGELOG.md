@@ -15,8 +15,14 @@ describes how they are made.
   makes a playlist of their songs and those of the artists most like them.
   An AI service can choose, order and name the songs instead, from your
   library alone: any with OpenAI's chat API, OpenAI, OpenRouter or a local
-  Ollama included, set up in Settings → Server → AI mixes. It's off by
-  default.
+  Ollama included, set up in Settings → Server → AI mixes and lists. It's
+  off by default.
+- Themed lists: Make a playlist on a movie or TV library takes a few words
+  ("Christmas episodes") and keeps a playlist of the movies or episodes
+  that fit them; administrators can make a collection of the library's
+  movies or shows instead. With the AI service on, it picks, orders and
+  names them; without it, Pley lists what has those words in its name,
+  tagline, genres or summary.
 
 ## [0.1.17] - 2026-11-25
 

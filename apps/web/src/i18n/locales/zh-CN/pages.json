@@ -566,6 +566,39 @@
     "making": "正在生成…",
     "made_other": "{{title}}：{{count, number}} 首歌曲"
   },
+  "makeThemed": {
+    "open": "创建播放列表",
+    "openAdmin": "创建合集",
+    "title": "创建播放列表",
+    "titleAdmin": "创建合集",
+    "describe": "说说它该包含什么。Pley 会查找名称、标语、类型或简介中含有这些词的作品。",
+    "describeAi": "说说它该包含什么。AI 服务只从这个媒体库中挑选、排列并为它命名。",
+    "prompt": "它该包含什么？",
+    "promptHint": "Pley 会查找这些词。",
+    "promptHintAi": "这些词、这个媒体库的作品名称和年份，以及可能合适的作品的名称、类型和简介会发送给 AI 服务。",
+    "example": {
+      "movies": "圣诞电影",
+      "shows": "圣诞剧集"
+    },
+    "keep": "保存为",
+    "keeps": {
+      "collection": {
+        "label": "合集",
+        "movies": "收录这个媒体库的电影，所有人可见",
+        "shows": "收录这个媒体库的剧集，所有人可见"
+      },
+      "playlist": {
+        "label": "你的播放列表",
+        "movies": "收录这个媒体库的电影，仅你可见",
+        "shows": "收录这个媒体库的单集，仅你可见"
+      }
+    },
+    "length": "长度",
+    "upTo": "最多 {{length, number}} 个",
+    "make": "创建",
+    "making": "正在创建…",
+    "made_other": "{{title}}：{{count, number}} 个作品"
+  },
   "search": {
     "documentTitle": "搜索",
     "documentTitleQuery": "搜索：{{q}}",

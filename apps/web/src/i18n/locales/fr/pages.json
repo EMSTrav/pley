@@ -596,6 +596,41 @@
     "made_many": "{{title}} : {{count, number}} de morceaux",
     "made_other": "{{title}} : {{count, number}} morceaux"
   },
+  "makeThemed": {
+    "open": "Créer une playlist",
+    "openAdmin": "Créer une collection",
+    "title": "Créer une playlist",
+    "titleAdmin": "Créer une collection",
+    "describe": "Dites ce qu’elle doit contenir. Pley cherche les titres dont le nom, l’accroche, les genres ou le résumé contiennent ces mots.",
+    "describeAi": "Dites ce qu’elle doit contenir. Un service d’IA la compose, l’ordonne et la nomme à partir de cette bibliothèque seulement.",
+    "prompt": "Que doit-elle contenir ?",
+    "promptHint": "Pley cherche ces mots.",
+    "promptHintAi": "Ces mots, les titres et années de cette bibliothèque, et le nom, les genres et le résumé de ceux qui pourraient convenir sont envoyés au service d’IA.",
+    "example": {
+      "movies": "Films de Noël",
+      "shows": "Épisodes de Noël"
+    },
+    "keep": "La garder comme",
+    "keeps": {
+      "collection": {
+        "label": "Une collection",
+        "movies": "Des films de cette bibliothèque, pour tout le monde",
+        "shows": "Des séries de cette bibliothèque, pour tout le monde"
+      },
+      "playlist": {
+        "label": "Votre playlist",
+        "movies": "Des films de cette bibliothèque, pour vous seul",
+        "shows": "Des épisodes de cette bibliothèque, pour vous seul"
+      }
+    },
+    "length": "Longueur",
+    "upTo": "Jusqu’à {{length, number}}",
+    "make": "La créer",
+    "making": "Création…",
+    "made_one": "{{title}} : {{count, number}} titre",
+    "made_many": "{{title}} : {{count, number}} titres",
+    "made_other": "{{title}} : {{count, number}} titres"
+  },
   "search": {
     "documentTitle": "Recherche",
     "documentTitleQuery": "Recherche : {{q}}",

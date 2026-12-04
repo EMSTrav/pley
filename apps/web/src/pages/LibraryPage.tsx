@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, AudioLines, FolderSearch, RefreshCw, Rows3, Sparkles } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, AudioLines, FolderSearch, RefreshCw, Rows3, Sparkles, WandSparkles } from "lucide-react";
 import { errorMessage } from "@/api/client";
 import { useLibrary, useLibraryFilters, useLibraryHubs, useLibraryItems, useScanLibrary } from "@/api/hooks";
 import type { LibraryKind, LibrarySort, SortOrder } from "@/api/types";
@@ -14,6 +14,7 @@ import { useToast } from "@/components/Toast";
 import { Button, EmptyState, IconButton, Select } from "@/components/ui";
 import { NotFoundPage } from "./NotFoundPage";
 import { MakeMixModal } from "./MakeMixModal";
+import { MakeThemedListModal } from "./MakeThemedListModal";
 import { SaveFiltersModal } from "./SaveFiltersModal";
 import { CollectionsTab } from "./collections/CollectionsTab";
 import { RecommendedRowsModal } from "./collections/RowsModal";
@@ -45,6 +46,7 @@ export function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params);
   const [mixing, setMixing] = useState(false);
+  const [theming, setTheming] = useState(false);
   useDocumentTitle(lib.data?.name);
 
   // Opened without a tab, sort or filters in its address (from the sidebar),
@@ -96,6 +98,19 @@ export function LibraryPage() {
             </Button>
           ) : null}
           {mixing ? <MakeMixModal libraryId={libId} onClose={() => setMixing(false)} /> : null}
+          {kind === "movies" || kind === "shows" ? (
+            <Button size="sm" icon={<WandSparkles className="size-4" />} onClick={() => setTheming(true)}>
+              {user.is_admin ? t("makeThemed.openAdmin") : t("makeThemed.open")}
+            </Button>
+          ) : null}
+          {theming ? (
+            <MakeThemedListModal
+              libraryId={libId}
+              shows={kind === "shows"}
+              allowCollection={user.is_admin}
+              onClose={() => setTheming(false)}
+            />
+          ) : null}
           <div className="flex rounded-lg bg-surface-2 p-1" role="tablist">
             {(kind === "music" || kind === "audiobooks"
               ? (["recommended", "library"] as const)

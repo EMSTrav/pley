@@ -86,6 +86,7 @@ const ADMIN: &[(&str, &str)] = &[
     ("POST", "/api/collections/{id}/artwork/poster/upload"),
     ("DELETE", "/api/collections/{id}/artwork/poster"),
     ("POST", "/api/libraries/{id}/collections/defaults"),
+    ("POST", "/api/libraries/{id}/collections/themed"),
     ("PUT", "/api/libraries/{id}/rows/order"),
     ("POST", "/api/collection-categories"),
     ("PUT", "/api/collection-categories/order"),

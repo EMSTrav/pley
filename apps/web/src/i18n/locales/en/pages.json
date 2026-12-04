@@ -581,6 +581,40 @@
     "made_one": "{{title}}: {{count, number}} song",
     "made_other": "{{title}}: {{count, number}} songs"
   },
+  "makeThemed": {
+    "open": "Make a playlist",
+    "openAdmin": "Make a collection",
+    "title": "Make a playlist",
+    "titleAdmin": "Make a collection",
+    "describe": "Say what it should hold. Pley finds the titles whose names, taglines, genres or summaries have those words.",
+    "describeAi": "Say what it should hold. An AI service picks, orders and names it from this library alone.",
+    "prompt": "What should it hold?",
+    "promptHint": "Pley looks for these words.",
+    "promptHintAi": "These words, this library's titles and years, and the names, genres and summaries of those that may fit are sent to the AI service.",
+    "example": {
+      "movies": "Christmas movies",
+      "shows": "Christmas episodes"
+    },
+    "keep": "Keep it as",
+    "keeps": {
+      "collection": {
+        "label": "A collection",
+        "movies": "Of this library's movies, for everyone",
+        "shows": "Of this library's shows, for everyone"
+      },
+      "playlist": {
+        "label": "Your playlist",
+        "movies": "Of this library's movies, for you alone",
+        "shows": "Of this library's episodes, for you alone"
+      }
+    },
+    "length": "Length",
+    "upTo": "Up to {{length, number}}",
+    "make": "Make it",
+    "making": "Making it…",
+    "made_one": "{{title}}: {{count, number}} title",
+    "made_other": "{{title}}: {{count, number}} titles"
+  },
   "search": {
     "documentTitle": "Search",
     "documentTitleQuery": "Search: {{q}}",

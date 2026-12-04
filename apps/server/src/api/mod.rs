@@ -22,6 +22,7 @@ mod playlists;
 pub(crate) mod remote;
 mod requests;
 mod subtitles;
+mod themed;
 mod two_step;
 mod watchlist;
 
@@ -111,6 +112,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/collections/merged", get(collections::merged))
         .route("/libraries/{id}/collections/defaults", post(collections::restore_defaults))
+        .route("/libraries/{id}/collections/themed", post(themed::create_collection))
         .route("/libraries/{id}/rows/order", put(collections::order_recommended))
         .route("/collection-categories", get(categories::list).post(categories::create))
         .route("/collection-categories/order", put(categories::reorder))
@@ -118,6 +120,7 @@ pub fn router(state: AppState) -> Router {
         .route("/home/rows", get(collections::home_rows))
         .route("/home/rows/order", put(collections::order_home))
         .route("/mixes", get(mixes::info).post(mixes::create))
+        .route("/themed", get(themed::info).post(themed::create_playlist))
         .route("/playlists", get(playlists::list).post(playlists::create))
         .route("/playlists/{id}", get(playlists::get).patch(playlists::rename).delete(playlists::delete))
         .route("/playlists/{id}/items", post(playlists::add))

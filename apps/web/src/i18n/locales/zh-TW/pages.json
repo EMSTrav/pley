@@ -566,6 +566,39 @@
     "making": "正在產生…",
     "made_other": "{{title}}：{{count, number}} 首歌曲"
   },
+  "makeThemed": {
+    "open": "建立播放清單",
+    "openAdmin": "建立合輯",
+    "title": "建立播放清單",
+    "titleAdmin": "建立合輯",
+    "describe": "說說它該包含什麼。Pley 會尋找名稱、標語、類型或簡介中含有這些詞的作品。",
+    "describeAi": "說說它該包含什麼。AI 服務只從這個媒體庫中挑選、排列並為它命名。",
+    "prompt": "它該包含什麼？",
+    "promptHint": "Pley 會尋找這些詞。",
+    "promptHintAi": "這些詞、這個媒體庫的作品名稱和年份，以及可能合適的作品的名稱、類型和簡介會傳送給 AI 服務。",
+    "example": {
+      "movies": "聖誕電影",
+      "shows": "聖誕影集"
+    },
+    "keep": "儲存為",
+    "keeps": {
+      "collection": {
+        "label": "合輯",
+        "movies": "收錄這個媒體庫的電影，所有人可見",
+        "shows": "收錄這個媒體庫的影集，所有人可見"
+      },
+      "playlist": {
+        "label": "你的播放清單",
+        "movies": "收錄這個媒體庫的電影，僅你可見",
+        "shows": "收錄這個媒體庫的單集，僅你可見"
+      }
+    },
+    "length": "長度",
+    "upTo": "最多 {{length, number}} 個",
+    "make": "建立",
+    "making": "正在建立…",
+    "made_other": "{{title}}：{{count, number}} 個作品"
+  },
   "search": {
     "documentTitle": "搜尋",
     "documentTitleQuery": "搜尋：{{q}}",

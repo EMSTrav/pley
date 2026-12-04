@@ -116,7 +116,7 @@ describe("ServerSettings", () => {
       "PUT /api/settings": (req) => ({ ...SETTINGS, ...ai, ...(req.body as Partial<Settings>) }),
     });
     renderWithProviders(<ServerSettings />);
-    const toggle = await screen.findByRole("switch", { name: "Ask an AI service for mixes" });
+    const toggle = await screen.findByRole("switch", { name: "Ask an AI service for mixes and lists" });
     expect(toggle).toBeDisabled();
 
     await user.type(screen.getByLabelText("Address"), "http://localhost:11434/v1");
@@ -146,7 +146,7 @@ describe("ServerSettings", () => {
     mockApi({ "GET /api/settings": () => SETTINGS, "GET /api/system": () => ({}) });
     renderWithProviders(<ServerSettings />);
     expect(await screen.findByLabelText("Server name")).toHaveValue("Den");
-    expect(screen.queryByText("AI mixes")).not.toBeInTheDocument();
+    expect(screen.queryByText("AI mixes and lists")).not.toBeInTheDocument();
   });
 
   it("has no NFO switch for a server that doesn't read NFO files", async () => {

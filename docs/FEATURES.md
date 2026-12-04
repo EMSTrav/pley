@@ -112,7 +112,10 @@ In the web and desktop apps only, for now.
 - Playlists, ordered or smart.
 - Mixes: a music playlist made from a few artists, with the artists most
   like them, chosen and named by an AI service when one is set up
-  ([AI mixes](CONFIGURATION.md#ai-mixes)).
+  ([AI mixes and lists](CONFIGURATION.md#ai-mixes-and-lists)).
+- Themed lists: a playlist of a library's movies or episodes, or a
+  collection of its movies or shows, made from a few words ("Christmas
+  episodes"), chosen and named by the AI service when one is set up.
 
 ## Requests
 
