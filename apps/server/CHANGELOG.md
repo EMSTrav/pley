@@ -11,6 +11,14 @@ describes how they are made.
 
 ### Added
 
+- `.strm` files can point to a local media file path as well as an `http` or `https` address.
+- Polish (`pl`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page. Pick it on your Account page or
+  in Settings → General, or let Pley follow your device's language.
+- Season folders named in Polish (`Sezon 01`) are read as seasons.
+- Artists get a picture and background from fanart.tv, with a free
+  personal key in Settings → Server → Metadata. Pictures in an artist's
+  folder win.
 - Shows and seasons have a Shuffle button, which plays their episodes in a
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
@@ -43,6 +51,10 @@ describes how they are made.
 
 ### Fixed
 
+- Movies and shows deleted from a library folder, leaving it empty, leave the library and Continue Watching at the next scan.
+- A movie's NFO file written as an episode's (`<episodedetails>`), as some
+  tools write for every video, gives the movie its title, summary, date
+  and other details, from the next scan.
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
 

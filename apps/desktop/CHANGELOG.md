@@ -10,6 +10,8 @@ describes how they are made.
 
 ### Added
 
+- Polish for the server picker, the downloads and the request
+  notifications, in the language of the computer or the server's pages.
 - Shows and seasons have a Shuffle button, which plays their episodes in a
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
