@@ -244,6 +244,17 @@ public final class AppSettings: @unchecked Sendable {
         set { defaults.set(newValue, forKey: Self.prefix + "downloads.mobileData") }
     }
 
+    // MARK: Audiobooks
+
+    /// The speed audiobooks play at on this device, every book's (music always plays as recorded).
+    public var bookSpeed: Double {
+        get {
+            let speed = defaults.double(forKey: Self.prefix + "books.speed")
+            return speed > 0 ? speed : 1
+        }
+        set { defaults.set(newValue == 1 ? nil : newValue, forKey: Self.prefix + "books.speed") }
+    }
+
     // MARK: Live TV
 
     /// How Live TV was last left on this device by a profile, as Android's

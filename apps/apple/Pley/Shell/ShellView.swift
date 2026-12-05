@@ -500,6 +500,8 @@ struct ScreenView: View {
             CollectionsPage(app: app, libraryId: library)
         case .playlist(let id):
             PlaylistView(app: app, playlistId: id)
+        case .book(let id):
+            BookView(app: app, itemId: id)
         case .history:
             HistoryView(app: app)
         case .settings:

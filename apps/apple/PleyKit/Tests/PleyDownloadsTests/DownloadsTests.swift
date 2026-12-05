@@ -177,6 +177,31 @@ private func movie(_ server: FixtureServer, bytes: Int = 4_500, container: Strin
     @Test func playedPast90PercentIsWatchedFromTheStart() {
         #expect(DownloadPlanner.played(positionMs: 50_000, durationMs: 100_000) == (50_000, false))
         #expect(DownloadPlanner.played(positionMs: 95_000, durationMs: 100_000) == (0, true))
+        // A book's part only in its last 30 s, or last tenth when shorter.
+        let hour = 3_600_000
+        #expect(DownloadPlanner.played(positionMs: hour * 9, durationMs: hour * 10, part: true) == (hour * 9, false))
+        #expect(DownloadPlanner.played(positionMs: hour * 10 - 20_000, durationMs: hour * 10, part: true) == (0, true))
+        #expect(DownloadPlanner.played(positionMs: 95_000, durationMs: 100_000, part: true) == (0, true))
+        #expect(DownloadPlanner.played(positionMs: 85_000, durationMs: 100_000, part: true) == (85_000, false))
+    }
+
+    @Test func aBooksPartDownloadsAsItIsUnderItsBook() {
+        var part = ItemSummary(id: 901, libraryId: 7, kind: .part, title: "Part 02")
+        part.parentId = 900
+        part.parentTitle = "The Book"
+        part.index = 2
+        part.userState.positionMs = 61_000
+        var file = MediaFile(id: 41, path: "02.mp3", container: "mp3", durationMs: 3_600_000)
+        file.size = 50_000_000
+        let record = DownloadPlanner.record(ItemDetail(summary: part, files: [file]), caps: nil, origin: "o",
+                                            profileId: 2, quality: .sd480, now: Date())
+        #expect(record?.kind == .part)
+        #expect(record?.showId == 900 && record?.showTitle == "The Book" && record?.episodeIndex == 2)
+        #expect(record?.positionMs == 61_000)
+        // A video's quality doesn't apply: it downloads as the server sends it.
+        #expect(record?.maxHeight == nil && record?.maxBitrateKbps == nil)
+        let book = ItemDetail(summary: ItemSummary(id: 900, libraryId: 7, kind: .audiobook, title: "The Book"))
+        #expect(DownloadPlanner.record(book, caps: nil, origin: "o", profileId: 2, quality: .original, now: Date()) == nil)
     }
 
     @Test func theNextEpisodeIsTheShowsNextDownloadedWhole() {

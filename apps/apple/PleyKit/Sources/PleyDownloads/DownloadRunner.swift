@@ -234,7 +234,10 @@ final class DownloadRunner {
     /// A still, else the poster or the backdrop, 640 px wide: whether there is one.
     func savePicture(_ r: DownloadRecord, detail: ItemDetail, api: PleyAPI) async -> Bool {
         let s = detail.summary
-        guard let path = [s.thumbUrl, s.posterUrl, s.backdropUrl].compactMap({ $0 }).first(where: { !$0.isEmpty }),
+        // A book's part has its book's cover.
+        let book = detail.kind == .part ? s.parentId.map { "/api/items/\($0)/images/poster" } : nil
+        guard let path = [s.thumbUrl, s.posterUrl, s.backdropUrl, book].compactMap({ $0 })
+            .first(where: { !$0.isEmpty }),
               let data = try? await api.image(path: path, width: DownloadPlanner.pictureWidth),
               store.get(r.key) != nil
         else { return false }
