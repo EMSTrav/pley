@@ -274,9 +274,12 @@ struct BookPlayerView: View {
     let app: AppModel
     @ObservedObject var music: MusicPlayback
     @ObservedObject var progress: MusicProgress
+    /// Closes the sheet (iPhone, iPad); `nil` in the Mac's window.
     var close: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var chaptersShown = false
+    @State private var tab: Tab = .player
+
+    private enum Tab { case player, chapters }
 
     init(app: AppModel, close: (() -> Void)?) {
         self.app = app
@@ -288,111 +291,198 @@ struct BookPlayerView: View {
     var body: some View {
         let page = NowPlayingModel(music.state)
         let book = BookPlaying(music.state, positionMs: progress.positionMs)
-        VStack(spacing: 20) {
-            art(page)
-            heading(page, book)
-            BookScrubber(music: music, progress: progress, book: book)
-            controls(page)
-            extras(book)
-        }
-        .sheet(isPresented: $chaptersShown) {
-            NavigationStack {
-                BookChaptersList(music: music, progress: progress) { chaptersShown = false }
+        VStack(spacing: 0) {
+            tabs(book)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+            switch tab {
+            case .player:
+                ScrollView {
+                    player(page, book)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 16)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                }
+            case .chapters:
+                BookChaptersList(music: music, progress: progress) { tab = .player }
             }
-            .presentationDetents([.medium, .large])
+        }
+        .accessibilityAction(.escape) { close?() }
+    }
+
+    // MARK: The top
+
+    /// Close, then Now Playing and Chapters (with where the book is among them) as pills.
+    private func tabs(_ book: BookPlaying) -> some View {
+        HStack(spacing: 8) {
+            if let close {
+                Button(action: close) {
+                    Image(systemName: "chevron.down")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 36, height: 36)
+                        .background(.quaternary, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("music.nowPlaying.done")
+            }
+            pill(selected: tab == .player) { tab = .player } label: {
+                Label("Now Playing", systemImage: "play.circle.fill")
+            }
+            .accessibilityIdentifier("book.tab.player")
+            if book.entries.count > 1 {
+                pill(selected: tab == .chapters) { tab = .chapters } label: {
+                    HStack(spacing: 6) {
+                        Label(book.entriesAreChapters ? BookWords.chapters : BookWords.parts,
+                              systemImage: "list.bullet")
+                        if !book.count.isEmpty {
+                            Text(book.count)
+                                .font(.caption.monospacedDigit())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.quaternary, in: Capsule())
+                        }
+                    }
+                }
+                .accessibilityIdentifier("book.chapters")
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+
+    private func pill<Content: View>(selected: Bool, action: @escaping () -> Void,
+                                     @ViewBuilder label: () -> Content) -> some View {
+        Button(action: action) {
+            label()
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .foregroundStyle(selected ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+                .background {
+                    Capsule().fill(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    // MARK: The player
+
+    private func player(_ page: NowPlayingModel, _ book: BookPlaying) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            art(page)
+                .padding(.top, 12)
+            heading(page)
+                .padding(.top, 24)
+            BookScrubber(music: music, progress: progress, book: book)
+                .padding(.top, 24)
+            controls(page)
+                .padding(.top, 20)
+            toolbar(page)
+                .padding(.top, 28)
         }
     }
 
     private func art(_ page: NowPlayingModel) -> some View {
-        let side: CGFloat = typeSize.isAccessibilitySize ? 200 : 300
-        return ServerImage(app: app, paths: page.artPath.map { [$0] } ?? [], width: side, symbol: "book",
-                           limit: 600)
-            .frame(width: side, height: side)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(radius: 8, y: 3)
+        ServerImage(app: app, paths: page.artPath.map { [$0] } ?? [], width: 480, symbol: "book", limit: 900)
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: typeSize.isAccessibilitySize ? 220 : .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+            .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
     }
 
-    private func heading(_ page: NowPlayingModel, _ book: BookPlaying) -> some View {
-        VStack(spacing: 4) {
-            Text(book.title)
-                .font(.title2.bold())
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("book.nowPlaying.chapter")
+    /// The book's title and who wrote it, with More beside them.
+    private func heading(_ page: NowPlayingModel) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(page.title)
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("book.nowPlaying.book")
+                if let artist = page.artist, let by = BookWords.writtenBy([artist]) {
+                    Text(by).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if let error = page.error {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("music.nowPlaying.error")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let id = page.bookId {
-                Button(page.title) {
-                    close?()
-                    app.shell.open(.book(id))
+                Menu {
+                    Button { openBook(id) } label: {
+                        Label(DownloadWords.goToPage, systemImage: "book")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.bold))
+                        .frame(width: 32, height: 32)
+                        .background(.quaternary, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .font(.title3)
-                .foregroundStyle(Color.accentColor)
-                .multilineTextAlignment(.center)
-                .accessibilityHint("Opens its page")
-                .accessibilityIdentifier("book.nowPlaying.book")
-            }
-            if let artist = page.artist {
-                Text(artist).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-            if !book.place.isEmpty {
-                Text(book.place).font(.footnote).foregroundStyle(.secondary)
-            }
-            if let error = page.error {
-                Text(error)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("music.nowPlaying.error")
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("book.nowPlaying.more")
             }
         }
     }
 
     private func controls(_ page: NowPlayingModel) -> some View {
-        HStack(spacing: typeSize.isAccessibilitySize ? 12 : 22) {
-            Button { music.previous() } label: {
-                Image(systemName: "backward.end.fill").font(.title2)
+        HStack(spacing: 0) {
+            control("backward.end.fill", font: .title3, label: BookWords.previousChapter, id: "book.previous") {
+                music.previous()
             }
-            .accessibilityLabel(BookWords.previousChapter)
-            .accessibilityIdentifier("book.previous")
-            Button { music.skip(seconds: -MusicPlayback.bookBack) } label: {
-                Image(systemName: "gobackward.15").font(.title)
-            }
-            .accessibilityLabel(BookWords.back(MusicPlayback.bookBack))
-            .accessibilityIdentifier("book.back")
+            control("gobackward.15", font: .system(size: 30), label: BookWords.back(MusicPlayback.bookBack),
+                    id: "book.back") { music.skip(seconds: -MusicPlayback.bookBack) }
             Button { music.toggle() } label: {
                 ZStack {
                     if page.loading {
                         ProgressView().controlSize(.large)
                     } else {
-                        Image(systemName: page.playing ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 64))
+                        Image(systemName: page.playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 46))
                     }
                 }
                 .frame(width: 72, height: 72)
+                .contentShape(Rectangle())
             }
+            .frame(maxWidth: .infinity)
             .accessibilityLabel(page.playing ? Text("Pause") : Text("Play"))
             .accessibilityIdentifier("music.toggle")
-            Button { music.skip(seconds: MusicPlayback.bookForward) } label: {
-                Image(systemName: "goforward.30").font(.title)
-            }
-            .accessibilityLabel(BookWords.forward(MusicPlayback.bookForward))
-            .accessibilityIdentifier("book.forward")
-            Button { music.next() } label: {
-                Image(systemName: "forward.end.fill").font(.title2)
+            control("goforward.30", font: .system(size: 30), label: BookWords.forward(MusicPlayback.bookForward),
+                    id: "book.forward") { music.skip(seconds: MusicPlayback.bookForward) }
+            control("forward.end.fill", font: .title3, label: BookWords.nextChapter, id: "book.next") {
+                music.next()
             }
             .disabled(!page.hasNext)
-            .accessibilityLabel(BookWords.nextChapter)
-            .accessibilityIdentifier("book.next")
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
     }
 
-    /// Speed, Chapters and AirPlay; under each other when the text is large.
-    private func extras(_ book: BookPlaying) -> some View {
-        let stack = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 20))
-        return stack {
+    private func control(_ symbol: String, font: Font, label: String, id: String,
+                         action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(font)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    /// Speed, the book's page and AirPlay, in a bar of their own.
+    private func toolbar(_ page: NowPlayingModel) -> some View {
+        HStack(spacing: 0) {
             Menu {
                 Picker(BookWords.speed, selection: Binding(get: { music.state.speed },
                                                            set: { app.setBookSpeed($0) })) {
@@ -402,25 +492,44 @@ struct BookPlayerView: View {
                 }
             } label: {
                 Label(BookWords.speedLabel(music.state.speed), systemImage: "gauge.with.dots.needle.67percent")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.button)
+            .buttonStyle(.plain)
             .accessibilityLabel(BookWords.speedSpoken(music.state.speed))
             .accessibilityIdentifier("book.speed")
-            if book.entries.count > 1 {
-                Button { chaptersShown = true } label: {
-                    Label(book.entriesAreChapters ? BookWords.chapters : BookWords.parts, systemImage: "list.bullet")
+            if let id = page.bookId {
+                Button { openBook(id) } label: {
+                    Image(systemName: "info.circle")
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("book.chapters")
+                .buttonStyle(.plain)
+                .accessibilityLabel(DownloadWords.goToPage)
+                .accessibilityIdentifier("book.nowPlaying.info")
             }
             RoutePicker(video: false, id: "music.airplay")
+                .frame(width: 44, height: 44)
+                .frame(maxWidth: .infinity)
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.quaternary, in: Capsule())
+    }
+
+    private func openBook(_ id: Int) {
+        close?()
+        app.shell.open(.book(id))
     }
 }
 
-/// The scrubber of a book: over the chapter playing (a part with chapters),
-/// else the part, with the time played and left in it, and the book's time
-/// left at its speed. VoiceOver moves it 30 s at a time.
+/// The scrubber of a book: the chapter's name over a slim bar across the
+/// chapter playing (a part with chapters), else the part, with the time
+/// played and left in it, and the book's time left at its speed between.
+/// A drag anywhere on it moves there; VoiceOver moves it 30 s at a time.
 private struct BookScrubber: View {
     let music: MusicPlayback
     @ObservedObject var progress: MusicProgress
@@ -431,13 +540,36 @@ private struct BookScrubber: View {
         let span = max(book.durationMs, 1)
         let at = Double(min(max(progress.positionMs - book.startMs, 0), span))
         let shown = dragging ?? at
-        VStack(spacing: 4) {
-            Slider(value: Binding(get: { shown }, set: { dragging = $0 }), in: 0...Double(span)) { editing in
-                guard !editing, let target = dragging else { return }
-                music.seek(toMs: book.startMs + Int(target))
-                dragging = nil
+        VStack(alignment: .leading, spacing: 8) {
+            Text(book.title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .accessibilityIdentifier("book.nowPlaying.chapter")
+            GeometryReader { geometry in
+                let width = max(geometry.size.width, 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.quaternary)
+                    Capsule().fill(.tint).frame(width: width * min(max(shown / Double(span), 0), 1))
+                }
+                .frame(height: dragging == nil ? 6 : 10)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            dragging = min(max(value.location.x / width, 0), 1) * Double(span)
+                        }
+                        .onEnded { _ in
+                            if let target = dragging { music.seek(toMs: book.startMs + Int(target)) }
+                            dragging = nil
+                        }
+                )
+                .animation(.easeOut(duration: 0.15), value: dragging == nil)
             }
+            .frame(height: 24)
             .disabled(book.durationMs <= 0)
+            .accessibilityElement()
             .accessibilityLabel("Position")
             .accessibilityValue(NowPlayingModel.spokenTime(Int(shown), book.durationMs))
             .accessibilityAdjustableAction { direction in
@@ -462,40 +594,47 @@ private struct BookScrubber: View {
 }
 
 /// The chapters of the part playing (else the book's parts), the one
-/// playing marked; a tap goes to its start.
+/// playing marked and shown first; a tap goes to its start and back to the player.
 private struct BookChaptersList: View {
     @ObservedObject var music: MusicPlayback
     @ObservedObject var progress: MusicProgress
-    let close: () -> Void
+    let done: () -> Void
 
     var body: some View {
         let book = BookPlaying(music.state, positionMs: progress.positionMs)
-        List(book.entries) { entry in
-            Button {
-                switch entry.kind {
-                case .chapter: music.jumpToChapter(entry.position)
-                case .part: music.jump(to: entry.position)
+        ScrollViewReader { proxy in
+            List(book.entries) { entry in
+                Button {
+                    switch entry.kind {
+                    case .chapter: music.jumpToChapter(entry.position)
+                    case .part: music.jump(to: entry.position)
+                    }
+                    music.play()
+                    done()
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .font(.caption)
+                            .foregroundStyle(.tint)
+                            .opacity(entry.current ? 1 : 0)
+                            .accessibilityHidden(true)
+                        Text(entry.title)
+                            .fontWeight(entry.current ? .semibold : .regular)
+                            .foregroundStyle(entry.current ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        Spacer(minLength: 8)
+                        Text(entry.duration).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
                 }
-                music.play()
-                close()
-            } label: {
-                HStack {
-                    Text(entry.title).foregroundStyle(entry.current ? Color.accentColor : .primary)
-                    Spacer(minLength: 8)
-                    Text(entry.duration).monospacedDigit().foregroundStyle(.secondary)
-                }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .id(entry.id)
+                .accessibilityAddTraits(entry.current ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("book.chapter.\(entry.id)")
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(entry.current ? [.isButton, .isSelected] : .isButton)
-            .accessibilityIdentifier("book.chapter.\(entry.id)")
-        }
-        .navigationTitle(book.entriesAreChapters ? BookWords.chapters : BookWords.parts)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
+            .listStyle(.plain)
+            .onAppear {
+                if let current = book.entries.first(where: \.current) { proxy.scrollTo(current.id, anchor: .center) }
+            }
         }
     }
 }
