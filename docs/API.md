@@ -1749,7 +1749,7 @@ who may see it. The compatibility APIs list none
 
 | Parameter | Values |
 |---|---|
-| `sort` | `title` (default), `year`, `added`, `rating`, `user_rating`, `release`, `duration`, `last_played`, `bitrate`; another value: `400` |
+| `sort` | `title` (default), `year`, `added`, `rating`, `user_rating`, `release`, `duration`, `last_played`, `bitrate`, `author` (audiobooks: the first author, case aside, then the series and the place in it, then the title; a book with no author last either way); another value: `400` |
 | `order` | `asc`, `desc`. Default: `desc` for `added`, `rating`, `user_rating`, `release`, `last_played` and `bitrate`, else `asc` |
 | `watched` | `true`, `false`; `true` matches shows whose every episode is watched |
 | `genre` | a genre name |

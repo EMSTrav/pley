@@ -9,6 +9,10 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Audiobook libraries sort by author, each author's books by series.
+
 ### Changed
 
 - Where Rockchip's MPP can't read the device tree, the log's warning names
