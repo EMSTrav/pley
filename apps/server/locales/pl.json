@@ -58,5 +58,8 @@
       "qualityProfile": "wybierz profil jakości dla aplikacji {{service}} w sekcji Ustawienia → Prośby",
       "rootFolder": "wybierz folder główny dla aplikacji {{service}} w sekcji Ustawienia → Prośby"
     }
+  },
+  "mixes": {
+    "title": "Mix {{artists}}"
   }
 }
