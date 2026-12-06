@@ -464,9 +464,11 @@ public final class PlaybackController: ObservableObject {
     }
 
     /// Plays on through `queue` from here (`nil`: the next episode by
-    /// itself): what was to come next is forgotten and its card goes; the
-    /// next one is looked up again from the new order when its time comes.
+    /// itself): what was to come next is forgotten. With Up Next showing, or
+    /// at the end, what comes next in the new order takes the card, as on
+    /// the other apps; otherwise it is looked up when its time comes.
     private func followQueue(_ queue: PlayQueue?) {
+        let card = state.upNext
         request.queue = queue
         state.shuffled = queue?.kind == .shuffle
         nextLookup?.cancel()
@@ -474,6 +476,13 @@ public final class PlaybackController: ObservableObject {
         next = nil
         nextAsked = false
         hideUpNext()
+        guard card != nil || ended, let item, NextUp.hasNext(item.kind, queue: queue) else { return }
+        // A card that waited (autoplay off, or canceled before the end) keeps waiting.
+        let counting = card.map { $0.secondsLeft != nil } ?? true
+        lookUpNext { [weak self] found in
+            guard let self, let found, !self.closed, !self.stopped, self.request.queue == queue else { return }
+            self.showUpNext(found, countdown: counting)
+        }
     }
 
     // MARK: The profile's remotes
