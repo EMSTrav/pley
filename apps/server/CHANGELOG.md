@@ -22,6 +22,8 @@ describes how they are made.
   show it can, testing with 720p video.
 - Rockchip's start-up tests run again once Pley is given the chip's
   devices, and a test that fails by chance is retried.
+- Docker Compose no longer refuses to start Pley with Rockchip's Mali GPU
+  turned on where `/dev/mali0` has the same group as Rockchip's devices.
 
 ## [0.1.22] - 2026-12-04
 
