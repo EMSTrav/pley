@@ -1522,6 +1522,24 @@ describe("VideoPlayer shuffle", () => {
     expect(starts(requests)).toHaveLength(1);
   });
 
+  it("shows the shuffle's next in Up Next when turned on at the end, and the show's next when turned off", async () => {
+    const user = userEvent.setup();
+    const requests = render(episode());
+    await waitFor(() => expect(starts(requests)).toHaveLength(1));
+    fireEvent.ended(document.querySelector("video")!);
+    expect(await screen.findByText("Second")).toBeInTheDocument();
+
+    await user.click(button());
+    // The card stays, with what comes next now: the shuffle's next, not the show's.
+    expect(await screen.findByText("Third")).toBeInTheDocument();
+    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+    expect(screen.getByText("Shuffle on")).toBeInTheDocument();
+
+    await user.click(button());
+    expect(await screen.findByText("Second")).toBeInTheDocument();
+    expect(screen.queryByText("Third")).not.toBeInTheDocument();
+  });
+
   it("isn't offered for a film", async () => {
     const requests = render(detail());
     await waitFor(() => expect(starts(requests)).toHaveLength(1));
