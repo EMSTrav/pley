@@ -41,7 +41,11 @@ struct MiniPlayer: View {
         .accessibilityAction { open() }
         .accessibilityAction(named: page.playing ? Text("Pause") : Text("Play")) { music.toggle() }
         .accessibilityActions {
-            if page.hasNext { Button("Next") { music.next() } }
+            if page.isBook {
+                Button(BookWords.back(MusicPlayback.bookBack)) { music.skip(seconds: -MusicPlayback.bookBack) }
+            } else if page.hasNext {
+                Button("Next") { music.next() }
+            }
         }
         .accessibilityIdentifier("music.mini")
     }
@@ -81,7 +85,7 @@ struct MiniPlayer: View {
     }
 
     private func art(_ page: NowPlayingModel, size: CGFloat) -> some View {
-        ServerImage(app: app, path: page.artPath, width: size, symbol: "music.note")
+        ServerImage(app: app, path: page.artPath, width: size, symbol: page.isBook ? "book" : "music.note")
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: 6))
     }
@@ -110,15 +114,27 @@ struct MiniPlayer: View {
             }
             .accessibilityLabel(page.playing ? Text("Pause") : Text("Play"))
             .accessibilityIdentifier("music.mini.toggle")
-            Button { music.next() } label: {
-                Image(systemName: "forward.fill")
-                    .font(.title3)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+            if page.isBook {
+                // A book's second button goes back 15 s, the skip most used while listening.
+                Button { music.skip(seconds: -MusicPlayback.bookBack) } label: {
+                    Image(systemName: "gobackward.15")
+                        .font(.title3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(BookWords.back(MusicPlayback.bookBack))
+                .accessibilityIdentifier("music.mini.back")
+            } else {
+                Button { music.next() } label: {
+                    Image(systemName: "forward.fill")
+                        .font(.title3)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .disabled(!page.hasNext)
+                .accessibilityLabel("Next")
+                .accessibilityIdentifier("music.mini.next")
             }
-            .disabled(!page.hasNext)
-            .accessibilityLabel("Next")
-            .accessibilityIdentifier("music.mini.next")
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
@@ -171,18 +187,26 @@ struct NowPlayingView: View {
         Group {
             if music.state.active {
                 ScrollView {
-                    VStack(spacing: 20) {
-                        art(page)
-                        heading(page)
-                        Scrubber(music: music, progress: music.progress)
-                        controls(page)
-                        extras(page)
-                        upNext(page)
+                    if page.isBook {
+                        BookPlayerView(app: app, close: close)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 16)
+                            .frame(maxWidth: 640)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        VStack(spacing: 20) {
+                            art(page)
+                            heading(page)
+                            Scrubber(music: music, progress: music.progress)
+                            controls(page)
+                            extras(page)
+                            upNext(page)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 16)
+                        .frame(maxWidth: 640)
+                        .frame(maxWidth: .infinity)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
                 }
             } else {
                 Text("Nothing is playing")

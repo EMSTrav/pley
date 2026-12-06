@@ -137,8 +137,8 @@ public struct LibraryParams: Hashable, Sendable {
     }
 
     /// What a library of `kind` can show: a sort it offers (else Title),
-    /// and for music no filters, which it has none of on the web, nor a
-    /// Collections tab. Only music lists albums.
+    /// and for music and audiobooks no filters, which they have none of on
+    /// the web, nor a Collections tab. Only music lists albums.
     public func valid(for kind: LibraryKind) -> LibraryParams {
         var out = self
         if kind != .music { out.shows = .artists }
@@ -146,7 +146,7 @@ public struct LibraryParams: Hashable, Sendable {
             out.sort = .title
             out.order = nil
         }
-        if kind == .music {
+        if kind == .music || kind == .audiobooks {
             if out.tab == .collections { out.tab = .library }
             out.watched = nil
             out.genre = nil
@@ -175,14 +175,15 @@ public struct LibraryParams: Hashable, Sendable {
         if kind == .music, shows == .albums { return [.title, .year, .added, .userRating, .lastPlayed] }
         return switch kind {
         case .music: [.title, .added, .userRating, .lastPlayed]
+        case .audiobooks: [.title, .year, .added]
         case .shows: [.title, .year, .added, .rating, .userRating, .release, .lastPlayed, .bitrate]
         default: [.title, .year, .added, .rating, .userRating, .release, .duration, .lastPlayed, .bitrate]
         }
     }
 
-    /// The tabs of a library of `kind`: music has no collections.
+    /// The tabs of a library of `kind`: music and audiobooks have no collections.
     public static func tabs(for kind: LibraryKind?) -> [LibraryTab] {
-        kind == .music ? [.recommended, .library] : LibraryTab.allCases
+        kind == .music || kind == .audiobooks ? [.recommended, .library] : LibraryTab.allCases
     }
 
     /// Titles A to Z; everything else newest, biggest or best first, as on the web.
