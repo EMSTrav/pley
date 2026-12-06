@@ -134,7 +134,9 @@ import Testing
         #expect(ItemActions.destination(.open, part(901, "1", ms: 1)) == .book(900))
         let libraries = [Library(id: 1, name: "Movies", kind: .movies), Library(id: 7, name: "Books", kind: .audiobooks)]
         #expect(LibraryPicker.entries(libraries: libraries, liveTv: nil).map(\.section) == [.library(1)])
-        #expect(LibraryParams.sorts(for: .audiobooks) == [.title, .year, .added])
+        #expect(LibraryParams.sorts(for: .audiobooks) == [.title, .author, .year, .added])
+        #expect(LibraryParams(sort: .author).query.sort == "author")
+        #expect(LibraryParams.defaultOrder(.author) == .ascending && LibrarySort.author.title == "Author")
         #expect(LibraryParams.tabs(for: .audiobooks) == [.recommended, .library])
         #expect(LibraryEntry.symbol(.audiobooks) == "book")
         #expect(RowShape.of(Hub(key: "continue_listening", title: "Continue Listening")) == .square)
@@ -154,6 +156,53 @@ import Testing
                     Hub(key: "continue_listening:8", title: "Continue Listening", items: [bookItem(3, heard: 300)])]
         #expect(ListenModel.continueListening(hubs).map(\.id) == [3, 1, 2])
         #expect(ListenModel.Side.allCases.map(\.title) == ["Music", "Audiobooks"])
+    }
+
+    @Test func continueListeningSaysWhatEachBookHasLeft() {
+        var bookItem = ItemSummary(id: 900, libraryId: 7, kind: .audiobook, title: "Ancillary Justice")
+        bookItem.leafCount = 4
+        bookItem.viewedLeafCount = 1
+        // Before its parts are read: the share of its parts finished.
+        let early = BookCard(bookItem, parts: nil)
+        #expect(early.fraction == 0.25 && early.caption.isEmpty)
+        let hour = 3_600_000
+        let parts = [part(901, "1", ms: hour, heard: true), part(902, "2", ms: hour, at: hour / 2),
+                     part(903, "3", ms: hour), part(904, "4", ms: hour)]
+        let card = BookCard(bookItem, parts: parts)
+        #expect(card.fraction == 0.375)
+        #expect(card.caption == "2h 30m left")
+        #expect(card.spoken == "Ancillary Justice, 37% heard, 2h 30m left")
+    }
+
+    @Test func listeningTimeAndStreakComeFromThisDevicesLog() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        calendar.firstWeekday = 1
+        // Saturday 5 December 2026, at noon.
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 5, hour: 12)))
+        func day(_ back: Int) -> Date { calendar.date(byAdding: .day, value: -back, to: now)! }
+        var log = ListeningLog()
+        #expect(log.streak(now, calendar: calendar) == 0)
+        let empty = ListeningStats(log, now: now, calendar: calendar)
+        #expect(empty.today.isEmpty && empty.streak == "0 days")
+        #expect(empty.timeSpoken == "Listening Time, Today, No listening yet today")
+        // Yesterday and the two days before: a streak of 3 that today hasn't broken yet.
+        for back in 1...3 { log.add(ms: 600_000, at: day(back), calendar: calendar) }
+        log.add(ms: 600_000, at: day(5), calendar: calendar)
+        #expect(log.streak(now, calendar: calendar) == 3)
+        log.add(ms: 3_900_000, at: now, calendar: calendar)
+        log.add(ms: 400, at: now, calendar: calendar)
+        #expect(log.today(now, calendar: calendar) == 3_900)
+        #expect(log.streak(now, calendar: calendar) == 4)
+        let stats = ListeningStats(log, now: now, calendar: calendar)
+        #expect(stats.today == "1h 5m" && stats.streak == "4 days")
+        // The week from Sunday: Sunday 29 November to Saturday.
+        #expect(stats.week.map(\.letter) == ["S", "M", "T", "W", "T", "F", "S"])
+        #expect(stats.week.map(\.listened) == [false, true, false, true, true, true, true])
+        #expect(stats.week.last?.today == true && stats.week[1].spoken == "Monday, listened")
+        // Days long gone are let go.
+        log.add(ms: 1_000, at: calendar.date(byAdding: .day, value: 500, to: now)!, calendar: calendar)
+        #expect(log.seconds.count == 1)
     }
 
     @Test func aBooksPartsAreOneRowInDownloads() {

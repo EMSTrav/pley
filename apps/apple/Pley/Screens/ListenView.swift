@@ -6,8 +6,8 @@ import SwiftUI
 /// Played, the playlists with New Playlist first (a video playlist marked
 /// Video), Artists, and the music libraries, each part left out while it
 /// has nothing. While the profile has an audiobook library, a Music |
-/// Audiobooks switch tops it; Audiobooks has Continue Listening, each book
-/// library's Recently Added and the audiobook libraries. The iPad's and the
+/// Audiobooks switch tops it; Audiobooks is its own home
+/// (`BooksHome`). The iPad's and the
 /// Mac's sidebar keep Playlists and the music and audiobook libraries as
 /// rows of their own.
 struct ListenView: View {
@@ -59,32 +59,11 @@ struct ListenView: View {
         }
     }
 
-    /// The Audiobooks side: Continue Listening, each library's rows, then the libraries.
-    @ViewBuilder private var books: some View {
-        if model.booksEmpty {
-            StateView(kind: .empty(symbol: "book", text: ListenModel.noBooksTitle, action: nil))
-        } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-                    if !model.continueListening.isEmpty {
-                        TileRow(app: app, key: "continue_listening", title: ListenModel.continueListeningTitle,
-                                shape: .square, tiles: model.continueListening, prefix: "listen.books") {
-                            app.shell.open(item: $0.item)
-                        }
-                    }
-                    ForEach(model.bookRows) { hub in
-                        TileRow(app: app, key: hub.key, title: hub.title, shape: .square,
-                                tiles: hub.items.map { Tile($0, shape: .square) },
-                                seeAll: ShellModel.seeAll(hub).map { screen in { app.shell.open(screen) } },
-                                prefix: "listen.books") { app.shell.open(item: $0.item) }
-                    }
-                    libraryList(model.bookLibraries, title: localized("Audiobook Libraries"), symbol: "book")
-                }
-                .padding(.vertical)
-            }
-            .refreshable { await model.load() }
-            .accessibilityIdentifier("listen.books")
-        }
+    /// The Audiobooks side (`BooksHome`).
+    private var books: some View {
+        BooksHome(app: app, model: model,
+                  libraryList: AnyView(libraryList(model.bookLibraries, title: localized("Audiobook Libraries"),
+                                                   symbol: "book")))
     }
 
     @ViewBuilder private var music: some View {

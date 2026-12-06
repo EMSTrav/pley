@@ -43,8 +43,14 @@ public final class ListenModel: ObservableObject {
     @Published public private(set) var state: State = .loading
     /// The side showing; Music until the profile picks Audiobooks.
     @Published public var side: Side = .music
-    /// The books part way through, newest first (`continue_listening`).
-    @Published public private(set) var continueListening: [Tile] = []
+    /// The books part way through, newest first (`continue_listening`), with the time each has left.
+    @Published public private(set) var continueListening: [BookCard] = []
+    /// The books downloaded to this device, newest first.
+    @Published public private(set) var downloadedBooks: [DownloadRow] = []
+    /// What the Audiobooks side's search field holds.
+    @Published public var bookQuery = ""
+    /// The books found for `bookQuery`; `nil` while nothing is asked.
+    @Published public private(set) var bookResults: [Tile]?
     /// Each audiobook library's rows (Recently Added), in the profile's order.
     @Published public private(set) var bookRows: [Hub] = []
     /// The profile's audiobook libraries, in its order.
@@ -60,15 +66,21 @@ public final class ListenModel: ObservableObject {
     public static var emptyTitle: String { localized("No music yet") }
     public static var noBooksTitle: String { localized("No audiobooks yet") }
     public static var continueListeningTitle: String { localized("Continue Listening") }
+    public static var downloadedTitle: String { localized("Downloads") }
+    public static var searchPrompt: String { localized("Search audiobooks") }
+    public static func noBooksFound(_ query: String) -> String { localized("No audiobooks found for “\(query)”") }
 
     /// Whether the switch shows: the profile has an audiobook library.
     public var hasBooks: Bool { !bookLibraries.isEmpty }
 
     /// Whether the Audiobooks side has anything to show.
-    public var booksEmpty: Bool { continueListening.isEmpty && bookRows.isEmpty && bookLibraries.isEmpty }
+    public var booksEmpty: Bool {
+        continueListening.isEmpty && bookRows.isEmpty && bookLibraries.isEmpty && downloadedBooks.isEmpty
+    }
 
     private unowned let app: AppModel
     private var listener: AnyCancellable?
+    private var downloadsListener: AnyCancellable?
 
     public init(app: AppModel) {
         self.app = app
@@ -77,6 +89,29 @@ public final class ListenModel: ObservableObject {
             guard let self, change.home || change.everything else { return }
             Task { await self.load() }
         }
+        downloadsListener = app.downloads.changed.sink { [weak self] in
+            // Told before the lists change: read once they have.
+            Task { @MainActor in self?.readDownloads() }
+        }
+        readDownloads()
+    }
+
+    /// The audiobooks among the profile's downloads.
+    private func readDownloads() {
+        let books = DownloadRow.rows(app.downloads.entries).filter { $0.entry.kind == .audiobook }
+        if books != downloadedBooks { downloadedBooks = books }
+    }
+
+    /// Searches the audiobooks for `bookQuery` (titles, as the server's search finds them).
+    public func searchBooks() async {
+        let query = bookQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            bookResults = nil
+            return
+        }
+        guard let api = await app.session.api, let found = try? await api.search(query) else { return }
+        guard query == bookQuery.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        bookResults = found.items.filter { $0.kind == .audiobook }.map { Tile($0, shape: .square) }
     }
 
     /// Whether there is anything to show.
@@ -126,8 +161,22 @@ public final class ListenModel: ObservableObject {
             return found
         }
         let all = bookLibraries.flatMap { rows[$0.id] ?? [] }
-        continueListening = Self.continueListening(all).map { Tile($0, shape: .square) }
+        let books = Array(Self.continueListening(all).prefix(Self.rowLimit))
+        continueListening = books.map { BookCard($0, parts: nil) }
         bookRows = all.filter { !$0.key.hasPrefix("continue") && !$0.items.isEmpty }
+        // Each book's parts, for the time it has left.
+        let parts = await withTaskGroup(of: (Int, [ItemSummary]?).self) { group in
+            for book in books {
+                let id = book.id
+                group.addTask {
+                    (id, try? await app.cached(SnapshotKeys.children(id)) { try await $0.children(id) })
+                }
+            }
+            var found: [Int: [ItemSummary]] = [:]
+            for await (id, list) in group { found[id] = list }
+            return found
+        }
+        continueListening = books.map { BookCard($0, parts: parts[$0.id]) }
     }
 
     /// The books part way through in the audiobook libraries' `hubs`,

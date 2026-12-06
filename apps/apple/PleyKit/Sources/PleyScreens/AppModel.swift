@@ -101,8 +101,14 @@ public final class AppModel: ObservableObject, SnapshotCache {
     @Published public private(set) var profilesAtStart = false
     /// Who the app acts as on the open server, when signed in.
     @Published public private(set) var user: User? {
-        didSet { followLanguage() }
+        didSet {
+            followLanguage()
+            readListening()
+        }
     }
+    /// How long the profile listened to audiobooks on this device, by day
+    /// (Listen's Listening Time and Streak).
+    @Published public private(set) var listening = ListeningLog()
     /// The language the app is shown in (docs/APPLE.md, "Languages"): the
     /// account's, else this device's, else the server's, else English. The
     /// apps put `locale` in their root's environment and remake their
@@ -116,7 +122,9 @@ public final class AppModel: ObservableObject, SnapshotCache {
     /// in; `nil`: Automatic, the device's own.
     @Published public private(set) var pickedLanguage: Language?
     /// The server open, by the name it gave.
-    @Published public private(set) var server: ServerEntry?
+    @Published public private(set) var server: ServerEntry? {
+        didSet { readListening() }
+    }
     /// Why the servers or sign-in show by themselves (a sign-in that ended,
     /// the last server not answering at start); the screen clears it.
     @Published public var notice: String?
@@ -823,6 +831,24 @@ public final class AppModel: ObservableObject, SnapshotCache {
     }
 
     /// The books' speed on this device, kept for the next book.
+    /// The listening log of the profile signed in, read again for another profile or server.
+    private func readListening() {
+        guard let user, let origin = server?.origin else {
+            listening = ListeningLog()
+            return
+        }
+        listening = settings.listening(origin: origin, profileId: user.id)
+    }
+
+    /// `ms` of a book heard now, added to the profile's listening.
+    private func addListening(ms: Int) {
+        guard let user, let origin = server?.origin else { return }
+        var log = settings.listening(origin: origin, profileId: user.id)
+        log.add(ms: ms, at: playerSetup.clock.wall())
+        settings.setListening(log, origin: origin, profileId: user.id)
+        listening = log
+    }
+
     public func setBookSpeed(_ speed: Double) {
         music.setSpeed(speed)
         settings.bookSpeed = music.bookSpeed
@@ -845,7 +871,8 @@ public final class AppModel: ObservableObject, SnapshotCache {
             },
             clock: setup.clock, outputs: setup.musicOutputs, random: setup.random, deviceName: setup.deviceName(),
             chapters: { [weak self] id in await self?.partChapters(id) ?? [] },
-            local: { [weak self] in self?.downloads.local })
+            local: { [weak self] in self?.downloads.local },
+            listened: { [weak self] ms in self?.addListening(ms: ms) })
         let music = MusicPlayback(environment: environment)
         music.setSpeed(settings.bookSpeed)
         music.onChange = { [weak self] state in self?.musicChanged(state) }

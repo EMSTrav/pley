@@ -28,6 +28,8 @@ public enum LibrarySort: String, CaseIterable, Hashable, Sendable {
     case lastPlayed = "last_played"
     /// The best file's bitrate (a show's: its episodes' average); tiles then show the file.
     case bitrate
+    /// An audiobook's first author, then its series in order.
+    case author
 
     public var title: String {
         switch self {
@@ -40,6 +42,7 @@ public enum LibrarySort: String, CaseIterable, Hashable, Sendable {
         case .duration: localized("Duration")
         case .lastPlayed: localized("Last played")
         case .bitrate: localized("Bitrate")
+        case .author: localized("Author")
         }
     }
 }
@@ -146,7 +149,7 @@ public struct LibraryParams: Hashable, Sendable {
     public static func sorts(for kind: LibraryKind) -> [LibrarySort] {
         switch kind {
         case .music: [.title, .added, .userRating, .lastPlayed]
-        case .audiobooks: [.title, .year, .added]
+        case .audiobooks: [.title, .author, .year, .added]
         case .shows: [.title, .year, .added, .rating, .userRating, .release, .lastPlayed, .bitrate]
         default: [.title, .year, .added, .rating, .userRating, .release, .duration, .lastPlayed, .bitrate]
         }
@@ -159,7 +162,7 @@ public struct LibraryParams: Hashable, Sendable {
 
     /// Titles A to Z; everything else newest, biggest or best first, as on the web.
     public static func defaultOrder(_ sort: LibrarySort) -> SortOrder {
-        sort == .title ? .ascending : .descending
+        sort == .title || sort == .author ? .ascending : .descending
     }
 
     /// `query` as the web's page reads it: unknown values fall back to the
