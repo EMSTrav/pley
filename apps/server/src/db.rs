@@ -48,6 +48,7 @@ impl Db {
             .connect_with(base.clone())
             .await?;
         backup_before_upgrade(&write, path).await?;
+        forget_test_build_migration(&write).await?;
         MIGRATOR.run(&write).await?;
 
         let readers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(4, 16) as u32;
@@ -94,6 +95,32 @@ async fn backup_before_upgrade(write: &SqlitePool, path: &Path) -> anyhow::Resul
     crate::backup::write_checked(write, &dir, crate::backup::BEFORE_UPGRADE)
         .await
         .context("could not back up the database before upgrading it")?;
+    Ok(())
+}
+
+/// EMSTrav's test builds only. The 0.1.20 and 0.1.21 test builds ran a
+/// migration 70, `0070_artist_pictures` (artists without pictures looked up
+/// again), that never shipped, and 0.1.22 ships another migration 70: sqlx
+/// refuses a database whose migration 70 isn't this build's. That one only
+/// asked for a lookup, long done, so it is forgotten, after the backup
+/// before the upgrade; this build's 70 to 72 then run, and the database is
+/// a release's again.
+async fn forget_test_build_migration(write: &SqlitePool) -> anyhow::Result<()> {
+    let migrated: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sqlx_migrations')",
+    )
+    .fetch_one(write)
+    .await?;
+    if !migrated {
+        return Ok(());
+    }
+    let forgotten = sqlx::query("DELETE FROM _sqlx_migrations WHERE version = 70 AND description = 'artist pictures'")
+        .execute(write)
+        .await?
+        .rows_affected();
+    if forgotten > 0 {
+        tracing::info!("forgot the test build's migration 70 (artist pictures): the release's 70 to 72 run now");
+    }
     Ok(())
 }
 
@@ -493,5 +520,32 @@ mod tests {
             sqlx::query_scalar("SELECT home_position FROM libraries WHERE id = 3").fetch_one(&db.read).await.unwrap();
         assert_eq!(music, Some(0));
         db.close().await;
+    }
+
+    #[tokio::test]
+    async fn the_test_builds_migration_70_is_forgotten_and_the_releases_kept() {
+        let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        // A new database: no table yet, nothing to do.
+        forget_test_build_migration(&pool).await.unwrap();
+        sqlx::query("CREATE TABLE _sqlx_migrations (version BIGINT PRIMARY KEY, description TEXT NOT NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO _sqlx_migrations VALUES (69, 'library walks'), (70, 'artist pictures')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        forget_test_build_migration(&pool).await.unwrap();
+        let versions = |pool: SqlitePool| async move {
+            sqlx::query_scalar::<_, i64>("SELECT version FROM _sqlx_migrations ORDER BY version")
+                .fetch_all(&pool)
+                .await
+                .unwrap()
+        };
+        assert_eq!(versions(pool.clone()).await, vec![69]);
+        // The release's own migration 70 stays.
+        sqlx::query("INSERT INTO _sqlx_migrations VALUES (70, 'library folders')").execute(&pool).await.unwrap();
+        forget_test_build_migration(&pool).await.unwrap();
+        assert_eq!(versions(pool).await, vec![69, 70]);
     }
 }
