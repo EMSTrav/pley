@@ -292,8 +292,9 @@ struct BookPlayerView: View {
         let page = NowPlayingModel(music.state)
         let book = BookPlaying(music.state, positionMs: progress.positionMs)
         VStack(spacing: 0) {
+            // In line with the cover's edge.
             tabs(book)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 24)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
             switch tab {
@@ -314,20 +315,11 @@ struct BookPlayerView: View {
 
     // MARK: The top
 
-    /// Close, then Now Playing and Chapters (with where the book is among them) as pills.
+    /// Now Playing and Chapters (with where the book is among them) as
+    /// pills. The sheet closes with a swipe down (VoiceOver's escape too),
+    /// so there is no Close beside them.
     private func tabs(_ book: BookPlaying) -> some View {
         HStack(spacing: 8) {
-            if let close {
-                Button(action: close) {
-                    Image(systemName: "chevron.down")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 36, height: 36)
-                        .background(.quaternary, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
-                .accessibilityIdentifier("music.nowPlaying.done")
-            }
             pill(selected: tab == .player) { tab = .player } label: {
                 Label("Now Playing", systemImage: "play.circle.fill")
             }
