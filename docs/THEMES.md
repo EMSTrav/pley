@@ -116,8 +116,9 @@ draws:
 | Roku | Settings → Appearance | All, as one picture under the pages, and Sunshine's rainbow on the open rail | [ROKU.md](ROKU.md) |
 | iPhone, iPad, Mac | Settings → Appearance (the Mac's Settings window, its Appearance tab) | The glows; not Sunshine's rainbow | [APPLE.md](APPLE.md) |
 | Apple TV | Settings → Appearance | The glows | [APPLE.md](APPLE.md) |
+| Kodi | Appearance, in the profile's menu and the add-on's settings; Kodi's own lists, player and dialogs keep its skin's look | All, as one picture under the pages, and Sunshine's rainbow on the open rail | [KODI.md](KODI.md) |
 
-Kodi draws Midnight and offers no themes (its doc's Known limits). The window an Android device draws before Pley starts is Midnight's, and the
+The window an Android device draws before Pley starts is Midnight's, and the
 Mac's Dock keeps Pley's own icon.
 
 ## Accents
