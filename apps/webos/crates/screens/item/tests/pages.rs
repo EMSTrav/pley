@@ -282,9 +282,15 @@ fn a_shows_play_plays_its_next_episode() {
 fn a_shows_shuffle_plays_its_episodes_in_a_random_order_each_once() {
     let mut app = TestApp::start();
     open_show(&mut app);
-    // After Resume, From start and Watched, as on Android TV.
-    app.press(Key::Right);
-    app.press(Key::Right);
+    // Right after Watched, as on Android TV.
+    let watched = app.id(&["buttons", "watched"]);
+    for _ in 0..6 {
+        if app.focused() == Some(watched) {
+            break;
+        }
+        app.press(Key::Right);
+    }
+    assert_eq!(app.focused(), Some(watched));
     app.press(Key::Right);
     assert_eq!(app.focused(), Some(app.id(&["buttons", "shuffle"])));
     assert!(app.until(|a| a.shows("Shuffle")), "its label shows with focus");
