@@ -956,10 +956,13 @@ public final class AppModel: ObservableObject, SnapshotCache {
     }
 
     private func musicInfo(_ state: MusicState) -> NowPlayingInfo {
-        let window = Self.nowPlayingWindow(state, positionMs: music.positionMs)
+        // A book's place as its state was made from: just after a seek the
+        // output may still say where it was.
+        let at = state.isBook ? music.progress.positionMs : music.positionMs
+        let window = Self.nowPlayingWindow(state, positionMs: at)
         var info = NowPlayingInfo(title: window.title ?? state.track?.title ?? "", artist: state.artist,
                                   album: state.album, durationMs: window.durationMs,
-                                  elapsedMs: max(music.positionMs - window.startMs, 0),
+                                  elapsedMs: max(at - window.startMs, 0),
                                   rate: state.playing ? state.speed : 0, kind: .audio,
                                   artwork: picture(state.artPath), artworkPath: state.artPath)
         info.defaultRate = state.speed
