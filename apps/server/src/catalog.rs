@@ -1974,8 +1974,6 @@ pub async fn in_watchlist(db: &Db, user_id: i64, item_id: i64) -> sqlx::Result<b
         .await
 }
 
-/// The episode, track or audiobook part following `item` (crossing season
-/// and disc boundaries).
 /// The episodes of show or season `parent` that `user_id` may see and that
 /// have a file to play, in the show's order: all of a season's, and a
 /// show's without its Specials (season 0), as Plex shuffles a show. A
@@ -1998,6 +1996,8 @@ pub async fn playable_episodes(db: &Db, user_id: i64, parent: &ItemRow) -> sqlx:
     .await
 }
 
+/// The episode, track or audiobook part following `item` (crossing season
+/// and disc boundaries).
 pub async fn next_item(db: &Db, item: &ItemRow) -> sqlx::Result<Option<i64>> {
     match item.kind.as_str() {
         "episode" => {

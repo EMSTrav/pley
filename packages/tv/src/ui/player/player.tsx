@@ -617,8 +617,8 @@ export function PlayerView(p: { controller: PlaybackController; host: { current:
  * with a 20 px glyph (Play/Pause 44 and 26; the transport's 24), the glyph
  * alone until focused, its label 8 under it while focused. `bare`, the label
  * is only heard: a star says it all, and so do Previous, Play/Pause and Next.
+ * `on`: a setting it turns on and off is on (Shuffle), its glyph in the accent.
  */
-/** `on`: a setting it turns on and off is on (Shuffle), its glyph in the accent. */
 export function PlayerButton(p: { fid: string; icon: IconName; label: string; big?: boolean; bare?: boolean; on?: boolean; iconSize?: number; onSelect: () => void }) {
   return (
     <div class={`pbtn-box${p.big ? " big" : ""}`}>
