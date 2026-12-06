@@ -106,7 +106,7 @@ import Testing
         state.chapters = [Chapter(startMs: 0, endMs: 0, title: "Opening"), Chapter(startMs: 600_000, endMs: 0)]
         let playing = BookPlaying(state, positionMs: 900_000)
         #expect(playing.title == "Chapter 2")
-        #expect(playing.place == "Chapter 2 of 2")
+        #expect(playing.place == "Chapter 2 of 2" && playing.count == "2 of 2")
         #expect(playing.startMs == 600_000 && playing.durationMs == 3_000_000)
         // 45 min left in this part and 30 in the next, at 1.5 times: 50 minutes.
         #expect(playing.bookLeft == "50 min left")
@@ -120,7 +120,8 @@ import Testing
 
         state.chapters = []
         let parts = BookPlaying(state, positionMs: 0)
-        #expect(parts.title == "One" && parts.place == "Part 1 of 2" && parts.durationMs == 3_600_000)
+        #expect(parts.title == "One" && parts.place == "Part 1 of 2" && parts.count == "1 of 2")
+        #expect(parts.durationMs == 3_600_000)
         #expect(!parts.entriesAreChapters && parts.entries.count == 2)
         #expect(BookWords.speedLabel(1.25) == "1.25×" && BookWords.speedLabel(2) == "2×")
     }

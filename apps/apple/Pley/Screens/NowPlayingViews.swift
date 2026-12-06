@@ -195,14 +195,11 @@ struct NowPlayingView: View {
         let page = NowPlayingModel(music.state)
         Group {
             if music.state.active {
-                ScrollView {
-                    if page.isBook {
-                        BookPlayerView(app: app, close: close)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 16)
-                            .frame(maxWidth: 640)
-                            .frame(maxWidth: .infinity)
-                    } else {
+                if page.isBook {
+                    // A book's player has its own top: close, Now Playing and Chapters.
+                    BookPlayerView(app: app, close: close)
+                } else {
+                    ScrollView {
                         VStack(spacing: 20) {
                             art(page)
                             heading(page)
@@ -226,8 +223,9 @@ struct NowPlayingView: View {
         .navigationTitle("Now Playing")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(page.isBook ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
-            if let close {
+            if let close, !page.isBook {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done", action: close).accessibilityIdentifier("music.nowPlaying.done")
                 }

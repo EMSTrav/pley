@@ -1233,6 +1233,35 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "comment" : "The audiobook player's Chapters button: the chapter (or part) playing among them, \"40 of 58\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
     "%lld parts" : {
       "comment" : "An audiobook's count of parts (its files).",
       "localizations" : {

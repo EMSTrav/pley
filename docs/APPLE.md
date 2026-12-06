@@ -1406,11 +1406,16 @@ and **Forward 30** seconds stay within the part. **Speed** is 0.75× to
 is kept on the device for every book (`books.speed`), and music always
 plays at 1×. There is no sleep timer, as on the other apps.
 
-**Now Playing** for a book has its cover, the chapter (or the part, with
-no chapters), the book's title, opening its page, the writers, "Chapter 4
-of 22", a scrubber across the chapter with the book's time left at the
-speed, Previous chapter, Back 15, Play/Pause, Forward 30, Next chapter,
-Speed, Chapters (or Parts), a list where choosing one goes there, and
+**Now Playing** for a book has, at its top, Close (the sheet also
+closes with a swipe down) and two pills: **Now Playing** and
+**Chapters** (or Parts) with where the book is among them ("40 of 58"),
+whose list takes the player's place, the one playing marked and in view;
+choosing one goes there and back to the player. The player has the
+cover, the book's title and "By" its writers with a More menu (Go to the
+page), the chapter's name (or the part's) over a slim bar across it that
+a drag moves along, the time played and left in it with the book's time
+left at the speed between, Previous chapter, Back 15, Play/Pause,
+Forward 30 and Next chapter, then a bar with Speed, the book's page and
 AirPlay. The mini player has Back 15, Play/Pause and Forward 30. On the
 lock screen and in Control Center, the title is the chapter, the
 scrubber the chapter's, and the skip buttons say 15 and 30.

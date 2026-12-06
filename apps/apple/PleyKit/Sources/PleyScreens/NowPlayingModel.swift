@@ -112,6 +112,8 @@ public struct BookPlaying: Equatable, Sendable {
     public let title: String
     /// "Chapter 3 of 12", "Part 2 of 5"; empty for a book of one part without chapters.
     public let place: String
+    /// "40 of 58": the chapter (or part) playing among them, beside Chapters; empty as `place` is.
+    public let count: String
     /// The scrubber's span in the part: the chapter, else the whole part.
     public let startMs: Int
     public let durationMs: Int
@@ -130,10 +132,13 @@ public struct BookPlaying: Equatable, Sendable {
         durationMs = window.durationMs
         if let at {
             place = localized("Chapter \(at + 1) of \(state.chapters.count)")
+            count = localized("\(at + 1) of \(state.chapters.count)")
         } else if state.queue.count > 1 {
             place = BookWords.partOf(state.index, state.queue.count)
+            count = localized("\(state.index + 1) of \(state.queue.count)")
         } else {
             place = ""
+            count = ""
         }
         let after = state.queue.indices.contains(state.index + 1)
             ? state.queue[(state.index + 1)...].reduce(0) { $0 + ($1.durationMs ?? 0) } : 0
