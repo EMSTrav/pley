@@ -1406,8 +1406,8 @@ and **Forward 30** seconds stay within the part. **Speed** is 0.75× to
 is kept on the device for every book (`books.speed`), and music always
 plays at 1×. There is no sleep timer, as on the other apps.
 
-**Now Playing** for a book has, at its top, Close (the sheet also
-closes with a swipe down) and two pills: **Now Playing** and
+**Now Playing** for a book, a sheet that closes with a swipe down
+(VoiceOver's escape too), has at its top two pills: **Now Playing** and
 **Chapters** (or Parts) with where the book is among them ("40 of 58"),
 whose list takes the player's place, the one playing marked and in view;
 choosing one goes there and back to the player. The player has the
