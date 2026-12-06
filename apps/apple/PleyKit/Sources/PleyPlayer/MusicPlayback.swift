@@ -71,6 +71,10 @@ public struct MusicState: Equatable, Sendable {
     public var chapters: [Chapter] = []
     /// What it plays at: a book's speed, else 1.
     public var speed: Double = 1
+    /// The chapter playing, by its place in `chapters`; `nil` without
+    /// chapters. Crossing into the next one changes the state, so the
+    /// system's Now Playing shows it.
+    public var chapter: Int?
 
     public init() {}
 
@@ -112,6 +116,7 @@ public struct MusicState: Equatable, Sendable {
         a.track == b.track && a.durationMs == b.durationMs && a.playing == b.playing && a.loading == b.loading
             && a.ended == b.ended && a.error == b.error && a.queue == b.queue && a.index == b.index
             && a.shuffle == b.shuffle && a.book == b.book && a.chapters == b.chapters && a.speed == b.speed
+            && a.chapter == b.chapter
     }
 }
 
@@ -277,6 +282,16 @@ public final class MusicPlayback: ObservableObject {
     /// Whether anything is queued.
     public var active: Bool { !queue.isEmpty }
     /// The session of the track playing, by id, for the server's events.
+    /// The output's place moved to `ms` (twice a second while it plays):
+    /// the state follows when the media's length is learned, or when the
+    /// place crosses into another chapter.
+    func timeChanged(_ ms: Int, durationMs duration: Int) {
+        guard !ended else { return }
+        progress.positionMs = ms
+        let crossed = book != nil && !chapters.isEmpty && MusicState.chapter(chapters, at: ms) != state.chapter
+        if crossed || (duration > 0 && duration != state.durationMs) { publish() }
+    }
+
     public var sessionId: String? { session?.id }
 
     /// Where the track is now.
@@ -385,6 +400,8 @@ public final class MusicPlayback: ObservableObject {
         let target = max(positionMs, 0)
         out?.seek(toMs: target)
         progress.positionMs = target
+        // Into another chapter: the state, and the system's Now Playing, follow.
+        if book != nil { publish() }
     }
 
     /// Plays the queue's track at `position`.
@@ -550,10 +567,7 @@ public final class MusicPlayback: ObservableObject {
         made.setSpeed(book == nil ? 1 : bookSpeed)
         if let avOutput = made as? AVMusicOutput {
             avOutput.onTime = { [weak self] ms in
-                guard let self, !self.ended else { return }
-                self.progress.positionMs = ms
-                let duration = avOutput.durationMs
-                if duration > 0, duration != self.state.durationMs { self.publish() }
+                self?.timeChanged(ms, durationMs: avOutput.durationMs)
             }
         }
         let events = made.events
@@ -761,6 +775,7 @@ public final class MusicPlayback: ObservableObject {
         next.book = book
         next.chapters = chapters
         next.speed = book == nil ? 1 : bookSpeed
+        next.chapter = book == nil ? nil : MusicState.chapter(chapters, at: progress.positionMs)
         let media = out?.durationMs ?? 0
         next.durationMs = media > 0 ? media : progress.durationMs > 0 ? progress.durationMs : queue.current?.durationMs ?? 0
         if progress.durationMs != next.durationMs { progress.durationMs = next.durationMs }

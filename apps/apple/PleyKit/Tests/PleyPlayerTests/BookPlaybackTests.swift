@@ -157,6 +157,28 @@ struct BookPlaybackTests {
         #expect(rig.music.state.track?.id == rig.parts[0].id)
     }
 
+    @Test func crossingIntoTheNextChapterChangesTheState() async throws {
+        let rig = try await BookRig()
+        defer { rig.server.stop() }
+        var changes: [MusicState] = []
+        rig.music.onChange = { changes.append($0) }
+        rig.music.play(book: rig.book, parts: rig.parts)
+        try await rig.playing(loads: 1)
+        try await until("the chapters") { rig.music.state.chapters.count == 3 }
+        #expect(rig.music.state.chapter == 0)
+        // Within a chapter, the time alone moves: the state stays.
+        let before = changes.count
+        rig.music.timeChanged(5_000, durationMs: 0)
+        #expect(changes.count == before)
+        // Into the next one, the state follows, and with it the system's Now Playing.
+        rig.music.timeChanged(10_500, durationMs: 0)
+        #expect(rig.music.state.chapter == 1)
+        #expect(changes.count == before + 1 && changes.last?.chapter == 1)
+        // A seek to another chapter does too.
+        rig.music.seek(toMs: 25_000)
+        #expect(rig.music.state.chapter == 2)
+    }
+
     @Test func skipsGoBack15AndForward30WithinThePart() async throws {
         let rig = try await BookRig()
         defer { rig.server.stop() }
