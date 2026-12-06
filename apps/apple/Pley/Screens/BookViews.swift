@@ -292,7 +292,7 @@ struct BookPlayerView: View {
         let page = NowPlayingModel(music.state)
         let book = BookPlaying(music.state, positionMs: progress.positionMs)
         VStack(spacing: 0) {
-            // In line with the cover's edge.
+            // Centered over the cover.
             tabs(book)
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
@@ -340,9 +340,9 @@ struct BookPlayerView: View {
                 }
                 .accessibilityIdentifier("book.chapters")
             }
-            Spacer(minLength: 0)
         }
         .font(.subheadline.weight(.semibold))
+        .frame(maxWidth: .infinity)
     }
 
     private func pill<Content: View>(selected: Bool, action: @escaping () -> Void,
