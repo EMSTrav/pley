@@ -260,16 +260,16 @@ sub test_content_show_details_offer_its_next_episode_and_episodes()
     tkEqual(detail.more, [{ label: "Rate", action: "rate" }, { label: "Add to playlist", action: "playlist" }])
 end sub
 
-' Shuffle comes after its next episode, once the show has more than one.
+' Shuffle comes after Watched, as on Android TV, once the show has more
+' than one episode.
 sub test_content_show_details_offer_shuffle_for_more_than_one_episode()
     show = ParseJson("{""id"":99,""kind"":""show"",""title"":""Severance"",""child_count"":2,""leaf_count"":19,""user_state"":{""position_ms"":0,""watched"":false,""play_count"":0},""files"":[],""in_watchlist"":false}")
     detail = contentDetail(show, contentTestServer(), contentTestEpisode())
-    tkEqual(detail.buttons, ["Play S1 E1", "Shuffle", "Episodes", "Mark as watched", "Add to My List", "More…"])
-    tkEqual(detail.actions, ["playNext", "shuffle", "episodes", "watched", "listAdd", "more"])
-    tkEqual(contentDetailChips(detail.buttons, detail.actions)[1], { label: "", icon: "shuffle", name: "Shuffle", width: 0 })
-    tkEqual(contentDetail(show, contentTestServer()).actions[0], "shuffle", "nothing next: Shuffle first")
+    tkEqual(detail.buttons, ["Play S1 E1", "Episodes", "Mark as watched", "Shuffle", "Add to My List", "More…"])
+    tkEqual(detail.actions, ["playNext", "episodes", "watched", "shuffle", "listAdd", "more"])
+    tkEqual(contentDetailChips(detail.buttons, detail.actions)[3], { label: "", icon: "shuffle", name: "Shuffle", width: 0 })
     show.leaf_count = 1
-    tkEqual(contentDetail(show, contentTestServer()).actions[0], "episodes", "one episode: nothing to shuffle")
+    tkEqual(contentDetail(show, contentTestServer()).actions, ["episodes", "watched", "listAdd", "more"], "one episode: nothing to shuffle")
 end sub
 
 sub test_content_episode_details_name_show_and_episode()

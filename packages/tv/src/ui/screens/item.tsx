@@ -832,7 +832,6 @@ function ItemHero(p: {
           </F>
         </div>
         {p.resume && <Round label={t("browse.actions.fromStart")} icon="rotate-ccw" fid="fromStart" onFocus={focus} onSelect={() => p.onPlay(true)} />}
-        {p.onShuffle && <Round label={t("browse.actions.shuffle")} icon="shuffle" fid="shuffle" onFocus={focus} onSelect={p.onShuffle} />}
         {p.onRequestMore && <Round label={t("browse.item.requestMore")} icon="plus" fid="requestMore" onFocus={focus} onSelect={p.onRequestMore} />}
         <Round
           label={p.watched ? t("browse.actions.markUnwatched") : t("browse.actions.markWatched")}
@@ -842,6 +841,8 @@ function ItemHero(p: {
           onFocus={focus}
           onSelect={p.onWatched}
         />
+        {/* After Watched, as on Android TV. */}
+        {p.onShuffle && <Round label={t("browse.actions.shuffle")} icon="shuffle" fid="shuffle" onFocus={focus} onSelect={p.onShuffle} />}
         {p.hasTracks && <Round label={t("browse.item.audioSubtitles")} icon="captions" fid="tracks" onFocus={focus} onSelect={p.onTracks} />}
         {listable && (
           <Round label={p.inList ? t("browse.actions.inMyList") : t("browse.actions.addToMyList")} icon={p.inList ? "bookmark-check" : "bookmark-plus"} fid="myList" onFocus={focus} onSelect={p.onMyList} />

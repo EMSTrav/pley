@@ -172,8 +172,8 @@ it, for the native app too.
 
 ### Shuffle
 
-A show's or a season's page with more than one episode has Shuffle beside
-Play: its episodes in a random order (a show's without its Specials, as
+A show's or a season's page with more than one episode has Shuffle after
+Watched, as on Android TV: its episodes in a random order (a show's without its Specials, as
 the server picks them, `GET /api/items/{id}/episodes?shuffle=true`), played
 as a queue, each once. Up Next, autoplay and Next follow that order, and
 after the last episode the player closes. While an episode of a show plays,

@@ -379,8 +379,8 @@ behind it.
     title's column (but one column at the accessibility text sizes), and
     the rows across below.
   - **Apple TV**: the backdrop fills the screen behind the title, its
-    facts, summary and a row of buttons (Play, From start, Shuffle,
-    Watched, My List, Trailer, the rating, the version, Audio and
+    facts, summary and a row of buttons (Play, From start, Watched,
+    Shuffle, My List, Trailer, the rating, the version, Audio and
     Subtitles, More);
     below come the seasons as a row of buttons (and Open Season), the
     episodes as a row of cards, then extras, cast, More Like This, and

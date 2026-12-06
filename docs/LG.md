@@ -136,7 +136,7 @@ on LG:
   it, and a countdown that starts again takes it back at once. The button
   keeps the width it has at 10 as the count shortens. With Reduce motion
   it reads "Next in 7" and the sweep steps once a second.
-- **Shuffle** is on a show's and a season's page, beside Play, when they
+- **Shuffle** is on a show's and a season's page, after Watched, when they
   have more than one episode: it plays their episodes in the server's
   random order (`GET /api/items/{id}/episodes?shuffle=true`, a show's
   without its Specials), each once, Up Next and Next following that order,

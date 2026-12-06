@@ -2,7 +2,7 @@
 //! `TvEpisodes.kt`, `TvDetails.kt`, `TvMediaInfo.kt`, `TvPanels.kt`; the TV app's `item.tsx`).
 //!
 //! Over the title's backdrop: the hero (x 96, y 52: the title, its line, the metadata, the summary,
-//! the credits, and the buttons Play or Resume, From start, Shuffle, watched, Audio and subtitles,
+//! the credits, and the buttons Play or Resume, From start, watched, Shuffle, Audio and subtitles,
 //! My List, Trailer, Add to playlist, More), then the season tabs and episodes, the extras, cast
 //! and related rows, and the details with the versions and media info. The page moves so the
 //! focused part sits on its line (tabs at 218, episodes at 272, other rows' headers and the details
@@ -1397,9 +1397,6 @@ fn draw_hero(
         {
             out.push(Intent::Play { from_start: true });
         }
-        if m.shuffle && round(ui, "shuffle", Icon::Shuffle, t!("item.hero.shuffle")) {
-            out.push(Intent::Shuffle);
-        }
         if let Some((kind, tmdb_id)) = m.ask_more
             && round(ui, "request-more", Icon::Plus, t!("item.hero.requestMoreSeasons"))
         {
@@ -1412,6 +1409,10 @@ fn draw_hero(
         };
         if round(ui, "watched", icon, label) {
             out.push(Intent::ToggleWatched);
+        }
+        // After Watched, as on Android TV.
+        if m.shuffle && round(ui, "shuffle", Icon::Shuffle, t!("item.hero.shuffle")) {
+            out.push(Intent::Shuffle);
         }
         if m.tracks.is_some() && round(ui, "tracks", Icon::Captions, t!("item.hero.tracks")) {
             out.push(Intent::Open(Panel::Tracks));

@@ -184,18 +184,19 @@ public static class ItemText
     };
 
     /// <summary>
-    /// The hero's buttons, in order: Resume or Play, From start, Shuffle, Watched, Audio and
-    /// subtitles, My List, Trailer, Add to playlist, More; each only where it applies.
+    /// The hero's buttons, in order: Resume or Play, From start, Watched, Shuffle, Audio and
+    /// subtitles, My List, Trailer, Add to playlist, More; each only where it applies, as on
+    /// Android TV.
     /// </summary>
     public static IReadOnlyList<HeroButton> Buttons(ItemPage page)
     {
         var unavailable = page.Primary.Kind == PrimaryKind.Unavailable;
         var buttons = new List<HeroButton> { new HeroButton(HeroButtonKind.Primary, PrimaryLabel(page.Primary), unavailable ? null : "play", !unavailable) };
         if (page.FromStart) buttons.Add(new HeroButton(HeroButtonKind.FromStart, FromStart, "rotate-ccw"));
-        if (page.Shuffle) buttons.Add(new HeroButton(HeroButtonKind.Shuffle, Shuffle, "shuffle"));
         buttons.Add(page.Watched
             ? new HeroButton(HeroButtonKind.Watched, MarkUnwatched, "eye-off")
             : new HeroButton(HeroButtonKind.Watched, MarkWatched, "circle-check"));
+        if (page.Shuffle) buttons.Add(new HeroButton(HeroButtonKind.Shuffle, Shuffle, "shuffle"));
         if (page.Tracks != null) buttons.Add(new HeroButton(HeroButtonKind.Tracks, Tracks, "captions"));
         if (page.MyList is { } inList)
             buttons.Add(inList ? new HeroButton(HeroButtonKind.MyList, InMyList, "bookmark-check") : new HeroButton(HeroButtonKind.MyList, AddToMyList, "bookmark-plus"));

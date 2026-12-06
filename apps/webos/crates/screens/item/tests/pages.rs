@@ -282,7 +282,8 @@ fn a_shows_play_plays_its_next_episode() {
 fn a_shows_shuffle_plays_its_episodes_in_a_random_order_each_once() {
     let mut app = TestApp::start();
     open_show(&mut app);
-    // Beside Resume and From start.
+    // After Resume, From start and Watched, as on Android TV.
+    app.press(Key::Right);
     app.press(Key::Right);
     app.press(Key::Right);
     assert_eq!(app.focused(), Some(app.id(&["buttons", "shuffle"])));

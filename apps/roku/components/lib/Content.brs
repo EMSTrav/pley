@@ -513,11 +513,6 @@ function contentDetail(detail as object, server as string, onDeck = invalid as d
             end if
             actions.Push("playNext")
         end if
-        ' Its episodes in a random order, once it has more than one.
-        if httpNumber(detail.leaf_count, 0) > 1
-            buttons.Push(t("titles.actions.shuffle"))
-            actions.Push("shuffle")
-        end if
         buttons.Push(t("browse.title.episodes"))
         actions.Push("episodes")
     else if not contentPlayable(kind)
@@ -540,6 +535,12 @@ function contentDetail(detail as object, server as string, onDeck = invalid as d
             buttons.Push(t("browse.title.markWatched"))
             actions.Push("watched")
         end if
+    end if
+    ' A show's episodes in a random order, once it has more than one: after
+    ' Watched, as on Android TV.
+    if kind = "show" and httpNumber(detail.leaf_count, 0) > 1
+        buttons.Push(t("titles.actions.shuffle"))
+        actions.Push("shuffle")
     end if
     if (kind = "movie" or kind = "episode") and contentHasTracks(detail)
         buttons.Push(t("browse.title.tracks"))

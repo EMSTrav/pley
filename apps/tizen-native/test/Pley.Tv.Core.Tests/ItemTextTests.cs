@@ -37,10 +37,10 @@ public class ItemTextTests
     }
 
     [Fact]
-    public void A_show_or_a_season_of_more_than_one_episode_offers_Shuffle_after_From_start()
+    public void A_show_or_a_season_of_more_than_one_episode_offers_Shuffle_after_Watched()
     {
         var kinds = ItemText.Buttons(Page(new ItemDetail { Id = 10, LibraryId = 2, Kind = "show", Title = "Driftline", LeafCount = 6 })).Select(b => b.Kind).ToList();
-        Assert.Equal(kinds.IndexOf(HeroButtonKind.Watched) - 1, kinds.IndexOf(HeroButtonKind.Shuffle));
+        Assert.Equal(kinds.IndexOf(HeroButtonKind.Watched) + 1, kinds.IndexOf(HeroButtonKind.Shuffle));
         Assert.Equal("Shuffle", ItemText.Buttons(Page(new ItemDetail { Id = 11, LibraryId = 2, Kind = "season", Title = "Season 1", LeafCount = 2 })).Single(b => b.Kind == HeroButtonKind.Shuffle).Label);
         Assert.DoesNotContain(ItemText.Buttons(Page(new ItemDetail { Id = 12, LibraryId = 2, Kind = "season", Title = "Season 2", LeafCount = 1 })), b => b.Kind == HeroButtonKind.Shuffle);
         Assert.DoesNotContain(ItemText.Buttons(Page(Movie())), b => b.Kind == HeroButtonKind.Shuffle);

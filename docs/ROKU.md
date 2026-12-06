@@ -149,8 +149,8 @@ the quality in boxes, how long is left of a title begun ("40 min left"),
 then its buttons in a row, Play (or Resume) a pill, then round icons
 named while focused: Play from start,
 Mark as watched, Audio and subtitles, My List, Trailer (where its extras
-have one: it plays from its start) and More…. A show's Play (its next
-episode) is followed by Shuffle once it has more than one episode: its
+have one: it plays from its start) and More…. A show's Mark as watched
+is followed by Shuffle once it has more than one episode: its
 episodes in a random order, each once and without its Specials
 (`GET /api/items/{id}/episodes?shuffle=true`), one after the other in the
 player, Up Next and Next going by that order, and back to the page after
