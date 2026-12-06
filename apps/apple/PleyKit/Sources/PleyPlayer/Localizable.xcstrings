@@ -1603,6 +1603,12 @@
     "Shuffle is now off. Episodes will play in order." : {
       "comment" : "Said over the picture as Shuffle is turned off in the player.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zufallswiedergabe ist aus. Die Folgen laufen der Reihe nach."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1638,6 +1644,12 @@
     "Shuffle is now on. Episodes will play in a random order." : {
       "comment" : "Said over the picture as Shuffle is turned on in the player.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zufallswiedergabe ist an. Die Folgen laufen in zufälliger Reihenfolge."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2288,6 +2300,12 @@
     "This show has no other episodes to shuffle." : {
       "comment" : "Said over the picture when Shuffle is turned on for a show with only the episode playing.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Serie hat keine weiteren Folgen für die Zufallswiedergabe."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
