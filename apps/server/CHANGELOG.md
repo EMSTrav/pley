@@ -11,24 +11,18 @@ describes how they are made.
 
 ### Added
 
-- `.strm` files can point to a local media file path as well as an `http` or `https` address.
-- Polish (`pl`) for the server's own words and the web app: hub titles, why
-  a request couldn't be sent, and every page. Pick it on your Account page or
-  in Settings → General, or let Pley follow your device's language.
-- Season folders named in Polish (`Sezon 01`) are read as seasons.
-- Artists get a picture and background from fanart.tv, with a free
-  personal key in Settings → Server → Metadata. Pictures in an artist's
-  folder win.
 - Shows and seasons have a Shuffle button, which plays their episodes in a
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
   with the next episodes in order.
-- A show's and a season's page in the web app have Play from the beginning,
-  which plays their first episode from its start, and an episode's page
-  always has it too.
+- A show's and a season's page in the web app have Play from the
+  beginning, which plays their first episode from its start, and an
+  episode's page always has it too.
 
 ### Changed
 
+- A transcode that Rockchip's chip encodes and the CPU decodes says why on
+  the Dashboard and in Playback details.
 - In the web app, the buttons beside Play, on a title's, a playlist's or a
   collection's page, are square icons, each named in a tip on hover; a
   title's come in this order: from the beginning, My List, Watched,
@@ -38,25 +32,56 @@ describes how they are made.
 - The web player shows how a video plays at the top right, as the other
   apps do. Its details color the way as the badge does and add this
   device's side: the picture, dropped frames and the display.
-- The web player's controls are laid out as YouTube's: Play/Pause, the volume,
-  the time and the chapter playing on the left; Next, Play from the
-  beginning, Shuffle, Chapters, Settings and Fullscreen on the right, each
-  named in a tip. Next plays what comes next, or goes to the next chapter,
-  and is off at the end. Play from the beginning plays, paused or not.
-  While Shuffle is on, Up Next says so.
+- The web player's controls are laid out as YouTube's: Play/Pause, the
+  volume, the time and the chapter playing on the left; Next, Play from
+  the beginning, Shuffle, Chapters, Settings and Fullscreen on the right,
+  each named in a tip. Next plays what comes next, or goes to the next
+  chapter, and is off at the end. Play from the beginning plays, paused
+  or not. While Shuffle is on, Up Next says so.
 - The web player says what changes as it plays (Shuffle, the speed,
-  subtitles, what a remote did, what failed) over the picture, at the top,
-  not in the corner over its controls. Its menus open over Up Next, and
-  the shade behind its controls fades more softly into the picture.
+  subtitles, what a remote did, what failed) over the picture, at the
+  top, not in the corner over its controls. Its menus open over Up Next,
+  and the shade behind its controls fades more softly into the picture.
 
 ### Fixed
 
-- Movies and shows deleted from a library folder, leaving it empty, leave the library and Continue Watching at the next scan.
+- On Rockchip boards whose RGA device has a group of its own, Docker's
+  `setup.sh` gives Pley that group, so video decodes on the chip.
+- Rockchip boards decode video on the chip whenever their start-up tests
+  show it can, testing with 720p video.
+- Rockchip's start-up tests run again once Pley is given the chip's
+  devices, and a test that fails by chance is retried.
+- The TV on a show's placeholder picture has its antenna standing on the
+  screen, not floating just above it.
+
+## [0.1.22] - 2026-12-04
+
+### Added
+
+- `.strm` files can point to a local media file path as well as an `http`
+  or `https` address.
+- Pley is in Polish: the web app and the server's own words, such as
+  Home's rows. Pick it on your Account page or in Settings → General, or
+  let Pley follow your device's language.
+- Season folders named in Polish (`Sezon 01`) are read as seasons. For a
+  library scanned before, use Force full rescan in Settings → Libraries.
+- Artists get a picture and background from fanart.tv, with a free
+  personal key in Settings → Server → Metadata. Pictures in an artist's
+  folder win.
+
+On Samsung TVs:
+
+- The server log says why the TV asked again for something it failed to
+  play, and the error its player gave.
+
+### Fixed
+
+- Movies and shows deleted from a library folder, leaving it empty, leave
+  the library and Continue Watching at the next scan, except on Windows
+  outside Docker.
 - A movie's NFO file written as an episode's (`<episodedetails>`), as some
   tools write for every video, gives the movie its title, summary, date
   and other details, from the next scan.
-- The TV on a show's placeholder picture has its antenna standing on the
-  screen, not floating just above it.
 
 ## [0.1.21] - 2026-12-03
 
@@ -1483,7 +1508,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-03...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-04...HEAD
+[0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-04
 [0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28

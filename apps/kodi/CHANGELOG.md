@@ -10,6 +10,24 @@ describes how they are made.
 
 ### Added
 
+- Shuffle on a show's or a season's page, and in its context menu in
+  Kodi's lists, plays its episodes in a random order, each once, and so
+  does a show or a season cast to Kodi shuffled.
+
+### Changed
+
+- An episode in a playlist cast to Kodi goes on to the playlist's next
+  title, without Up Next offering the show's next episode.
+
+### Fixed
+
+- The TV on a show's placeholder picture has its antenna standing on the
+  screen, not floating just above it.
+
+## [0.1.15] - 2026-12-04
+
+### Added
+
 - Themes: Appearance, in your profile's menu and in the add-on's settings
   (Screens), picks one of the nine themes and an accent over it, kept for
   each profile on this Kodi, as on the other TVs.
@@ -21,9 +39,6 @@ describes how they are made.
 - The add-on is in Polish too, in your profile's language or the one
   chosen in Screens → Language, with dates, numbers and counts written the
   Polish way.
-- Shuffle on a show's or a season's page, and in its context menu in
-  Kodi's lists, plays its episodes in a random order, each once, and so
-  does a show or a season cast to Kodi shuffled.
 
 ### Changed
 
@@ -31,20 +46,14 @@ describes how they are made.
   on "Who's watching?", with its initial.
 - Home opens on its rows, as on Android TV. Settings → Screens → Home
   banner puts a banner of featured titles over them: the newest movies and
-  shows you haven't watched, with a top rated one every third, each saying
-  why it is there. It turns to the next title every 9 seconds, with a dash
-  for each at the top right that Up reaches and Left and Right turn.
+  shows you haven't watched, with a top rated one every third.
 - The hero puts a movie or a show on My List, as on the other TV apps,
   where it offered Mark as watched.
-- An episode in a playlist cast to Kodi goes on to the playlist's next
-  title, without Up Next offering the show's next episode.
 
 ### Fixed
 
 - A track sent to Kodi from another device with a place to start at
-  starts there, where it started from its beginning.
-- The TV on a show's placeholder picture has its antenna standing on the
-  screen, not floating just above it.
+  starts there.
 
 ## [0.1.14] - 2026-11-28
 
@@ -347,7 +356,8 @@ describes how they are made.
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-11-28...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-04...HEAD
+[0.1.15]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-04
 [0.1.14]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
 [0.1.13]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-27
 [0.1.12]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-24

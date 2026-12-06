@@ -10,8 +10,6 @@ describes how they are made.
 
 ### Added
 
-- Pley is also in Polish, picked with the globe or under Settings →
-  Profile → Language.
 - Shuffle on a show's or a season's page plays its episodes in a random
   order, each once, and Shuffle in the player's controls turns it on or
   off as an episode plays. A show or season sent from your phone with
@@ -21,6 +19,18 @@ describes how they are made.
 
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
+
+## [0.1.20] - 2026-12-04
+
+### Added
+
+- Pley is also in Polish, picked with the globe or under Settings →
+  Profile → Language.
+
+### Fixed
+
+- A video the TV's player refuses once is played as it is again, with its
+  own audio, before the server converts it.
 
 ## [0.1.19] - 2026-12-03
 
@@ -299,7 +309,8 @@ describes how they are made.
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-03...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-04...HEAD
+[0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-04
 [0.1.19]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.18]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01.2
 [0.0.1]: https://github.com/pley-media-server/pley/tree/7e14bb9d498d054a73b2176cd8949b6864ffacd9

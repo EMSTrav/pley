@@ -10,8 +10,6 @@ describes how they are made.
 
 ### Added
 
-- Choose Polish (Polski) as the app's language, for your account or on
-  this device.
 - Shuffle on a show's or a season's page plays its episodes in a random
   order, each once, and Shuffle in the player plays the rest of the show
   in a random order after the episode playing. Play on… can send a show
@@ -21,6 +19,13 @@ describes how they are made.
 
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
+
+## [0.1.24] - 2026-12-04
+
+### Added
+
+- Choose Polish (Polski) as the app's language, for your account or on
+  this device.
 
 ## [0.1.23] - 2026-12-03
 
@@ -1115,7 +1120,8 @@ On Android TV:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-03...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-04...HEAD
+[0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-04
 [0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28
