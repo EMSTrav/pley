@@ -282,6 +282,23 @@ public final class AppSettings: @unchecked Sendable {
 
     // MARK: Audiobooks
 
+    /// How long the profile `profileId` of the server at `origin` listened
+    /// to audiobooks on this device, by day.
+    public func listening(origin: String, profileId: Int) -> ListeningLog {
+        guard let data = defaults.data(forKey: Self.listeningKey(origin: origin, profileId: profileId)) else {
+            return ListeningLog()
+        }
+        return (try? JSONDecoder().decode(ListeningLog.self, from: data)) ?? ListeningLog()
+    }
+
+    public func setListening(_ log: ListeningLog, origin: String, profileId: Int) {
+        defaults.set(try? JSONEncoder().encode(log), forKey: Self.listeningKey(origin: origin, profileId: profileId))
+    }
+
+    static func listeningKey(origin: String, profileId: Int) -> String {
+        prefix + "books.listening.\(origin).\(profileId)"
+    }
+
     /// The speed audiobooks play at on this device, every book's (music always plays as recorded).
     public var bookSpeed: Double {
         get {

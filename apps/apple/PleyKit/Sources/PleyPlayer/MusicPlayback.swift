@@ -155,6 +155,9 @@ public struct MusicEnvironment {
     public var chapters: @MainActor (Int) async -> [Chapter]
     /// The signed-in profile's downloads: a book's part downloaded plays from the device.
     public var local: @MainActor () -> (any LocalMedia)?
+    /// Told how long a book played, in milliseconds of the clock (not of the
+    /// book: at 2× an hour of it is 30 minutes), for the profile's listening time.
+    public var listened: @MainActor (Int) -> Void
 
     public init(api: @escaping @MainActor () async throws -> PleyAPI, caps: @escaping @MainActor () async -> ClientCaps,
                 clientId: String, reporter: SessionReporter, late: @escaping @MainActor () async -> LateReports? = { nil },
@@ -162,8 +165,10 @@ public struct MusicEnvironment {
                 outputs: @escaping @MainActor () -> any MusicOutput = { AVMusicOutput() },
                 random: @escaping @Sendable (Int) -> Int = { Int.random(in: 0..<$0) }, deviceName: String? = nil,
                 chapters: @escaping @MainActor (Int) async -> [Chapter] = { _ in [] },
-                local: @escaping @MainActor () -> (any LocalMedia)? = { nil }) {
+                local: @escaping @MainActor () -> (any LocalMedia)? = { nil },
+                listened: @escaping @MainActor (Int) -> Void = { _ in }) {
         self.api = api
+        self.listened = listened
         self.chapters = chapters
         self.local = local
         self.deviceName = deviceName
@@ -245,7 +250,11 @@ public final class MusicPlayback: ObservableObject {
     private var fallback: PlaybackMode?
     /// New sessions asked for the current track since it last played.
     private var recreates = 0
-    private var moving = false
+    private var moving = false {
+        didSet { countListening() }
+    }
+    /// Since when a book's sound has moved, not yet told to `env.listened`.
+    private var listeningSince: Int64?
     private var loading = false
     private var ended = false
     private var error: MusicError?
@@ -476,6 +485,7 @@ public final class MusicPlayback: ObservableObject {
     /// the sound moves, and `paused` while paused once `pausedEveryMs` has
     /// gone by since the last.
     func reportProgress() {
+        countListening()
         guard let session, !ended, error == nil else { return }
         if moving {
             session.progress(positionMs: lastPosition, state: .playing)
@@ -491,6 +501,14 @@ public final class MusicPlayback: ObservableObject {
 
     // MARK: Inside
 
+    /// Tells `env.listened` how long the book played since it was last
+    /// told, and starts again from now while a book's sound moves.
+    private func countListening() {
+        let now = env.clock.now()
+        if let since = listeningSince, now > since { env.listened(Int(now - since)) }
+        listeningSince = moving && book != nil ? now : nil
+    }
+
     private var lastPosition: Int { max(out?.positionMs ?? 0, 0) }
 
     /// A part with chapters that can move now.
@@ -498,7 +516,9 @@ public final class MusicPlayback: ObservableObject {
 
     /// What plays is `book` (`nil`: music): its chapters go, and the output takes its speed.
     private func setBook(_ book: ItemSummary?) {
+        countListening()
         self.book = book
+        countListening()
         chapterTask?.cancel()
         chapterTask = nil
         chapters = []

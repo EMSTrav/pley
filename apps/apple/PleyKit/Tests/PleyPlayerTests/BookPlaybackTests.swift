@@ -20,6 +20,11 @@ private final class FakeParts: LocalMedia {
     func part(_ itemId: Int) -> LocalPart? { parts[itemId] }
 }
 
+@MainActor
+private final class Heard {
+    var ms: [Int] = []
+}
+
 /// A book on a fixture server: All Melody's three tracks played as its
 /// parts (304, 303, 305), the first with three chapters.
 @MainActor
@@ -32,6 +37,9 @@ private struct BookRig {
     let output = FakeMusicOutput()
     let reporter = SessionReporter()
     let local = FakeParts()
+    let clock = FakeClock()
+    /// What `listened` was told, in ms.
+    let heard = Heard()
     let music: MusicPlayback
     let book: ItemSummary
     let parts: [ItemSummary]
@@ -52,11 +60,12 @@ private struct BookRig {
             return part
         }
         let caps = DeviceCaps(probe: FixedProbe(input: try recordedProbe()))
-        let (output, local, first) = (output, local, parts[0].id)
+        let (output, local, first, heard) = (output, local, parts[0].id, heard)
         music = MusicPlayback(environment: MusicEnvironment(
             api: { api }, caps: { await caps.warmUp().report }, clientId: "apple-test-music", reporter: reporter,
-            clock: FakeClock(), outputs: { output }, random: { _ in 0 },
-            chapters: { $0 == first ? BookRig.chapters : [] }, local: { local }))
+            clock: clock, outputs: { output }, random: { _ in 0 },
+            chapters: { $0 == first ? BookRig.chapters : [] }, local: { local },
+            listened: { heard.ms.append($0) }))
     }
 
     func requests() async -> [PlaybackRequest] {
@@ -189,6 +198,29 @@ struct BookPlaybackTests {
         rig.output.emit(.ended)
         try await rig.playing(loads: 2)
         #expect(await rig.requests().map(\.itemId) == [rig.parts[1].id])
+    }
+
+    @Test func theTimeABookPlaysIsCountedButNotMusics() async throws {
+        let rig = try await BookRig()
+        defer { rig.server.stop() }
+        rig.music.play(book: rig.book, parts: rig.parts)
+        try await rig.playing(loads: 1)
+        rig.clock.advance(ms: 10_000)
+        rig.music.reportProgress()
+        #expect(rig.heard.ms == [10_000])
+        // Stopping, the time up to then counts; stopped, no more does.
+        rig.clock.advance(ms: 2_000)
+        rig.output.emit(.playing(false))
+        try await until("the stop") { rig.heard.ms.reduce(0, +) == 12_000 }
+        rig.clock.advance(ms: 60_000)
+        rig.music.reportProgress()
+        #expect(rig.heard.ms.reduce(0, +) == 12_000)
+        // Music isn't listening to a book.
+        rig.music.play(tracks: rig.parts)
+        try await rig.playing(loads: 2)
+        rig.clock.advance(ms: 10_000)
+        rig.music.reportProgress()
+        #expect(rig.heard.ms.reduce(0, +) == 12_000)
     }
 
     @Test func nowPlayingOffersABooksSkipsAndChapters() {

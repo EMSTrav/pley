@@ -668,6 +668,64 @@
         }
       }
     },
+    "%@, listened" : {
+      "comment" : "VoiceOver, Listening Streak's day: \"Monday, listened\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, escuchado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, écouté"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已收听"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已收聽"
+          }
+        }
+      }
+    },
+    "%@, not listened" : {
+      "comment" : "VoiceOver, Listening Streak's day: \"Tuesday, not listened\".",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, sin escuchar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, pas d’écoute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，未收听"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，未收聽"
+          }
+        }
+      }
+    },
     "%@. Stop Pley, move pley.db and its -wal and -shm files aside, and copy the latest backup in their place." : {
       "comment" : "Manage server → Dashboard (iPhone and iPad), as Android's admin_dashboard_damaged_hint says it.",
       "localizations" : {
@@ -1289,7 +1347,7 @@
       }
     },
     "%lld days" : {
-      "comment" : "Manage server → Invitations (iPhone and iPad), as Android's admin_invitations_days says it.",
+      "comment" : "Manage server → Invitations (iPhone and iPad), as Android's admin_invitations_days says it; and Listen's Listening Streak.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -5130,6 +5188,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有聲書"
+          }
+        }
+      }
+    },
+    "Author" : {
+      "comment" : "A library's sort: audiobooks by their first author, then by series.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auteur"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作者"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作者"
           }
         }
       }
@@ -10747,6 +10834,64 @@
         }
       }
     },
+    "Listening Streak" : {
+      "comment" : "Listen's Audiobooks side: the card of how many days in a row the profile listened.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Racha de escucha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série d’écoute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连续收听"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連續收聽"
+          }
+        }
+      }
+    },
+    "Listening Time" : {
+      "comment" : "Listen's Audiobooks side: the card of how long the profile listened today, on this device.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de escucha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps d’écoute"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收听时长"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收聽時長"
+          }
+        }
+      }
+    },
     "Live TV" : {
       "comment" : "A section, a search group, and Now Playing's title for a channel without a name.",
       "localizations" : {
@@ -11820,6 +11965,35 @@
         }
       }
     },
+    "No audiobooks found for “%@”" : {
+      "comment" : "Listen's Audiobooks side: a search that found nothing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron audiolibros para «%@»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun livre audio trouvé pour « %@ »"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有找到“%@”的有声书"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有找到「%@」的有聲書"
+          }
+        }
+      }
+    },
     "No audiobooks yet" : {
       "comment" : "The Listen tab's Audiobooks side with no books.",
       "localizations" : {
@@ -12280,6 +12454,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無限制：已年滿 %lld 歲。"
+          }
+        }
+      }
+    },
+    "No listening yet today" : {
+      "comment" : "Listen's Audiobooks side: Listening Time before anything was heard today.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no has escuchado nada hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore d’écoute aujourd’hui"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天还没有收听"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天還沒有收聽"
           }
         }
       }
@@ -16207,6 +16410,35 @@
         }
       }
     },
+    "Search audiobooks" : {
+      "comment" : "Listen's Audiobooks side: the search field's placeholder.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar audiolibros"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des livres audio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索有声书"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋有聲書"
+          }
+        }
+      }
+    },
     "Seasons" : {
       "comment" : "A search group.",
       "localizations" : {
@@ -18900,6 +19132,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "帶有這些標籤之一的內容即使超過年齡限制也會顯示。"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "comment" : "Listen's Audiobooks side: the label on the Listening Time card.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
           }
         }
       }

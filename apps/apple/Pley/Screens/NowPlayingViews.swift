@@ -43,6 +43,7 @@ struct MiniPlayer: View {
         .accessibilityActions {
             if page.isBook {
                 Button(BookWords.back(MusicPlayback.bookBack)) { music.skip(seconds: -MusicPlayback.bookBack) }
+                Button(BookWords.forward(MusicPlayback.bookForward)) { music.skip(seconds: MusicPlayback.bookForward) }
             } else if page.hasNext {
                 Button("Next") { music.next() }
             }
@@ -106,6 +107,10 @@ struct MiniPlayer: View {
 
     private func buttons(_ page: NowPlayingModel) -> some View {
         HStack(spacing: 4) {
+            if page.isBook {
+                // A book's skips sit either side of Play, as on its player.
+                skip(-MusicPlayback.bookBack, symbol: "gobackward.15", id: "music.mini.back")
+            }
             Button { music.toggle() } label: {
                 Image(systemName: page.playing ? "pause.fill" : "play.fill")
                     .font(.title2)
@@ -115,15 +120,7 @@ struct MiniPlayer: View {
             .accessibilityLabel(page.playing ? Text("Pause") : Text("Play"))
             .accessibilityIdentifier("music.mini.toggle")
             if page.isBook {
-                // A book's second button goes back 15 s, the skip most used while listening.
-                Button { music.skip(seconds: -MusicPlayback.bookBack) } label: {
-                    Image(systemName: "gobackward.15")
-                        .font(.title3)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(BookWords.back(MusicPlayback.bookBack))
-                .accessibilityIdentifier("music.mini.back")
+                skip(MusicPlayback.bookForward, symbol: "goforward.30", id: "music.mini.forward")
             } else {
                 Button { music.next() } label: {
                     Image(systemName: "forward.fill")
@@ -138,6 +135,18 @@ struct MiniPlayer: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
+    }
+
+    /// A book's skip of `seconds` (back when below 0).
+    private func skip(_ seconds: Int, symbol: String, id: String) -> some View {
+        Button { music.skip(seconds: seconds) } label: {
+            Image(systemName: symbol)
+                .font(.title3)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(seconds < 0 ? BookWords.back(-seconds) : BookWords.forward(seconds))
+        .accessibilityIdentifier(id)
     }
 
     private func open() {

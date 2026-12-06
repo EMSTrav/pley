@@ -522,11 +522,24 @@ behind it.
   recently played first, with See all opening the library; then each
   music library, opening its page. A part with nothing in it is left
   out. When the profile has an audiobook library, the iPhone's Listen
-  opens with **Music** and **Audiobooks** at its top. Audiobooks has
-  Continue Listening (the books part way through, the one heard last
-  first), each audiobook library's rows from the server, then the
-  audiobook libraries; with none of them, "No audiobooks yet". On iPad
-  and the Mac, audiobook libraries are in the sidebar with the others.
+  opens with **Music** and **Audiobooks** at its top. Audiobooks is a
+  home of its own for books: a search field (the server's search, its
+  audiobooks alone), **Listening Time** (today's) and **Listening
+  Streak** (days in a row, with this week's days marked), Continue
+  Listening (the books part way through, the one heard last first, each
+  with a ring of how far it is and its time left, from its parts),
+  **Downloads** (the books on this device, with what they take, opening
+  Me → Downloads from its title), each audiobook library's rows from the
+  server, then the audiobook libraries; with none of them, "No
+  audiobooks yet". On iPad and the Mac, audiobook libraries are in the
+  sidebar with the others.
+
+  Listening Time and the streak are this device's: the server keeps no
+  time listened, so the app counts the time a book's sound moves (the
+  clock's time, not the book's: an hour at 2× is 30 minutes) for each
+  server and profile, by day, in its settings (`books.listening.*`, 400
+  days kept). A streak goes on while there was listening yesterday,
+  until today ends.
 - **Playlists** (Listen's on iPhone and Apple TV, the sidebar's row on
   iPad and Mac): the profile's playlists by title, each as a mosaic of
   its first four pictures with "12 items · 3h 12m", and **New Playlist**.
@@ -1443,7 +1456,8 @@ Control Center. On Apple TV, AirPlay is the system's.
 ### Audiobooks
 
 iPhone, iPad and the Mac play audiobooks as the Android app does. An
-audiobook library shows square covers, sorts by title, year or date
+audiobook library shows square covers, sorts by title, author (the
+first author's books by series and their place in it), year or date
 added, and has Recommended (Continue Listening and Recently Added) and
 Library. Books are also on Home, in search (Audiobooks) and in History,
 a part under its book.
@@ -1475,7 +1489,7 @@ no chapters), the book's title, opening its page, the writers, "Chapter 4
 of 22", a scrubber across the chapter with the book's time left at the
 speed, Previous chapter, Back 15, Play/Pause, Forward 30, Next chapter,
 Speed, Chapters (or Parts), a list where choosing one goes there, and
-AirPlay. The mini player's second button goes back 15 seconds. On the
+AirPlay. The mini player has Back 15, Play/Pause and Forward 30. On the
 lock screen and in Control Center, the title is the chapter, the
 scrubber the chapter's, and the skip buttons say 15 and 30.
 

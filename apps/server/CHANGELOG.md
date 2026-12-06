@@ -12,6 +12,7 @@ describes how they are made.
 ### Added
 
 - A music library's Library tab lists its albums as well as its artists.
+- Audiobook libraries sort by author, each author's books by series.
 
 ### Fixed
 
