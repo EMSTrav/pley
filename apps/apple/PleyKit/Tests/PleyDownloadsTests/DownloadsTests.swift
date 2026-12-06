@@ -249,6 +249,25 @@ private func movie(_ server: FixtureServer, bytes: Int = 4_500, container: Strin
         #expect(asked() >= 2)
     }
 
+    @Test func aBooksPartIsItsOriginalFileWithoutAConversion() async throws {
+        let server = try await started()
+        let h = Harness(server: server)
+        defer { h.close() }
+        let data = media(2_500)
+        var part = FixtureServer.Playable(itemId: 901, fileId: 9010, title: "Part 01", container: "mp3",
+                                          durationMs: 60_000, media: data)
+        part.book = (id: 900, title: "The Book", index: 1)
+        server.addPlayable(part)
+        try await h.downloads.download([901])
+        #expect(await h.waitFor(901, .done))
+        let local = try #require(h.downloads.local?.file(9010))
+        #expect(try Data(contentsOf: local.url) == data)
+        #expect(local.url.lastPathComponent == "media.mp3" && !local.converted)
+        // The server converts no part, so none is asked of it.
+        #expect(server.conversionRequests.isEmpty)
+        #expect(h.entry(901)?.showId == 900)
+    }
+
     @Test func anotherNetworkStopsThePieceUntilTheServerProvesItself() async throws {
         let server = try await started()
         let h = Harness(server: server, pieceBytes: 3_000)

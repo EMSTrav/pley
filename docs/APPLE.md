@@ -1402,7 +1402,8 @@ lock screen and in Control Center, the title is the chapter, the
 scrubber the chapter's, and the skip buttons say 15 and 30.
 
 **Downloads**: **Download book** downloads every part as its original
-file, the cover from the book; Me → Downloads shows the book as one row
+file (`/api/files/{id}/stream`, with no `POST /api/conversions`, which
+converts only movies, episodes and extras), the cover from the book; Me → Downloads shows the book as one row
 ("3 parts"), downloading until every part is in. Offline, the book plays
 from the device, and where it got to goes to the server when it is back;
 a part counts as heard in its last 30 seconds, or its last tenth when
