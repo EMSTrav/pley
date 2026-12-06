@@ -833,7 +833,17 @@ sub onCastShuffled(event as object)
         castSay(castNothing())
         return
     end if
-    castShow({ to: "player", params: { itemId: queue[0].itemId, startMs: 0, queue: queue, shuffled: true } }, event.getRoSGNode().spec.banner)
+    ' The first from where it was left, as the page's Shuffle starts it.
+    castRequest("/api/items/" + urlValue(queue[0].itemId), "onCastShuffledFirst", { banner: event.getRoSGNode().spec.banner, queue: queue })
+end sub
+
+sub onCastShuffledFirst(event as object)
+    first = castAnswer(event)
+    if first = invalid then return
+    spec = event.getRoSGNode().spec
+    queue = spec.queue
+    queue[0].startMs = playerStartOfItem(first)
+    castShow({ to: "player", params: { itemId: queue[0].itemId, startMs: queue[0].startMs, queue: queue, shuffled: true } }, spec.banner)
 end sub
 
 ' An album's tracks, from the first (shuffled: from any); or a track's

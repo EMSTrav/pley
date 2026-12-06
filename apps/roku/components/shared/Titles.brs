@@ -104,7 +104,20 @@ sub uiShuffled(event as object)
         uiMessage(t("titles.nothingToPlay"), [t("titles.seasons.noEpisodes")])
         return
     end if
-    uiNavigate({ to: "player", params: { itemId: queue[0].itemId, startMs: 0, queue: queue, shuffled: true } })
+    ' The first starts where Play would start it, as on the other apps:
+    ' its details say where.
+    m.shuffleAsked = queue[0].itemId
+    uiRequest({ method: "GET", path: "/api/items/" + urlValue(queue[0].itemId), queue: queue }, "uiShuffleFirst")
+end sub
+
+sub uiShuffleFirst(event as object)
+    m.shuffleAsked = invalid
+    if not m.top.active then return
+    answer = event.getData()
+    queue = event.getRoSGNode().spec.queue
+    ' Without its details it still plays, from its start.
+    if answer.ok then queue[0].startMs = playerStartOfItem(answer.data)
+    uiNavigate({ to: "player", params: { itemId: queue[0].itemId, startMs: queue[0].startMs, queue: queue, shuffled: true } })
 end sub
 
 ' --- Add to playlist ---

@@ -267,9 +267,10 @@ end function
 
 ' A show's or a season's episodes in a random order (the ids of GET
 ' /api/items/{id}/episodes?shuffle=true, each once, a show's without its
-' Specials) as the player's queue: each entry its id alone, the first
-' played from its start. The player asks for each next one's details as
-' the one before plays, for Up Next's words and where it starts.
+' Specials) as the player's queue: each entry its id alone, from its
+' start until its details say where Play starts it (the first's are asked
+' for before the player opens, as the other apps resume it; each next
+' one's as the one before plays, for Up Next's words too).
 function playerShuffleQueue(ids as dynamic) as object
     queue = []
     for each id in httpArray(ids)
@@ -341,6 +342,17 @@ end function
 function playerStartOf(positionMs as dynamic, durationMs as dynamic) as integer
     if fmtResumable(positionMs, durationMs) then return Int(httpNumber(positionMs, 0))
     return 0
+end function
+
+' Where Play starts a title from its details (item): its resume point,
+' or its start when it was never played or was watched to its end.
+function playerStartOfItem(item as dynamic) as integer
+    data = httpObject(item)
+    if data = invalid then return 0
+    state = httpObject(data.user_state)
+    position = 0
+    if state <> invalid then position = httpNumber(state.position_ms, 0)
+    return playerStartOf(position, data.duration_ms)
 end function
 
 ' While the server is out of reach, the player keeps its place and asks

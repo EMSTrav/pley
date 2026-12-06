@@ -302,13 +302,23 @@ sub test_player_banner_names_the_show_over_the_episode()
 end sub
 
 ' A show's or a season's Shuffle plays the server's random order, each
-' episode once, the first from its start; the others start where Up Next
-' finds them.
+' episode once, each from its start until its details say where Play
+' starts it (the first's before the player opens, the others' as Up Next
+' finds them).
 sub test_player_plays_shuffled_episodes_in_the_servers_order()
     tkEqual(playerShuffleQueue([12, 7, 30]), [{ itemId: 12, startMs: 0 }, { itemId: 7, startMs: 0 }, { itemId: 30, startMs: 0 }])
     tkEqual(playerShuffleQueue([]), [], "nothing to play")
     tkEqual(playerShuffleQueue(invalid), [], "an answer without ids")
     tkEqual(playerShuffleQueue([4, "x", invalid, 0]), [{ itemId: 4, startMs: 0 }], "only ids")
+end sub
+
+' The first shuffled episode starts where Play would: its resume point,
+' else its start, as on the other apps.
+sub test_player_starts_a_title_where_play_would()
+    tkEqual(playerStartOfItem({ id: 5, kind: "episode", duration_ms: 3600000, user_state: { position_ms: 1800000 } }), 1800000, "Resume")
+    tkEqual(playerStartOfItem({ id: 5, kind: "episode", duration_ms: 3600000, user_state: { position_ms: 3590000 } }), 0, "watched to its end")
+    tkEqual(playerStartOfItem({ id: 6, kind: "episode", duration_ms: 1800000 }), 0, "never played")
+    tkEqual(playerStartOfItem(invalid), 0)
 end sub
 
 ' Shuffle turned on while an episode plays: that one first, so it plays on,
