@@ -10,6 +10,9 @@ describes how they are made.
 
 ### Added
 
+- The add-on is in German too, in your profile's language or the one chosen
+  in Screens → Language, with dates, numbers and counts written the German
+  way.
 - Shuffle on a show's or a season's page, and in its context menu in
   Kodi's lists, plays its episodes in a random order, each once, and so
   does a show or a season cast to Kodi shuffled.

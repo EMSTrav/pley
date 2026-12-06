@@ -11,6 +11,9 @@ describes how they are made.
 
 ### Added
 
+- German (`de`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page. Pick it on your Account page or
+  in Settings → General, or let Pley follow your device's language.
 - Shows and seasons have a Shuffle button, which plays their episodes in a
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
@@ -51,6 +54,8 @@ describes how they are made.
   show it can, testing with 720p video.
 - Rockchip's start-up tests run again once Pley is given the chip's
   devices, and a test that fails by chance is retried.
+- Docker Compose no longer refuses to start Pley with Rockchip's Mali GPU
+  turned on where `/dev/mali0` has the same group as Rockchip's devices.
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
 

@@ -10,6 +10,8 @@ describes how they are made.
 
 ### Added
 
+- Choose German (Deutsch) as the app's language, for your account or on
+  this device.
 - Shuffle on a show's or a season's page plays its episodes in a random
   order, each once, and Shuffle in the player plays the rest of the show
   in a random order after the episode playing. Play on… can send a show
