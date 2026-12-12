@@ -9,6 +9,35 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- The Mac app for Apple silicon brings its own FFmpeg, so Homebrew's isn't
+  needed: it decodes, tone maps HDR, burns in subtitles and encodes on the
+  Mac's GPU.
+- On NVIDIA GPUs, burned-in subtitles stay on the GPU from decoding to
+  encoding, and so does HDR made SDR where libplacebo doesn't tone map it.
+
+### Changed
+
+- HDR made SDR on a Mac, on its GPU or its processor, looks as it does
+  with libplacebo: sharper, with more detail in highlights and truer
+  colors, and Dolby Vision and HDR10+ tone mapped scene by scene, by their
+  own metadata.
+- The FFmpeg the Docker image, the Windows installer and the Mac app bring
+  is 9.1: audio is made AAC five times faster (from TrueHD, say), at the
+  bitrate asked for, and DTS is made AC-3 a third faster.
+- On Intel GPUs on Windows, HDR10 is made SDR on the GPU, two to three
+  times as fast, with a picture close to libplacebo's; HDR tone mapping
+  set to libplacebo in Settings → Transcoder keeps its picture.
+- Intel GPUs' low-power encoder makes H.264 that looks better at the same
+  bitrate, Live TV's too.
+
+### Fixed
+
+- HDR no brighter than SDR's white (203 cd/m², as SDR video made HDR10 is)
+  is made SDR without black specks on the GPU, or a black picture on the
+  processor.
+
 ## [0.1.26] - 2026-12-12
 
 ### Added
