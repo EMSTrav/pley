@@ -9,6 +9,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-13
+
 ### Added
 
 - The Mac app for Apple silicon comes with its own FFmpeg, so you don't
@@ -1605,7 +1607,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-12...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-13...HEAD
+[0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-13
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.25]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
 [0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-09
