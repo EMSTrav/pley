@@ -41,7 +41,6 @@
     "reachHint": "Check that the server is on and that this device is on its network.",
     "errorTitle": "Playback error",
     "errors": {
-      "noHls": "This browser can't play HLS streams.",
       "failed": "Playback failed ({{details}}).",
       "cantPlay": "This video can't be played in your browser.",
       "sameSpot": "This video doesn't play in this browser: it stops at the same spot each time.",
@@ -184,7 +183,6 @@
     "stoppedElsewhere": "Playback was stopped from another device.",
     "stoppedByAdmin": "Playback was stopped by the server's administrator.",
     "failed": "Playback failed",
-    "noHls": "This browser can't play HLS streams",
     "noSound": "No sound output: check the speakers or headphones"
   },
   "book": {
@@ -193,5 +191,10 @@
     "back_other": "Back {{count}} seconds",
     "forward_one": "Forward {{count}} second",
     "forward_other": "Forward {{count}} seconds"
+  },
+  "noStreams": {
+    "gstreamer": "Pley for Linux plays through GStreamer, and the plugins it needs are missing. Pley's .deb and .rpm packages bring them; or install your distribution's GStreamer plugins (on Debian and Ubuntu, gstreamer1.0-plugins-bad and gstreamer1.0-libav).",
+    "mse": "This browser's Media Source Extensions, which play Pley's streams, are turned off or missing. In Firefox, set media.mediasource.enabled to true in about:config; otherwise try without extensions, or another browser.",
+    "formats": "This browser plays none of the formats Pley streams in. In Firefox, set media.mediasource.mp4.enabled to true in about:config; otherwise try another browser."
   }
 }

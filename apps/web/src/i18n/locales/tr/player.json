@@ -41,7 +41,6 @@
     "reachHint": "Sunucunun açık olduğunu ve bu cihazın sunucuyla aynı ağda olduğunu kontrol edin.",
     "errorTitle": "Oynatma hatası",
     "errors": {
-      "noHls": "Bu tarayıcı HLS akışlarını oynatamıyor.",
       "failed": "Oynatma başarısız oldu ({{details}}).",
       "cantPlay": "Bu video tarayıcınızda oynatılamıyor.",
       "sameSpot": "Bu video bu tarayıcıda oynatılamıyor: her seferinde aynı noktada duruyor.",
@@ -184,7 +183,6 @@
     "stoppedElsewhere": "Oynatma başka bir cihazdan durduruldu.",
     "stoppedByAdmin": "Oynatma sunucunun yöneticisi tarafından durduruldu.",
     "failed": "Oynatma başarısız oldu",
-    "noHls": "Bu tarayıcı HLS akışlarını oynatamıyor",
     "noSound": "Ses çıkışı yok: hoparlörleri veya kulaklığı kontrol edin"
   },
   "book": {
@@ -193,5 +191,10 @@
     "back_other": "{{count}} saniye geri",
     "forward_one": "{{count}} saniye ileri",
     "forward_other": "{{count}} saniye ileri"
+  },
+  "noStreams": {
+    "gstreamer": "Linux için Pley, GStreamer üzerinden oynatır ve gereken eklentiler eksik. Pley’in .deb ve .rpm paketleri bunları kurar; ya da dağıtımınızın GStreamer eklentilerini kurun (Debian ve Ubuntu’da gstreamer1.0-plugins-bad ve gstreamer1.0-libav).",
+    "mse": "Bu tarayıcının Pley akışlarını oynatan Media Source Extensions özelliği kapalı ya da yok. Firefox’ta about:config içinde media.mediasource.enabled değerini true yapın; olmazsa uzantılar olmadan ya da başka bir tarayıcıda deneyin.",
+    "formats": "Bu tarayıcı, Pley’in akış yaptığı biçimlerin hiçbirini oynatamıyor. Firefox’ta about:config içinde media.mediasource.mp4.enabled değerini true yapın; olmazsa başka bir tarayıcı deneyin."
   }
 }

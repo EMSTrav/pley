@@ -9,6 +9,12 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Fixed
+
+- When a browser can't play Pley's streams, the web app says why and what to
+  do about it (in Firefox, the about:config setting to turn back on), instead
+  of "This browser can't play HLS streams". Live TV and music say the same.
+
 ## [0.1.27] - 2026-12-13
 
 ### Added
