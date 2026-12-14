@@ -760,6 +760,51 @@ switched, casts play as ever, the new profile's own too. "Who's
 watching?" still takes no casts: the person at the TV is choosing who
 watches.
 
+### Deep links
+
+Pley plays what a Roku deep link names: a `contentId` and a `mediaType`,
+given at launch or, while Pley runs, as an input event (the manifest's
+`supports_input_launch=1`). Roku's deep-link tools and its external
+control protocol send them; Roku's search doesn't, since Pley publishes
+no search feed. `components/lib/DeepLink.brs` has the rules.
+
+- The `contentId` is the title's id on the server the Roku is signed in
+  to, as in `/api/items/{id}`, or a Live TV channel's for a live
+  `mediaType`: a whole number from 1, nine digits at most.
+- `movie`, `episode`, `shortFormVideo` and `tvSpecial` play the title
+  as a cast of it does: a movie or an episode in the player where its
+  Play starts it (at its place, with no Resume or Start over asked), an
+  album or an artist as the music's queue. `series` and `season` play the
+  show's next episode, as the show's Play does. `livefeed` and
+  `sportsevent` tune the channel in the live player.
+- A link waits for the sign-in and "Who's watching?" to be over and for
+  the profile to be known, and plays once Pley is past them, or when Back
+  leaves them; it never skips a profile's PIN. One that comes while a
+  cast switches profiles waits for the switch, then plays in place of the
+  cast, as the later of two casts does; a cast that comes after a link
+  still waiting takes its place.
+- A link is for the server the Roku was on when it came. After a change
+  of server it is dropped: the other server's titles have other ids. One
+  that launches Pley before a server is chosen plays on the server then
+  signed in to.
+- While the server doesn't answer, the link waits: it plays after "Try
+  again", once the server answers.
+- Launched with a link, Pley fires Roku's `AppLaunchComplete` beacon when
+  what the link names starts playing (for music, when Now Playing shows),
+  as Roku asks, not when Home shows under the player. A link that ends
+  without playing (dropped, a title the server doesn't have, the player
+  closed first) leaves the beacon to the first screen, as on any launch.
+- A link without both, with an id that isn't one or with another
+  `mediaType` leaves Pley where it is; one for a title the server doesn't
+  have says so for 4 s, as a cast does.
+
+To try one on a Roku in developer mode:
+
+```sh
+curl -d '' 'http://<address>:8060/launch/dev?contentId=<id>&mediaType=movie'
+curl -d '' 'http://<address>:8060/input?contentId=<id>&mediaType=movie'
+```
+
 ### Requests and Discover
 
 Where an administrator has turned requests on, people ask for movies and

@@ -98,6 +98,13 @@ sub init()
     m.castToastText = m.top.findNode("castToastText")
     m.castToastTimer = m.top.findNode("castToastTimer")
     m.castToastTimer.observeField("fire", "onCastToastTimer")
+    ' A deep link waiting to play ({ action, server }: what it plays, and
+    ' the server it came for), the one whose requests are under way, and
+    ' the cast's count those go with (onDeepLink).
+    m.deepLinkWaiting = invalid
+    m.deepLinkFetching = invalid
+    m.deepLinkAsk = -1
+    m.top.observeField("deepLink", "onDeepLink")
 
     ' Requests: what the profile may do (the summary), asked as a profile
     ' signs in, as the stream connects, a second after request events and,
@@ -161,12 +168,15 @@ sub onApiReady()
 end sub
 
 ' Roku's launch beacons: AppLaunchComplete once the first screen can be
-' used (Servers and sign-in at once, Home once its rows show), and around a
-' sign-in shown at launch AppDialogInitiate and AppDialogComplete, whose
-' time Roku leaves out of the launch's.
+' used (Servers and sign-in at once, Home once its rows show), or, launched
+' with a deep link, once what it names plays (Ui.brs's uiLaunchPlayed); and
+' around a sign-in shown at launch AppDialogInitiate and AppDialogComplete,
+' whose time Roku leaves out of the launch's.
 sub onBoot(event as object)
     answer = event.getData()
     m.booted = true
+    ' A launch's deep link is for the server the Roku starts on.
+    if m.deepLinkWaiting <> invalid then m.deepLinkWaiting.server = m.global.session.server
     onLanguageFacts()
     screen = "servers"
     if answer.ok then screen = answer.data.screen
@@ -292,6 +302,8 @@ sub onProfile()
     pending = m.castSwitch
     if pending <> invalid and pending.switched and session.profileId > 0 and session.profileId <> pending.profileId then m.castSwitch = invalid
     castSwitched()
+    ' A deep link waited for the profile.
+    deepLinkPlay()
 end sub
 
 function requestsSection() as object
@@ -680,6 +692,8 @@ sub onCast(data as object)
     m.castSwitch = invalid
     m.castAsk = m.castAsk + 1
     m.castGather = invalid
+    ' The later plays: a deep link still waiting is left.
+    deepLinkLeave()
     if need.needs = "switch"
         castSwitchTo(need, action, banner)
     else
@@ -717,7 +731,7 @@ end sub
 
 ' The switch's answer: switched, the cast plays once the Roku knows it is
 ' on that profile (castSwitched); refused or failed, a notice says why and
-' nothing plays.
+' nothing plays but a deep link that waited for the switch.
 sub onCastSwitched(event as object)
     pending = m.castSwitch
     if pending = invalid or event.getRoSGNode().spec.castSwitch <> pending.seq then return
@@ -730,18 +744,22 @@ sub onCastSwitched(event as object)
     m.castSwitch = invalid
     notice = castSwitchNotice(answer)
     if notice <> "" and castTaken() then castSay(notice)
+    deepLinkPlay()
 end sub
 
 ' Switched for a cast, and the profile known (GET /api/auth/me) as the
 ' remote's: everything shows as that profile sees it, from Home, as after
 ' "Who's watching?", and the cast plays over it, once. Casts no longer
-' taken meanwhile (signed out, "Who's watching?") leave it.
+' taken meanwhile (signed out, "Who's watching?") leave it. A deep link
+' that came during the switch is the later of the two: it plays as Home
+' shows (show's deepLinkPlay), and the cast doesn't.
 sub castSwitched()
     pending = m.castSwitch
     if pending = invalid or not pending.switched or m.global.session.profileId <> pending.profileId then return
     m.castSwitch = invalid
     if not castTaken() then return
     show({ to: "home", reset: true })
+    if m.deepLinkAsk = m.castAsk then return
     m.castAsk = m.castAsk + 1
     m.castGather = invalid
     castPlay(pending.action, pending.banner)
@@ -758,20 +776,34 @@ function castTaken() as boolean
 end function
 
 ' A request for the cast under way, its answer to callback; more: the
-' build, and what the cast said that the answer needs.
+' build, and what the cast said that the answer needs. deepLink: it is a
+' deep link's, which a failed answer may leave waiting (castAnswer).
 sub castRequest(path as string, callback as string, more as object)
-    spec = { method: "GET", path: path, cast: m.castAsk }
+    spec = { method: "GET", path: path, cast: m.castAsk, deepLink: m.deepLinkAsk = m.castAsk }
     spec.Append(more)
     uiRequest(spec, callback)
 end sub
 
 ' The data of a cast's answer while that cast is still the one to play
 ' and casts are taken; invalid otherwise, or when it failed, which is
-' said where the cast would have been.
+' said where the cast would have been. A deep link waits again where it
+' may yet play: casts no longer taken, the server not answering, the
+' sign-in ended or the profile changing (deepLinkPlay has when it plays).
 function castAnswer(event as object) as dynamic
-    if event.getRoSGNode().spec.cast <> m.castAsk or not castTaken() then return invalid
+    spec = event.getRoSGNode().spec
+    if spec.cast <> m.castAsk then return invalid
+    linked = httpTrue(spec.deepLink)
+    if not castTaken()
+        if linked then deepLinkAgain()
+        return invalid
+    end if
     answer = event.getData()
     if answer.ok and answer.data <> invalid then return answer.data
+    if linked and (answer.error = "network" or answer.error = "signed_out" or answer.error = "profile_changed")
+        deepLinkAgain()
+    else if linked
+        uiLaunchFree()
+    end if
     ' Signed out, the scene shows sign-in; asked for the profile before a
     ' switch, it was left.
     if answer.error <> "signed_out" and answer.error <> "profile_changed" then castSay(answer.message)
@@ -813,7 +845,7 @@ sub onCastItem(event as object)
             castTracks(musicTracks([item], m.global.session.server), 0, false, startMs, spec.banner)
         end if
     else
-        castSay(castNothing())
+        castNone()
     end if
 end sub
 
@@ -823,7 +855,7 @@ sub onCastOnDeck(event as object)
     if data = invalid then return
     episode = httpObject(data.item)
     if episode = invalid
-        castSay(castNothing())
+        castNone()
         return
     end if
     castShow({ to: "player", params: { itemId: episode.id, startMs: castVideoStartMs(-1, episode) } }, event.getRoSGNode().spec.banner)
@@ -891,7 +923,7 @@ sub onCastPlaylist(event as object)
     end if
     queue = pageQueueFrom(httpArray(data.queue), 0, shuffled)
     if queue.Count() = 0
-        castSay(castNothing())
+        castNone()
         return
     end if
     castShow({ to: "player", params: { itemId: queue[0].itemId, startMs: queue[0].startMs, queue: queue } }, spec.banner)
@@ -904,27 +936,36 @@ sub onCastChannel(event as object)
     if data = invalid then return
     channel = liveChannel(data, m.global.session.server, liveLogoWidth(), "all")
     if channel = invalid
-        castSay(castNothing())
+        castNone()
         return
     end if
     castShow({ to: "livePlayer", params: { channel: channel, category: "all", categoryName: liveCategoryName("all", []) } }, event.getRoSGNode().spec.banner)
 end sub
 
+' A cast with nothing to play says so; a launch's beacon held for a deep
+' link goes (Ui.brs's uiLaunchFree).
+sub castNone()
+    castSay(castNothing())
+    uiLaunchFree()
+end sub
+
 ' Tracks cast here play as the music's queue from at (shuffled: from any
 ' track, the others after it in a random order, as Shuffle on their page
-' plays them), fromMs into the first, with Now Playing.
+' plays them), fromMs into the first, with Now Playing; a launch's beacon
+' held for a deep link goes as Now Playing shows.
 sub castTracks(tracks as object, at as integer, shuffled as boolean, fromMs as integer, banner as string)
     if tracks.Count() = 0
-        castSay(castNothing())
+        castNone()
         return
     end if
     if shuffled then at = Rnd(tracks.Count()) - 1
     m.music.play = { queue: tracks, at: at, shuffled: shuffled, fromMs: fromMs }
     if m.stack.Count() > 0 and m.stack.Peek().subtype() = "NowPlayingScreen"
         castSay(banner)
-        return
+    else
+        castShow({ to: "nowPlaying" }, banner)
     end if
-    castShow({ to: "nowPlaying" }, banner)
+    uiLaunchPlayed()
 end sub
 
 ' What a cast plays shows in place of the player on top (a video or a
@@ -941,8 +982,9 @@ end sub
 
 ' A cast's notice for 4 s at the top, as the players' notices show; over
 ' the video player, under the title it shows at the top as an item
-' begins.
+' begins. A deep link's has none ("").
 sub castSay(text as string)
+    if text = "" then return
     top = 72
     kind = ""
     if m.stack.Count() > 0 then kind = m.stack.Peek().subtype()
@@ -961,6 +1003,64 @@ end sub
 
 sub onCastToastTimer()
     m.castToast.visible = false
+end sub
+
+' --- Deep links ---
+
+' A deep link, at launch or while the app runs (DeepLink.brs): what it
+' names plays as a cast would, without saying where it came from, at once
+' when it may, else once it may (deepLinkPlay). A link that names nothing
+' Pley plays leaves the app where it is; one for a title the server
+' doesn't have says so, as a cast does. Of two links the later plays. One
+' that launched the app holds Roku's AppLaunchComplete until what it names
+' plays (Ui.brs's uiLaunchPlayed).
+sub onDeepLink()
+    action = deepLinkAction(m.top.deepLink)
+    if action.act = "none" then return
+    ' The server it came for: the one signed in to, known once the app has
+    ' started (onBoot names it for a launch's).
+    server = ""
+    if m.booted then server = m.global.session.server
+    m.deepLinkWaiting = { action: action, server: server }
+    if not m.top.launched then m.top.launchHeld = true
+    deepLinkPlay()
+end sub
+
+' The deep link waiting plays, once, when it may (DeepLink.brs's
+' deepLinkNow): called as it comes, as each screen shows or comes back,
+' as the profile is known and as a cast's switch of profiles fails.
+sub deepLinkPlay()
+    link = m.deepLinkWaiting
+    if link = invalid then return
+    session = m.global.session
+    route = ""
+    if m.stack.Count() > 0 then route = m.stack.Peek().route
+    may = deepLinkNow(link, { booted: m.booted, taken: castTaken(), profileId: session.profileId, switching: m.castSwitch <> invalid, server: session.server, route: route })
+    if may = "wait" then return
+    m.deepLinkWaiting = invalid
+    if may = "drop"
+        uiLaunchFree()
+        return
+    end if
+    ' It takes the place of a cast still fetching, as a later cast would.
+    m.castAsk = m.castAsk + 1
+    m.castGather = invalid
+    m.deepLinkFetching = link
+    m.deepLinkAsk = m.castAsk
+    castPlay(link.action, "")
+end sub
+
+' The deep link whose request was left or failed waits again, unless a
+' later one waits already. Nothing asks again until the next screen
+' shows, so a server that doesn't answer isn't asked in a loop.
+sub deepLinkAgain()
+    if m.deepLinkWaiting = invalid then m.deepLinkWaiting = m.deepLinkFetching
+end sub
+
+' A deep link waiting is left for a cast that came after it.
+sub deepLinkLeave()
+    m.deepLinkWaiting = invalid
+    uiLaunchFree()
 end sub
 
 ' Music stopped from another device or by the server's administrator
@@ -1315,6 +1415,7 @@ sub show(nav as object)
     screen.active = true
     launchDialogDone()
     showNotice()
+    deepLinkPlay()
 end sub
 
 ' A screen of the stack, in the language and the theme shown (madeIn,
@@ -1349,6 +1450,7 @@ sub pop()
         placeRail()
         launchDialogDone()
         showNotice()
+        deepLinkPlay()
         return
     end if
     top.visible = true
@@ -1358,9 +1460,16 @@ sub pop()
     ' Played video, or signing in, ended: a notice waiting shows, once the
     ' remote rests from coming back.
     showNotice()
+    ' "Who's watching?" or a sign-in left with Back: a deep link that
+    ' waited behind it plays now, not when a later screen opens.
+    deepLinkPlay()
 end sub
 
 sub closeScreen(screen as object)
+    ' A player closed before it played: a launch's beacon held for a deep
+    ' link goes (Ui.brs's uiLaunchFree; nothing once it played).
+    kind = screen.subtype()
+    if kind = "PlayerScreen" or kind = "LivePlayerScreen" then uiLaunchFree()
     screen.unobserveField("navigate")
     screen.active = false
     m.screens.removeChild(screen)
