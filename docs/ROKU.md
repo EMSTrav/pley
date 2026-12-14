@@ -26,7 +26,7 @@ server to reach TMDB.
    screen; installing again replaces it.
 
 `bunx bsc --deploy --host <address> --password <password>` packages and
-installs in one go. The debug console (`telnet <address> 8085`) shows what
+installs in one go. The debug console (`nc <address> 8085`) shows what
 the app prints and its errors.
 
 ## Using it
