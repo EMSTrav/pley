@@ -8,6 +8,10 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Needs Roku OS 15 or newer.
+
 ## [0.1.21] - 2026-12-12
 
 ### Added

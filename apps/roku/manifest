@@ -10,4 +10,4 @@ splash_screen_sd=pkg:/images/splash_sd.png
 splash_color=#15171A
 splash_min_time=0
 ui_resolutions=fhd
-rsg_version=1.2
+rsg_version=1.3

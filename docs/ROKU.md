@@ -2,7 +2,7 @@
 
 A native SceneGraph app for Roku players and Roku TVs, in `apps/roku`
 (paths below are relative to it). It is not in Roku's channel store: you
-sideload it in developer mode.
+sideload it in developer mode, on Roku OS 15 or newer.
 It talks only to the Pley server, so it works without internet: pictures
 come from the server (Discover's from TMDB through it). Discover needs the
 server to reach TMDB.
@@ -1336,7 +1336,9 @@ bun run themes    # components/lib/ThemeTable.brs from packages/themes/themes.js
 The app is the `roku` unit in [RELEASING.md](RELEASING.md); its version is
 the manifest's `major_version`, `minor_version` and `build_version`.
 
-The manifest asks for SceneGraph 1.2, which every Roku OS from 9 runs.
+The manifest asks for SceneGraph 1.3, which Roku OS 15 and newer run and
+Roku's certification asks for; `bsconfig.json` checks the code against
+Roku OS 15 (`minFirmwareVersion`).
 
 ## Known limits
 
