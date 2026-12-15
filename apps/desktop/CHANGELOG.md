@@ -10,9 +10,8 @@ describes how they are made.
 
 ### Fixed
 
-- The .deb and .rpm packages for Linux install GStreamer's plugins, which
-  play video and music. Without them every video stopped with "This browser
-  can't play HLS streams".
+- Video plays on Linux: the .deb and .rpm packages install GStreamer's
+  plugins.
 
 ## [0.1.16] - 2026-12-12
 
