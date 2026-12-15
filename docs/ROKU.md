@@ -782,18 +782,26 @@ no search feed. `components/lib/DeepLink.brs` has the rules.
   leaves them; it never skips a profile's PIN. One that comes while a
   cast switches profiles waits for the switch, then plays in place of the
   cast, as the later of two casts does; a cast that comes after a link
-  still waiting takes its place.
+  still waiting takes its place. A change of profile while the link's
+  title is still asked for leaves it waiting, to play for the new
+  profile.
 - A link is for the server the Roku was on when it came. After a change
   of server it is dropped: the other server's titles have other ids. One
   that launches Pley before a server is chosen plays on the server then
   signed in to.
-- While the server doesn't answer, the link waits: it plays after "Try
-  again", once the server answers.
+- While the server doesn't answer, the link waits: when its own request
+  goes unanswered, the screen that says so shows, as for any screen's,
+  and the link plays after "Try again", once the server answers. Over a
+  video or a channel playing, it is dropped instead, and what plays goes
+  on.
 - Launched with a link, Pley fires Roku's `AppLaunchComplete` beacon when
   what the link names starts playing (for music, when Now Playing shows),
   as Roku asks, not when Home shows under the player. A link that ends
   without playing (dropped, a title the server doesn't have, the player
   closed first) leaves the beacon to the first screen, as on any launch.
+  The time spent on Choose your server, the sign-in and "Who's
+  watching?" before it is left out of the launch's, between Roku's
+  `AppDialogInitiate` and `AppDialogComplete`.
 - A link without both, with an id that isn't one or with another
   `mediaType` leaves Pley where it is; one for a title the server doesn't
   have says so for 4 s, as a cast does.
@@ -1239,7 +1247,10 @@ Rules the code keeps:
 - **Discover's pictures** come through the server at the size they are
   drawn (`w`), with the scene's HTTP agent like library artwork.
 - Launch beacons: `AppLaunchComplete` once the first screen is usable;
-  `AppDialogInitiate` and `AppDialogComplete` around a sign-in at launch.
+  `AppDialogInitiate` and `AppDialogComplete` around a sign-in at launch,
+  and, on a launch with a deep link, around every screen shown before
+  Pley can be used (Choose your server, the sign-in and "Who's
+  watching?", one dialog through all of them).
 
 ### Commands
 

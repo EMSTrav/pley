@@ -29,8 +29,9 @@ sub init()
     ' Automatic writes the server's default (the session's), below.
     dates = CreateObject("roRegistrySection", "dates")
     m.global.addFields({ dateFormat: fmtDateFormatOf(dates.Read("date")), timeFormat: fmtTimeFormatOf(dates.Read("time")) })
-    ' The sign-in screen shown at launch, until another replaces it.
-    m.launchDialog = invalid
+    ' A screen before Pley can be used, shown at launch, until another
+    ' replaces it (launchDialogDone).
+    m.launchDialog = false
 
     session = CreateObject("roSGNode", "Session")
     m.global.addFields({ session: session })
@@ -168,10 +169,12 @@ sub onApiReady()
 end sub
 
 ' Roku's launch beacons: AppLaunchComplete once the first screen can be
-' used (Servers and sign-in at once, Home once its rows show), or, launched
-' with a deep link, once what it names plays (Ui.brs's uiLaunchPlayed); and
-' around a sign-in shown at launch AppDialogInitiate and AppDialogComplete,
-' whose time Roku leaves out of the launch's.
+' used (Servers, sign-in and "Who's watching?" at once, Home once its rows
+' show), or, launched with a deep link, once what it names plays (Ui.brs's
+' uiLaunchPlayed); and around a sign-in shown at launch, or, launched with
+' a deep link, any screen before Pley can be used (Nav.brs's
+' navBeforeUse), AppDialogInitiate and AppDialogComplete, whose time Roku
+' leaves out of the launch's: a deep link's launch waits through them.
 sub onBoot(event as object)
     answer = event.getData()
     m.booted = true
@@ -180,20 +183,27 @@ sub onBoot(event as object)
     onLanguageFacts()
     screen = "servers"
     if answer.ok then screen = answer.data.screen
-    if screen = "link" then m.top.signalBeacon("AppDialogInitiate")
+    dialog = screen = "link" or (navBeforeUse(screen) and m.top.launchHeld)
+    if dialog then m.top.signalBeacon("AppDialogInitiate")
     ' "Who's watching?" may open on the PIN pad of the profile signed in.
     params = {}
     if answer.ok and httpTrue(answer.data.pin) then params.pin = true
     show({ to: screen, reset: true, params: params })
-    if screen = "link" then m.launchDialog = m.stack.Peek()
+    m.launchDialog = dialog
     if screen <> "home" then uiLaunched()
 end sub
 
-' The sign-in shown at launch is over once another screen replaces it.
+' The screens before Pley can be used, shown at launch, are over once
+' another screen replaces the last of them: one dialog for Roku from
+' "Who's watching?" through the sign-in it may open, and through the
+' screen that says the server doesn't answer, whose Try again goes back.
 sub launchDialogDone()
-    if m.launchDialog = invalid then return
-    if m.stack.Count() > 0 and m.stack.Peek().isSameNode(m.launchDialog) then return
-    m.launchDialog = invalid
+    if not m.launchDialog then return
+    if m.stack.Count() > 0
+        route = m.stack.Peek().route
+        if navBeforeUse(route) or route = "unreachable" then return
+    end if
+    m.launchDialog = false
     m.top.signalBeacon("AppDialogComplete")
 end sub
 
@@ -280,7 +290,9 @@ sub onProfile()
     m.badgesAsked = {}
     ' Live TV opens at the channel this profile watched last, not the last profile's.
     m.top.liveChannel = 0
-    ' A cast for the profile before, still fetching, plays nothing.
+    ' A cast for the profile before, still fetching, plays nothing; a deep
+    ' link still fetching waits to play again, for this profile.
+    deepLinkAgain()
     m.castAsk = m.castAsk + 1
     m.castGather = invalid
     ' The notices were the profile before's: one shown goes.
@@ -787,8 +799,10 @@ end sub
 ' The data of a cast's answer while that cast is still the one to play
 ' and casts are taken; invalid otherwise, or when it failed, which is
 ' said where the cast would have been. A deep link waits again where it
-' may yet play: casts no longer taken, the server not answering, the
-' sign-in ended or the profile changing (deepLinkPlay has when it plays).
+' may yet play: casts no longer taken, the sign-in ended or the profile
+' changing (deepLinkPlay has when it plays); the server not answering,
+' its screen shows and the link plays after Try again (DeepLink.brs's
+' deepLinkFailed).
 function castAnswer(event as object) as dynamic
     spec = event.getRoSGNode().spec
     if spec.cast <> m.castAsk then return invalid
@@ -799,10 +813,21 @@ function castAnswer(event as object) as dynamic
     end if
     answer = event.getData()
     if answer.ok and answer.data <> invalid then return answer.data
-    if linked and (answer.error = "network" or answer.error = "signed_out" or answer.error = "profile_changed")
-        deepLinkAgain()
-    else if linked
-        uiLaunchFree()
+    if linked
+        after = deepLinkFailed(answer.error)
+        ' Over a video or a channel playing, the link goes rather than stop
+        ' it, and a notice over the player says why, as for a cast.
+        if after = "unreachable" and deepLinkOverPlayer() then after = "drop"
+        if after = "drop"
+            deepLinkDone()
+            uiLaunchFree()
+        else
+            deepLinkAgain()
+        end if
+        if after = "unreachable"
+            deepLinkUnreachable(answer)
+            return invalid
+        end if
     end if
     ' Signed out, the scene shows sign-in; asked for the profile before a
     ' switch, it was left.
@@ -946,6 +971,7 @@ end sub
 ' link goes (Ui.brs's uiLaunchFree).
 sub castNone()
     castSay(castNothing())
+    deepLinkDone()
     uiLaunchFree()
 end sub
 
@@ -959,6 +985,7 @@ sub castTracks(tracks as object, at as integer, shuffled as boolean, fromMs as i
         return
     end if
     if shuffled then at = Rnd(tracks.Count()) - 1
+    deepLinkDone()
     m.music.play = { queue: tracks, at: at, shuffled: shuffled, fromMs: fromMs }
     if m.stack.Count() > 0 and m.stack.Peek().subtype() = "NowPlayingScreen"
         castSay(banner)
@@ -976,6 +1003,7 @@ sub castShow(nav as object, banner as string)
     top = ""
     if m.stack.Count() > 0 then top = m.stack.Peek().subtype()
     nav.replace = top = "PlayerScreen" or top = "LivePlayerScreen"
+    deepLinkDone()
     show(nav)
     castSay(banner)
 end sub
@@ -1050,16 +1078,48 @@ sub deepLinkPlay()
     castPlay(link.action, "")
 end sub
 
-' The deep link whose request was left or failed waits again, unless a
-' later one waits already. Nothing asks again until the next screen
-' shows, so a server that doesn't answer isn't asked in a loop.
+' The deep link still fetching, if any, waits again (its request left
+' or failed), unless a later one waits already. Nothing asks again until
+' the next screen shows, so a server that doesn't answer isn't asked in a
+' loop.
 sub deepLinkAgain()
+    if m.deepLinkFetching = invalid then return
     if m.deepLinkWaiting = invalid then m.deepLinkWaiting = m.deepLinkFetching
+    m.deepLinkFetching = invalid
 end sub
 
-' A deep link waiting is left for a cast that came after it.
+' The deep link fetching is over: what it names plays, or it had nothing
+' to play. A cast's own answers leave it be.
+sub deepLinkDone()
+    if m.deepLinkAsk = m.castAsk then m.deepLinkFetching = invalid
+end sub
+
+' The server doesn't answer a deep link's request: its screen shows in
+' place of the one on top, as for a screen's own request (Ui.brs's
+' uiUnreachable), and Try again opens that screen again, where the link
+' plays.
+sub deepLinkUnreachable(answer as object)
+    if m.stack.Count() = 0 then return
+    top = m.stack.Peek()
+    if top.route = "unreachable" then return
+    reason = ""
+    if GetInterface(answer.reason, "ifString") <> invalid then reason = answer.reason
+    if dialogShowing() then m.dialogShown.close = true
+    show({ to: "unreachable", replace: true, params: { retry: { to: top.route, params: top.params }, reason: reason } })
+end sub
+
+' Whether a video or a channel plays on top, which a deep link's failed
+' request leaves be.
+function deepLinkOverPlayer() as boolean
+    if m.stack.Count() = 0 then return false
+    kind = m.stack.Peek().subtype()
+    return kind = "PlayerScreen" or kind = "LivePlayerScreen"
+end function
+
+' A deep link waiting or fetching is left for a cast that came after it.
 sub deepLinkLeave()
     m.deepLinkWaiting = invalid
+    m.deepLinkFetching = invalid
     uiLaunchFree()
 end sub
 

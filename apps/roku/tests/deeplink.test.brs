@@ -107,3 +107,15 @@ sub test_deep_link_is_dropped_on_another_server()
     tkEqual(deepLinkNow(deepLinkTestWaiting(""), deepLinkTestNow({})), "play", "launched at Choose your server")
     tkEqual(deepLinkNow(deepLinkTestWaiting("https://other.example"), deepLinkTestNow({ taken: false, route: "servers" })), "wait", "decided once it could play")
 end sub
+
+' A link's own request that failed: the server not answering shows its
+' screen and the link waits for Try again; a sign-in that ended or a
+' profile that changed leaves it waiting; anything else drops it.
+sub test_deep_link_after_a_failed_request()
+    tkEqual(deepLinkFailed("network"), "unreachable")
+    tkEqual(deepLinkFailed("signed_out"), "again")
+    tkEqual(deepLinkFailed("profile_changed"), "again")
+    tkEqual(deepLinkFailed("not_found"), "drop", "a title the server doesn't have")
+    tkEqual(deepLinkFailed("forbidden"), "drop")
+    tkEqual(deepLinkFailed(invalid), "drop")
+end sub
