@@ -190,8 +190,8 @@
     "forward_other": "前進 {{count}} 秒"
   },
   "noStreams": {
-    "gstreamer": "Linux 版 Pley 透過 GStreamer 播放，但缺少所需的外掛程式。安裝 Pley 的 .deb 或 .rpm 套件會一併裝好它們；也可以安裝發行版提供的 GStreamer 外掛程式（Debian 和 Ubuntu 上為 gstreamer1.0-plugins-bad 和 gstreamer1.0-libav）。",
-    "mse": "此瀏覽器用來播放 Pley 串流的媒體來源擴充功能（Media Source Extensions）已關閉或無法使用。在 Firefox 中，請於 about:config 將 media.mediasource.enabled 設為 true；否則請停用擴充功能後再試，或改用其他瀏覽器。",
-    "formats": "此瀏覽器無法播放 Pley 串流所用的任何格式。在 Firefox 中，請於 about:config 將 media.mediasource.mp4.enabled 設為 true；否則請改用其他瀏覽器。"
+    "gstreamer": "缺少 GStreamer。請安裝發行版提供的 GStreamer 外掛程式。",
+    "mse": "Media Source Extensions 已關閉。在 Firefox 中，請在 about:config 裡開啟 media.mediasource.enabled。",
+    "formats": "此瀏覽器無法播放 Pley 的串流。在 Firefox 中，請在 about:config 裡開啟 media.mediasource.mp4.enabled。"
   }
 }

@@ -199,8 +199,8 @@
     "forward_other": "Przewiń do przodu o {{count}} sekundy"
   },
   "noStreams": {
-    "gstreamer": "Pley dla Linuksa odtwarza przez GStreamer, a brakuje potrzebnych mu wtyczek. Pakiety .deb i .rpm Pley je instalują; możesz też zainstalować wtyczki GStreamer ze swojej dystrybucji (w Debianie i Ubuntu: gstreamer1.0-plugins-bad i gstreamer1.0-libav).",
-    "mse": "Media Source Extensions tej przeglądarki, przez które odtwarzane są strumienie Pley, są wyłączone lub niedostępne. W Firefoksie ustaw media.mediasource.enabled na true w about:config; w przeciwnym razie spróbuj bez rozszerzeń lub w innej przeglądarce.",
-    "formats": "Ta przeglądarka nie odtwarza żadnego z formatów, w których Pley przesyła strumienie. W Firefoksie ustaw media.mediasource.mp4.enabled na true w about:config; w przeciwnym razie spróbuj innej przeglądarki."
+    "gstreamer": "Brakuje GStreamera. Zainstaluj wtyczki GStreamer ze swojej dystrybucji.",
+    "mse": "Media Source Extensions są wyłączone. W Firefoksie włącz media.mediasource.enabled w about:config.",
+    "formats": "Ta przeglądarka nie odtwarza strumieni Pley. W Firefoksie włącz media.mediasource.mp4.enabled w about:config."
   }
 }

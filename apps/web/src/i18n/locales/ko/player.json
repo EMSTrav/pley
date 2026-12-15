@@ -190,8 +190,8 @@
     "forward_other": "{{count}}초 앞으로"
   },
   "noStreams": {
-    "gstreamer": "Linux용 Pley는 GStreamer로 재생하는데, 필요한 플러그인이 없습니다. Pley의 .deb 및 .rpm 패키지를 설치하면 함께 설치됩니다. 또는 배포판의 GStreamer 플러그인을 설치하세요(Debian과 Ubuntu에서는 gstreamer1.0-plugins-bad와 gstreamer1.0-libav).",
-    "mse": "이 브라우저에서 Pley 스트림을 재생하는 Media Source Extensions가 꺼져 있거나 없습니다. Firefox에서는 about:config에서 media.mediasource.enabled를 true로 설정하세요. 그 밖에는 확장 프로그램 없이 시도하거나 다른 브라우저를 사용하세요.",
-    "formats": "이 브라우저는 Pley가 스트리밍하는 형식을 하나도 재생하지 못합니다. Firefox에서는 about:config에서 media.mediasource.mp4.enabled를 true로 설정하세요. 그 밖에는 다른 브라우저를 사용하세요."
+    "gstreamer": "GStreamer가 없습니다. 배포판의 GStreamer 플러그인을 설치하세요.",
+    "mse": "Media Source Extensions가 꺼져 있습니다. Firefox에서는 about:config에서 media.mediasource.enabled를 켜세요.",
+    "formats": "이 브라우저에서는 Pley 스트림을 재생할 수 없습니다. Firefox에서는 about:config에서 media.mediasource.mp4.enabled를 켜세요."
   }
 }

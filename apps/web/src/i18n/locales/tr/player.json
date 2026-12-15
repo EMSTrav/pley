@@ -193,8 +193,8 @@
     "forward_other": "{{count}} saniye ileri"
   },
   "noStreams": {
-    "gstreamer": "Linux için Pley, GStreamer üzerinden oynatır ve gereken eklentiler eksik. Pley’in .deb ve .rpm paketleri bunları kurar; ya da dağıtımınızın GStreamer eklentilerini kurun (Debian ve Ubuntu’da gstreamer1.0-plugins-bad ve gstreamer1.0-libav).",
-    "mse": "Bu tarayıcının Pley akışlarını oynatan Media Source Extensions özelliği kapalı ya da yok. Firefox’ta about:config içinde media.mediasource.enabled değerini true yapın; olmazsa uzantılar olmadan ya da başka bir tarayıcıda deneyin.",
-    "formats": "Bu tarayıcı, Pley’in akış yaptığı biçimlerin hiçbirini oynatamıyor. Firefox’ta about:config içinde media.mediasource.mp4.enabled değerini true yapın; olmazsa başka bir tarayıcı deneyin."
+    "gstreamer": "GStreamer eksik. Lütfen dağıtımınızın GStreamer eklentilerini kurun.",
+    "mse": "Media Source Extensions kapalı. Firefox’ta about:config içinde media.mediasource.enabled ayarını açın.",
+    "formats": "Bu tarayıcı Pley’in yayınlarını oynatamıyor. Firefox’ta about:config içinde media.mediasource.mp4.enabled ayarını açın."
   }
 }

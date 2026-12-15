@@ -193,8 +193,8 @@
     "forward_other": "Forward {{count}} seconds"
   },
   "noStreams": {
-    "gstreamer": "Pley for Linux plays through GStreamer, and the plugins it needs are missing. Pley's .deb and .rpm packages bring them; or install your distribution's GStreamer plugins (on Debian and Ubuntu, gstreamer1.0-plugins-bad and gstreamer1.0-libav).",
-    "mse": "This browser's Media Source Extensions, which play Pley's streams, are turned off or missing. In Firefox, set media.mediasource.enabled to true in about:config; otherwise try without extensions, or another browser.",
-    "formats": "This browser plays none of the formats Pley streams in. In Firefox, set media.mediasource.mp4.enabled to true in about:config; otherwise try another browser."
+    "gstreamer": "GStreamer is missing. Please install your distribution's GStreamer plugins.",
+    "mse": "Media Source Extensions are turned off. In Firefox, turn on media.mediasource.enabled in about:config.",
+    "formats": "This browser can't play Pley's streams. In Firefox, turn on media.mediasource.mp4.enabled in about:config."
   }
 }

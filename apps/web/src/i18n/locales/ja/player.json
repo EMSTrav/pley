@@ -190,8 +190,8 @@
     "forward_other": "{{count}}秒進む"
   },
   "noStreams": {
-    "gstreamer": "Linux版PleyはGStreamerで再生しますが、必要なプラグインがありません。Pleyの.debと.rpmパッケージなら、これらも一緒にインストールされます。または、お使いのディストリビューションのGStreamerプラグインをインストールしてください（DebianとUbuntuでは gstreamer1.0-plugins-bad と gstreamer1.0-libav）。",
-    "mse": "このブラウザーでは、Pleyのストリーム再生に使うMedia Source Extensionsがオフになっているか、ありません。Firefoxでは about:config で media.mediasource.enabled を true にしてください。それ以外の場合は、拡張機能なしで試すか、別のブラウザーを使ってください。",
-    "formats": "このブラウザーは、Pleyが配信する形式をどれも再生できません。Firefoxでは about:config で media.mediasource.mp4.enabled を true にしてください。それ以外の場合は、別のブラウザーを使ってください。"
+    "gstreamer": "GStreamerがありません。お使いのディストリビューションのGStreamerプラグインをインストールしてください。",
+    "mse": "Media Source Extensionsがオフになっています。Firefoxではabout:configでmedia.mediasource.enabledをオンにしてください。",
+    "formats": "このブラウザではPleyのストリームを再生できません。Firefoxではabout:configでmedia.mediasource.mp4.enabledをオンにしてください。"
   }
 }
