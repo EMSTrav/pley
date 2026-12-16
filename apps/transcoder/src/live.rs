@@ -856,9 +856,13 @@ fn video_args(plan: &Plan, enc: &EncoderInfo) -> Vec<String> {
         }
         HwAccel::Qsv => {
             let max = (u64::from(br) * 1000 + 1).to_string();
-            push(&["-preset", "veryfast", "-look_ahead", "0", "-forced_idr", "1", "-g", &gop, "-mbbrc", "1"]);
+            push(&["-preset", "veryfast", "-look_ahead", "0", "-forced_idr", "1", "-g", &gop]);
+            // In low power without bitrate control per macroblock, as
+            // jobs' H.264 (see `plan::QSV_VBR`).
             if enc.low_power {
                 push(&crate::plan::QSV_LOW_POWER);
+            } else {
+                push(&crate::plan::QSV_VBR);
             }
             push(&["-b:v", &b, "-maxrate", &max, "-bufsize", &buf, "-profile:v", "high"]);
         }
@@ -995,6 +999,7 @@ mod tests {
             accel: HwAccel::Nvenc,
             main10: false,
             low_power: false,
+            reorder_frames: None,
         };
         let x264 = EncoderInfo {
             name: "libx264".into(),
@@ -1003,6 +1008,7 @@ mod tests {
             accel: HwAccel::None,
             main10: false,
             low_power: false,
+            reorder_frames: None,
         };
         let mut plan = Plan {
             video: Some(stream("mpeg2video", 1080, true)),
@@ -1032,6 +1038,7 @@ mod tests {
             accel,
             main10: false,
             low_power: false,
+            reorder_frames: None,
         };
         let ff = Ffmpeg {
             ffmpeg: "ffmpeg".into(),
@@ -1082,6 +1089,7 @@ mod tests {
                     accel: HwAccel::None,
                     main10: false,
                     low_power: false,
+                    reorder_frames: None,
                 }],
                 ..Default::default()
             },

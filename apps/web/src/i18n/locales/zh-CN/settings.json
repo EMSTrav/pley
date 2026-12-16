@@ -37,7 +37,7 @@
     "countryHint": "用于影片的分级、配置文件的年龄限制，以及“发现”中“即将上映”的列表。",
     "metadata": {
       "title": "元数据",
-      "description": "海报、简介、评分、演职员和分集标题。",
+      "description": "海报、简介、评分、演职人员和分集标题。",
       "tmdbKey": "TMDB API 密钥",
       "tmdbKeyHint": "电影、合集和“修正匹配”使用 TMDB。可在 <a>themoviedb.org/settings/api</a> 免费获取密钥。没有密钥时，电影会保留文件名和本地封面，或使用其 NFO 文件中的信息。",
       "testTmdb": "测试 TMDB 密钥",
@@ -56,6 +56,9 @@
       "musicHint": "来自 <a>MusicBrainz</a> 的类型和发行日期，以及来自 Cover Art Archive 的封面（仅限没有封面的专辑）。文件中的标签优先。无需密钥；首次查询每专辑约需一秒。",
       "musicToggle": "来自 MusicBrainz 的音乐元数据",
       "testMusicBrainz": "测试 MusicBrainz",
+      "fanartKey": "fanart.tv API 密钥",
+      "fanartKeyHint": "艺人图片和背景图（MusicBrainz 没有）。可在 <a>fanart.tv/get-an-api-key</a> 免费获取个人密钥。艺人文件夹中的图片优先。",
+      "testFanart": "测试 fanart.tv 密钥",
       "books": "有声书元数据",
       "booksHint": "简介、年份和封面来自 <openlibrary>Open Library</openlibrary>，按书名和作者查找。文件带有 Audible ASIN（Libation 和 OpenAudible 会写入）的书，还会从 <audnexus>Audnexus</audnexus> 获取朗读者、系列和类型。文件中的标签优先。无需密钥。",
       "booksToggle": "来自 Open Library 和 Audnexus 的有声书元数据",
@@ -65,7 +68,7 @@
       "nfoToggle": "读取 NFO 文件",
       "language": "标题和简介",
       "languageHint": "适用于 TMDB 和 TheTVDB。TVmaze 仅提供英文。",
-      "attribution": "本产品使用 TMDB API，但未获得 TMDB 的认可或认证。剧集元数据来自 <tvdb>TheTVDB</tvdb>。TVmaze 的剧集数据采用 <license>CC BY-SA</license> 许可；MusicBrainz 的音乐数据属于公有领域。"
+      "attribution": "本产品使用 TMDB API，但未获得 TMDB 的认可或认证。剧集元数据来自 <tvdb>TheTVDB</tvdb>。TVmaze 的剧集数据采用 <license>CC BY-SA</license> 许可；MusicBrainz 的音乐数据和 Open Library 的有声书数据属于公有领域；Audnexus 的有声书数据和封面以及 fanart.tv 的艺人图片归其所有者所有。"
     },
     "subtitles": {
       "title": "字幕",
@@ -202,8 +205,8 @@
       "builds": {
         "windows": "Pley 的 Windows 安装程序自带的 FFmpeg、<gyan>gyan.dev 的完整构建</gyan> 或 <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "linux": "Pley 的 Docker 镜像自带的 FFmpeg，或 <jellyfin>jellyfin-ffmpeg</jellyfin>",
-        "macos": "Homebrew 的 ffmpeg-full",
-        "any": "Pley 的 Docker 镜像或 Windows 安装程序自带的 FFmpeg，Windows 上使用 <gyan>gyan.dev 的完整构建</gyan>，Windows 和 Linux 上使用 <jellyfin>jellyfin-ffmpeg</jellyfin>，Mac 上使用 Homebrew 的 ffmpeg-full"
+        "macos": "Pley 的 Apple 芯片版应用自带的 FFmpeg，或 Homebrew 的 ffmpeg-full",
+        "any": "Pley 的 Docker 镜像、Windows 安装程序或 Apple 芯片版应用自带的 FFmpeg，Windows 上使用 <gyan>gyan.dev 的完整构建</gyan>，Windows 和 Linux 上使用 <jellyfin>jellyfin-ffmpeg</jellyfin>，Mac 上使用 Homebrew 的 ffmpeg-full"
       }
     },
     "load": {
@@ -514,7 +517,7 @@
       "managedText": "无密码：从你的配置文件切换过去的儿童或访客。",
       "administrator": "管理员",
       "username": "用户名",
-      "usernameManagedHint": "仅供受管理的配置文件内部使用。",
+      "usernameManagedHint": "受管理的配置文件不用它登录，但 Tautulli 等工具可能会显示它。",
       "displayName": "显示名称",
       "displayNameHint": "显示在配置文件切换器和菜单中。",
       "password": "密码",
@@ -756,7 +759,12 @@
       "restarts_other": "{{count}} 次重启",
       "burnIn": "内嵌字幕",
       "copied": "{{codec}}（复制）",
-      "preset": "预设 {{preset}}"
+      "preset": "预设 {{preset}}",
+      "tonemapQuality": {
+        "high": "高质量",
+        "balanced": "均衡质量",
+        "fast": "快速质量"
+      }
     },
     "live": {
       "runningJobs": "运行中的任务",

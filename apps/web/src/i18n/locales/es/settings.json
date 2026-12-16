@@ -56,6 +56,9 @@
       "musicHint": "Géneros y fechas de lanzamiento de <a>MusicBrainz</a>, y portadas del Cover Art Archive para los álbumes que no tienen. Las etiquetas de los archivos tienen prioridad. No hace falta clave; la primera búsqueda tarda alrededor de un segundo por álbum.",
       "musicToggle": "Metadatos de música de MusicBrainz",
       "testMusicBrainz": "Probar MusicBrainz",
+      "fanartKey": "Clave de API de fanart.tv",
+      "fanartKeyHint": "Imágenes y fondos de los artistas, que MusicBrainz no tiene. Clave personal gratuita en <a>fanart.tv/get-an-api-key</a>. Las imágenes de la carpeta del artista tienen prioridad.",
+      "testFanart": "Probar la clave de fanart.tv",
       "books": "Metadatos de audiolibros",
       "booksHint": "Sinopsis, años y portadas de <openlibrary>Open Library</openlibrary>, por título y autor. Para los libros cuyos archivos llevan un ASIN de Audible, como lo escriben Libation y OpenAudible, también narradores, series y géneros, de <audnexus>Audnexus</audnexus>. Las etiquetas de los archivos tienen prioridad. No hace falta clave.",
       "booksToggle": "Metadatos de audiolibros de Open Library y Audnexus",
@@ -65,7 +68,7 @@
       "nfoToggle": "Leer los archivos NFO",
       "language": "Títulos y resúmenes",
       "languageHint": "Para TMDB y TheTVDB. TVmaze está en inglés.",
-      "attribution": "Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica. Metadatos de TV de <tvdb>TheTVDB</tvdb>. Los datos de TV de TVmaze tienen licencia <license>CC BY-SA</license>; los datos de música de MusicBrainz y los de audiolibros de Open Library son de dominio público; los datos y las portadas de audiolibros de Audnexus pertenecen a sus titulares."
+      "attribution": "Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica. Metadatos de TV de <tvdb>TheTVDB</tvdb>. Los datos de TV de TVmaze tienen licencia <license>CC BY-SA</license>; los datos de música de MusicBrainz y los de audiolibros de Open Library son de dominio público; los datos y las portadas de audiolibros de Audnexus y las imágenes de artistas de fanart.tv pertenecen a sus titulares."
     },
     "subtitles": {
       "title": "Subtítulos",
@@ -204,8 +207,8 @@
       "builds": {
         "windows": "el que trae el instalador de Pley para Windows, <gyan>la versión completa de gyan.dev</gyan> o <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "linux": "el que trae la imagen Docker de Pley, o <jellyfin>jellyfin-ffmpeg</jellyfin>",
-        "macos": "ffmpeg-full de Homebrew",
-        "any": "el que traen la imagen Docker o el instalador para Windows de Pley, <gyan>la versión completa de gyan.dev</gyan> en Windows, <jellyfin>jellyfin-ffmpeg</jellyfin> en Windows y Linux, o ffmpeg-full de Homebrew en un Mac"
+        "macos": "el que trae la app de Pley para Apple silicon, o ffmpeg-full de Homebrew",
+        "any": "el que traen la imagen Docker, el instalador para Windows o la app para Apple silicon de Pley, <gyan>la versión completa de gyan.dev</gyan> en Windows, <jellyfin>jellyfin-ffmpeg</jellyfin> en Windows y Linux, o ffmpeg-full de Homebrew en un Mac"
       }
     },
     "load": {
@@ -524,7 +527,7 @@
       "managedText": "Sin contraseña: un niño o un invitado al que cambias desde tu perfil.",
       "administrator": "Administrador",
       "username": "Nombre de usuario",
-      "usernameManagedHint": "Solo se usa internamente en los perfiles gestionados.",
+      "usernameManagedHint": "Los perfiles gestionados no inician sesión con él, pero herramientas como Tautulli pueden mostrarlo.",
       "displayName": "Nombre visible",
       "displayNameHint": "Se muestra en el selector de perfiles y en los menús.",
       "password": "Contraseña",
@@ -776,7 +779,12 @@
       "restarts_other": "{{count}} reinicios",
       "burnIn": "subtítulos incrustados",
       "copied": "{{codec}} (copia)",
-      "preset": "preajuste {{preset}}"
+      "preset": "preajuste {{preset}}",
+      "tonemapQuality": {
+        "high": "calidad alta",
+        "balanced": "calidad equilibrada",
+        "fast": "calidad rápida"
+      }
     },
     "live": {
       "runningJobs": "Tareas en curso",

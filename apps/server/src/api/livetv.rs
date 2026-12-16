@@ -254,7 +254,16 @@ pub(crate) async fn start_watching(
         tunes.push(Tune { channel, source_name, max_connections, user_agent });
     }
     let watching = state.live.tuners.watch(user, &tunes, how).await?;
-    state.live.watched(user.id, id).await;
+    if watching.kind == ViewerKind::Stream {
+        // Nothing waits between a stream reader counted and its response
+        // made, which ends it when dropped: a request dropped while this
+        // waited would leave it counted for good.
+        let live = state.live.clone();
+        let user_id = user.id;
+        tokio::spawn(async move { live.watched(user_id, id).await });
+    } else {
+        state.live.watched(user.id, id).await;
+    }
     Ok((watching, channel))
 }
 
@@ -402,6 +411,18 @@ pub async fn session_plan(
     let hwaccel = state.settings.get().hwaccel;
     let plan = state.live.tuners.plan(&session, &user, &settings, hwaccel, Duration::from_secs(3)).await?;
     Ok(Json(plan))
+}
+
+/// The session's player couldn't show the channel's picture as big as it
+/// is made: `{ smaller: true }` when it gets a smaller one from now (its
+/// playlist read again), `false` when there is none smaller to give.
+pub async fn session_smaller(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(session): Path<String>,
+) -> ApiResult<Json<serde_json::Value>> {
+    let smaller = state.live.tuners.smaller(&session, &user)?;
+    Ok(Json(serde_json::json!({ "smaller": smaller })))
 }
 
 /// Stops watching: the connection is let go once nobody else watches.

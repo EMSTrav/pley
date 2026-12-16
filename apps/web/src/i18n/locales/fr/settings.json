@@ -56,6 +56,9 @@
       "musicHint": "Genres et dates de sortie depuis <a>MusicBrainz</a>, et pochettes depuis le Cover Art Archive pour les albums qui n’en ont pas. Les tags des fichiers priment. Aucune clé requise ; la première recherche prend environ une seconde par album.",
       "musicToggle": "Métadonnées musicales depuis MusicBrainz",
       "testMusicBrainz": "Tester MusicBrainz",
+      "fanartKey": "Clé d’API fanart.tv",
+      "fanartKeyHint": "Images et fonds des artistes, que MusicBrainz n’a pas. Clé personnelle gratuite sur <a>fanart.tv/get-an-api-key</a>. Les images du dossier de l’artiste priment.",
+      "testFanart": "Tester la clé fanart.tv",
       "books": "Métadonnées des livres audio",
       "booksHint": "Résumés, années et couvertures depuis <openlibrary>Open Library</openlibrary>, par titre et auteur. Pour les livres dont les fichiers portent un ASIN Audible, comme l’écrivent Libation et OpenAudible, aussi les narrateurs, séries et genres, depuis <audnexus>Audnexus</audnexus>. Les tags des fichiers priment. Aucune clé requise.",
       "booksToggle": "Métadonnées des livres audio depuis Open Library et Audnexus",
@@ -65,7 +68,7 @@
       "nfoToggle": "Lire les fichiers NFO",
       "language": "Titres et résumés",
       "languageHint": "Pour TMDB et TheTVDB. TVmaze est en anglais.",
-      "attribution": "Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB. Métadonnées TV de <tvdb>TheTVDB</tvdb>. Les données TV de TVmaze sont sous licence <license>CC BY-SA</license> ; les données musicales de MusicBrainz et celles des livres audio d’Open Library sont dans le domaine public ; les données et couvertures de livres audio d’Audnexus appartiennent à leurs ayants droit."
+      "attribution": "Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB. Métadonnées TV de <tvdb>TheTVDB</tvdb>. Les données TV de TVmaze sont sous licence <license>CC BY-SA</license> ; les données musicales de MusicBrainz et celles des livres audio d’Open Library sont dans le domaine public ; les données et couvertures de livres audio d’Audnexus et les images d’artistes de fanart.tv appartiennent à leurs ayants droit."
     },
     "subtitles": {
       "title": "Sous-titres",
@@ -204,8 +207,8 @@
       "builds": {
         "windows": "celui qu’apporte l’installateur de Pley pour Windows, <gyan>la version complète de gyan.dev</gyan> ou <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "linux": "celui qu’apporte l’image Docker de Pley, ou <jellyfin>jellyfin-ffmpeg</jellyfin>",
-        "macos": "ffmpeg-full de Homebrew",
-        "any": "celui qu’apportent l’image Docker ou l’installateur pour Windows de Pley, <gyan>la version complète de gyan.dev</gyan> sous Windows, <jellyfin>jellyfin-ffmpeg</jellyfin> sous Windows et Linux, ou ffmpeg-full de Homebrew sur un Mac"
+        "macos": "celui qu’apporte l’application Pley pour Apple silicon, ou ffmpeg-full de Homebrew",
+        "any": "celui qu’apportent l’image Docker, l’installateur pour Windows ou l’application pour Apple silicon de Pley, <gyan>la version complète de gyan.dev</gyan> sous Windows, <jellyfin>jellyfin-ffmpeg</jellyfin> sous Windows et Linux, ou ffmpeg-full de Homebrew sur un Mac"
       }
     },
     "load": {
@@ -524,7 +527,7 @@
       "managedText": "Sans mot de passe : un enfant ou un invité vers qui vous basculez depuis votre profil.",
       "administrator": "Administrateur",
       "username": "Nom d’utilisateur",
-      "usernameManagedHint": "Utilisé seulement en interne pour les profils gérés.",
+      "usernameManagedHint": "Les profils gérés ne s’en servent pas pour se connecter, mais des outils comme Tautulli peuvent l’afficher.",
       "displayName": "Nom affiché",
       "displayNameHint": "Affiché dans le sélecteur de profil et les menus.",
       "password": "Mot de passe",
@@ -776,7 +779,12 @@
       "restarts_other": "{{count}} redémarrages",
       "burnIn": "sous-titres incrustés",
       "copied": "{{codec}} (copie)",
-      "preset": "préréglage {{preset}}"
+      "preset": "préréglage {{preset}}",
+      "tonemapQuality": {
+        "high": "qualité élevée",
+        "balanced": "qualité équilibrée",
+        "fast": "qualité rapide"
+      }
     },
     "live": {
       "runningJobs": "Tâches en cours",
