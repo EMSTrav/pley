@@ -8,6 +8,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-16
+
 ### Changed
 
 - On TVs from 2020 on, a video played as it is that is resumed part way
@@ -384,7 +386,8 @@ describes how they are made.
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-12...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
 [0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
 [0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-06
