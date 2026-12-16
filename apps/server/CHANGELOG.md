@@ -14,6 +14,14 @@ describes how they are made.
 - Search finds movies and shows by the words of their tagline and summary,
   which the web app lists in a group of their own after the titles, Live TV
   and people it finds.
+- Search finds words however their letters are written: "coeur" finds
+  "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
+  "ＳＰＥＣ".
+
+### Fixed
+
+- Search finds Korean, Japanese, Greek and Russian titles typed as they
+  are written ("기생충", "ゴジラ").
 
 ## [0.1.28] - 2026-12-16
 

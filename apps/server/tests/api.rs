@@ -353,6 +353,66 @@ async fn search_reads_slips_years_and_words_written_together() {
 }
 
 #[tokio::test]
+async fn search_finds_words_however_their_letters_are_written() {
+    let app = TestApp::new().await;
+    let token = app.setup_admin().await;
+    for name in [
+        "Cœur de pirate (2010)",
+        "Straße (2015)",
+        "Kadın (2020)",
+        "기생충 (2019)",
+        "ゴジラ (1954)",
+        "ＳＰＥＣ (2010)",
+        "Αθήνα (2000)",
+        "Harbor (1990)",
+        "Gale (1987)",
+    ] {
+        app.media_file(&format!("movies/{name}/{name}.mkv"), 1024);
+    }
+    app.library(&token, "Movies", "movies", "movies").await;
+    for (title, summary) in [("Harbor", "Opowieść o miłości nad morzem."), ("Gale", "第２次世界大戦中の物語。")]
+    {
+        sqlx::query("UPDATE items SET summary = ? WHERE kind = 'movie' AND title = ?")
+            .bind(summary)
+            .bind(title)
+            .execute(&app.state.db.write)
+            .await
+            .unwrap();
+    }
+    let search = |q: &'static str| {
+        let (app, token) = (&app, &token);
+        async move {
+            let query = url::form_urlencoded::Serializer::new(String::new()).append_pair("q", q).finish();
+            let body = app.get(&format!("/api/search?{query}&about=1"), token).await.body;
+            (titles(&body["items"]), titles(&body["about"]))
+        }
+    };
+
+    // Letters written two ways, either way.
+    for q in ["coeur", "cœur", "Coeur de"] {
+        assert_eq!(search(q).await.0, ["Cœur de pirate"], "{q}");
+    }
+    for q in ["strasse", "strass", "STRASSE"] {
+        assert_eq!(search(q).await.0, ["Straße"], "{q}");
+    }
+    for q in ["kadin", "kadın"] {
+        assert_eq!(search(q).await.0, ["Kadın"], "{q}");
+    }
+    assert_eq!(search("milosci").await.1, ["Harbor"], "in summaries too");
+    // Letters whose marks the index keeps, by their title alone.
+    assert_eq!(search("기생충").await.0, ["기생충"], "Korean");
+    assert_eq!(search("기생").await.0, ["기생충"], "its beginning");
+    assert_eq!(search("ゴジラ").await.0, ["ゴジラ"], "kana with their marks");
+    assert_eq!(search("\u{30B3}\u{3099}\u{30B7}\u{3099}\u{30E9}").await.0, ["ゴジラ"], "typed decomposed");
+    assert_eq!(search("αθήνα").await.0, ["Αθήνα"], "Greek");
+    // Compatibility forms: a title either way, a summary as written.
+    for q in ["spec", "ＳＰＥＣ"] {
+        assert_eq!(search(q).await.0, ["ＳＰＥＣ"], "{q}");
+    }
+    assert_eq!(search("第２次世界大戦").await.1, ["Gale"]);
+}
+
+#[tokio::test]
 async fn search_finds_movies_and_shows_by_their_summary_apart_from_titles() {
     let app = TestApp::new().await;
     let token = app.setup_admin().await;

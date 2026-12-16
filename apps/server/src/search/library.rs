@@ -259,14 +259,17 @@ pub async fn items_and_summaries(
     let found = titles(db, user_id, &query, limit).await?;
     // The year does to summaries what it did to titles.
     let readings = match found.year {
-        Year::Absent => vec![(query.tokens.clone(), None)],
-        Year::Narrows(year) => vec![(query.tokens.clone(), Some(year))],
-        Year::Word => vec![(query.all_tokens(), None)],
-        Year::Unknown => vec![(query.tokens.clone(), query.year), (query.all_tokens(), None)],
+        Year::Absent => vec![(query.words.clone(), query.written.clone(), None)],
+        Year::Narrows(year) => vec![(query.words.clone(), query.written.clone(), Some(year))],
+        Year::Word => vec![(query.all_words(), query.all_written(), None)],
+        Year::Unknown => vec![
+            (query.words.clone(), query.written.clone(), query.year),
+            (query.all_words(), query.all_written(), None),
+        ],
     };
     let mut ids = Vec::new();
-    for (words, year) in readings {
-        match matching_summaries(db, user_id, &found, &words, year, limit).await {
+    for (words, written, year) in readings {
+        match matching_summaries(db, user_id, &found, (&words, &written), year, limit).await {
             Ok(found) => ids = found,
             Err(e) => tracing::warn!("search: summaries weren't searched: {e}"),
         }
@@ -310,7 +313,7 @@ enum Year {
 
 async fn titles(db: &Db, user_id: i64, query: &Query, limit: i64) -> sqlx::Result<Titles> {
     let index = db.search.get(db).await;
-    let mut reading = fuzzy::read(&query.words, &index.titles);
+    let mut reading = fuzzy::read(&query.words, &index.titles).or_written(&query.words, &query.written);
     let mut ids = matching_items(db, user_id, &reading, query.year).await?;
     let mut year = match query.year {
         None => Year::Absent,
@@ -319,7 +322,8 @@ async fn titles(db: &Db, user_id: i64, query: &Query, limit: i64) -> sqlx::Resul
     };
     if ids.is_empty() && query.year.is_some() {
         // No title of that year: the year is part of the title ("2001: …", "Blade Runner 2049").
-        reading = fuzzy::read(&query.all_words(), &index.titles);
+        let words = query.all_words();
+        reading = fuzzy::read(&words, &index.titles).or_written(&words, &query.all_written());
         ids = matching_items(db, user_id, &reading, None).await?;
         if !ids.is_empty() {
             year = Year::Word;
@@ -366,14 +370,14 @@ async fn matching_items(db: &Db, user_id: i64, reading: &Reading, year: Option<i
 /// [`too_common`]). Only such a
 /// word is looked for by its beginning, when its beginning is in few enough
 /// too: short or common ones would make the index read most of itself.
-/// `words` are as typed (see [`Query::tokens`]): the index's tokenizer folds
-/// them as it folded the summaries, and words read as others are the
-/// titles' own.
+/// `words` are folded as the index folded the summaries (see
+/// [`Query::words`]), with each as `written` where that's another way; words
+/// read as others are the titles' own.
 async fn matching_summaries(
     db: &Db,
     user_id: i64,
     titles: &Titles,
-    words: &[String],
+    (words, written): (&[String], &[Option<String>]),
     year: Option<i64>,
     limit: i64,
 ) -> sqlx::Result<Vec<i64>> {
@@ -388,7 +392,7 @@ async fn matching_summaries(
     };
     let mut telling = Vec::new();
     for word in words.iter().filter(|w| is_long(w)) {
-        if !is_common(&mut conn, &quoted(word, word.chars().all(is_cjk)), summaries).await? {
+        if !is_common(&mut conn, &quoted(word, word.chars().any(is_cjk)), summaries).await? {
             telling.push(word.as_str());
         }
     }
@@ -423,7 +427,7 @@ async fn matching_summaries(
         let more = async {
             let mut begun = Vec::new();
             if !whole {
-                for &word in telling.iter().filter(|w| !w.chars().all(is_cjk)) {
+                for &word in telling.iter().filter(|w| !w.chars().any(is_cjk)) {
                     if !is_common(&mut conn, &quoted(word, true), summaries).await? {
                         begun.push(word);
                     }
@@ -439,7 +443,7 @@ async fn matching_summaries(
             }
             let mut q = sqlx::query_as::<_, Titled>(sqlx::AssertSqlSafe(sql.as_str()))
                 .bind(user_id)
-                .bind(summary_fts(words, &begun));
+                .bind(summary_fts(words, written, &begun));
             if let Some(year) = year {
                 q = q.bind(year - 1).bind(year + 1);
             }
@@ -518,12 +522,22 @@ fn too_common(docs: i64, summaries: i64) -> bool {
 }
 
 /// `words` as `items_summary_fts` matches them: every one whole but those
-/// `begun`, found by their beginning. Chinese, Japanese and Korean are
-/// always begun: the tokenizer keeps a run of them as one word, so a word
-/// of them is found where a run begins.
-fn summary_fts(words: &[String], begun: &[&str]) -> String {
-    let begins = |w: &str| w.chars().all(is_cjk) || begun.contains(&w);
-    words.iter().map(|w| quoted(w, begins(w))).collect::<Vec<_>>().join(" AND ")
+/// `begun`, found by their beginning. Words with Chinese, Japanese or
+/// Korean in them are always begun: the tokenizer keeps a run of them as
+/// one word, so a word of them is found where a run begins.
+fn summary_fts(words: &[String], written: &[Option<String>], begun: &[&str]) -> String {
+    let begins = |w: &str| w.chars().any(is_cjk) || begun.contains(&w);
+    let written = written.iter().chain(std::iter::repeat(&None));
+    words
+        .iter()
+        .zip(written)
+        .map(|(w, written)| match written {
+            // Written in compatibility forms ("第２次"): found as written too.
+            Some(written) => format!("({} OR {})", quoted(w, begins(w)), quoted(written, begins(w))),
+            None => quoted(w, begins(w)),
+        })
+        .collect::<Vec<_>>()
+        .join(" AND ")
 }
 
 /// `word` quoted for FTS5, as a word's beginning when `begins`.
@@ -624,7 +638,8 @@ pub async fn people(db: &Db, user_id: i64, input: &str, limit: i64) -> sqlx::Res
     }
     let index = db.search.get(db).await;
     // Names have no years: a year is a word.
-    let reading = fuzzy::read(&query.all_words(), &index.names);
+    let words = query.all_words();
+    let reading = fuzzy::read(&words, &index.names).or_written(&words, &query.all_written());
     let mut rows = match reading.fts() {
         Some(fts) => unless_unreadable(credited(db, user_id, Candidates::Matching(&fts), limit).await)?,
         None => Vec::new(),
@@ -785,15 +800,17 @@ mod tests {
 
     #[test]
     fn summaries_match_short_words_whole_and_chinese_where_a_run_begins() {
-        let words = |q: &str| Query::parse(q).tokens;
-        assert_eq!(summary_fts(&words("a star is born"), &[]), r#""a" AND "star" AND "is" AND "born""#);
-        assert_eq!(summary_fts(&words("a star is born"), &["star"]), r#""a" AND "star"* AND "is" AND "born""#);
-        assert_eq!(summary_fts(&words("東京 night"), &[]), r#""東京"* AND "night""#);
-        assert_eq!(summary_fts(&words("가족 night"), &[]), r#""가족"* AND "night""#);
-        assert_eq!(summary_fts(&words("Ocean's"), &[]), r#""Ocean" AND "s""#, "split as the index splits");
+        let words = |q: &str| Query::parse(q).words;
+        let fts = |q: &str, begun: &[&str]| summary_fts(&words(q), &Query::parse(q).written, begun);
+        assert_eq!(fts("a star is born", &[]), r#""a" AND "star" AND "is" AND "born""#);
+        assert_eq!(fts("a star is born", &["star"]), r#""a" AND "star"* AND "is" AND "born""#);
+        assert_eq!(fts("東京 night", &[]), r#""東京"* AND "night""#);
+        assert_eq!(fts("가족 night", &[]), r#""가족"* AND "night""#);
+        assert_eq!(fts("Ocean's", &[]), r#""ocean" AND "s""#, "split as the index splits");
+        assert_eq!(fts("第２次 Cœur", &[]), r#"("第2次"* OR "第２次"*) AND "coeur""#, "as written too");
         // Beside Chinese, Japanese or Korean, Latin words and numbers are begun too, but for single letters.
         let beside = |q: &str| beside_cjk(&words(q)).map(str::to_owned).collect::<Vec<_>>();
-        assert_eq!(beside("CIA 요원 007 2 x"), ["CIA", "007"]);
+        assert_eq!(beside("CIA 요원 007 2 x"), ["cia", "007"]);
         assert!(beside("CIA agent 007").is_empty(), "only beside them");
     }
 

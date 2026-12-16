@@ -15,15 +15,25 @@ CREATE VIRTUAL TABLE items_summary_fts USING fts5(
     content = '', contentless_delete = 1, detail = none,
     tokenize = 'unicode61 remove_diacritics 2'
 );
+-- The words as search spells them: letters the tokenizer keeps as they are,
+-- which people write another way too ("cœur" as "coeur", "Straße" as
+-- "Strasse"), written that way, as search writes them in what it looks for
+-- (see `plain` in search/text.rs).
+CREATE VIEW items_summary_words AS SELECT i.id, i.kind,
+    replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(i.title, 'œ', 'oe'), 'Œ', 'oe'), 'æ', 'ae'), 'Æ', 'ae'), 'ß', 'ss'), 'ẞ', 'ss'), 'ł', 'l'), 'Ł', 'l'), 'ø', 'o'), 'Ø', 'o'), 'đ', 'd'), 'Đ', 'd'), 'ı', 'i') AS title,
+    replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(i.original_title, 'œ', 'oe'), 'Œ', 'oe'), 'æ', 'ae'), 'Æ', 'ae'), 'ß', 'ss'), 'ẞ', 'ss'), 'ł', 'l'), 'Ł', 'l'), 'ø', 'o'), 'Ø', 'o'), 'đ', 'd'), 'Đ', 'd'), 'ı', 'i') AS original_title,
+    replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(i.tagline, 'œ', 'oe'), 'Œ', 'oe'), 'æ', 'ae'), 'Æ', 'ae'), 'ß', 'ss'), 'ẞ', 'ss'), 'ł', 'l'), 'Ł', 'l'), 'ø', 'o'), 'Ø', 'o'), 'đ', 'd'), 'Đ', 'd'), 'ı', 'i') AS tagline,
+    replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(i.summary, 'œ', 'oe'), 'Œ', 'oe'), 'æ', 'ae'), 'Æ', 'ae'), 'ß', 'ss'), 'ẞ', 'ss'), 'ł', 'l'), 'Ł', 'l'), 'ø', 'o'), 'Ø', 'o'), 'đ', 'd'), 'Đ', 'd'), 'ı', 'i') AS summary
+FROM items i;
 INSERT INTO items_summary_fts(rowid, title, original_title, tagline, summary)
-    SELECT id, title, original_title, tagline, summary FROM items
+    SELECT id, title, original_title, tagline, summary FROM items_summary_words
     WHERE kind IN ('movie', 'show') AND (tagline IS NOT NULL OR summary IS NOT NULL);
 
 CREATE TRIGGER items_summary_fts_insert AFTER INSERT ON items
 WHEN new.kind IN ('movie', 'show') AND (new.tagline IS NOT NULL OR new.summary IS NOT NULL)
 BEGIN
     INSERT INTO items_summary_fts(rowid, title, original_title, tagline, summary)
-        VALUES (new.id, new.title, new.original_title, new.tagline, new.summary);
+        SELECT id, title, original_title, tagline, summary FROM items_summary_words WHERE id = new.id;
 END;
 CREATE TRIGGER items_summary_fts_delete AFTER DELETE ON items
 WHEN old.kind IN ('movie', 'show')
@@ -39,6 +49,6 @@ WHEN (old.kind IN ('movie', 'show') OR new.kind IN ('movie', 'show'))
 BEGIN
     DELETE FROM items_summary_fts WHERE rowid = old.id;
     INSERT INTO items_summary_fts(rowid, title, original_title, tagline, summary)
-        SELECT new.id, new.title, new.original_title, new.tagline, new.summary
-        WHERE new.kind IN ('movie', 'show') AND (new.tagline IS NOT NULL OR new.summary IS NOT NULL);
+        SELECT id, title, original_title, tagline, summary FROM items_summary_words
+        WHERE id = new.id AND new.kind IN ('movie', 'show') AND (new.tagline IS NOT NULL OR new.summary IS NOT NULL);
 END;

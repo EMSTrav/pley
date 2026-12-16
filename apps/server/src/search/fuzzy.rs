@@ -19,6 +19,10 @@ const MAX_ALTERNATIVES: usize = 8;
 #[derive(Debug, Default)]
 pub struct Words {
     sorted: Vec<(Box<str>, u32)>,
+    /// The words written another way than search writes them, as it writes
+    /// them, then as they are, in order: with letters written two ways
+    /// ("cœur", see [`super::text::plain`]) or in compatibility forms ("ｓｐｅｃ").
+    spelled: Vec<(Box<str>, Box<str>)>,
 }
 
 impl Words {
@@ -28,7 +32,29 @@ impl Words {
         sorted.sort_unstable();
         sorted.dedup_by(|a, b| a.0 == b.0);
         sorted.shrink_to_fit();
-        Words { sorted }
+        let mut spelled: Vec<(Box<str>, Box<str>)> = sorted
+            .iter()
+            .filter(|(w, _)| !w.is_ascii())
+            .filter_map(|(w, _)| match super::text::index_words(w).as_slice() {
+                [plain] if **plain != **w => Some((plain.clone().into_boxed_str(), w.clone())),
+                _ => None,
+            })
+            .collect();
+        spelled.sort_unstable();
+        Words { sorted, spelled }
+    }
+
+    /// The words that `word` stands for written another way: "cœur" for
+    /// "coeur", "straße" for "strasse", "ｓｐｅｃ" for "spec", and with
+    /// `begun`, those it begins written so.
+    pub fn spelled(&self, word: &str, begun: bool) -> Vec<String> {
+        let from = self.spelled.partition_point(|(plain, _)| **plain < *word);
+        self.spelled[from..]
+            .iter()
+            .take_while(|(plain, _)| if begun { plain.starts_with(word) } else { **plain == *word })
+            .take(MAX_ALTERNATIVES)
+            .map(|(_, w)| w.to_string())
+            .collect()
     }
 
     /// The words of `names` (folded, see [`super::text::fold`]).
@@ -181,6 +207,19 @@ impl Reading {
         Reading { groups: words.iter().map(|w| vec![Term::Begins(w.clone())]).collect(), corrected: false }
     }
 
+    /// Also finding each of `words` as `written` (see
+    /// [`super::text::Query::written`]), where that's another way.
+    pub fn or_written(mut self, words: &[String], written: &[Option<String>]) -> Self {
+        for (word, written) in words.iter().zip(written) {
+            let Some(written) = written else { continue };
+            let typed = Term::Begins(word.clone());
+            if let Some(group) = self.groups.iter_mut().find(|g| g.first() == Some(&typed)) {
+                group.push(Term::Begins(written.clone()));
+            }
+        }
+        self
+    }
+
     /// As FTS5 reads it: `("matirx"* OR "matrix"*) AND "the"*`.
     pub fn fts(&self) -> Option<String> {
         let groups: Vec<String> = self
@@ -209,8 +248,11 @@ pub fn read(words: &[String], known: &Words) -> Reading {
     while i < words.len() {
         let word = &words[i];
         let last = i == words.len() - 1;
-        let has = known.contains(word) || (last && known.begins(word));
+        // Written another way in the names ("coeur" for "cœur"): as typed.
+        let spelled = known.spelled(word, last);
+        let has = known.contains(word) || (last && known.begins(word)) || !spelled.is_empty();
         let mut group = vec![Term::Begins(word.clone())];
+        group.extend(spelled.into_iter().map(Term::Begins));
         if let Some(next) = words.get(i + 1) {
             let joined = format!("{word}{next}");
             if known.contains(&joined) && !(has && known.contains(next)) {

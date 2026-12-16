@@ -2029,7 +2029,13 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   and punctuation aside; a title's sort title counts, so "office" is the
   whole of "The Office"), then names that begin with it, then a word of the
   name onwards, then the rest. Items have words in their title or original
-  title starting with each word of `q`; a year ending `q` ("alien 1979")
+  title starting with each word of `q`, written as the full-text indexes
+  keep words: the accents of Latin letters aside ("amelie" finds
+  "Amélie"), but not those of other letters, which the indexes keep
+  ("чёрный", "αθήνα", "ゴジラ"; Korean syllables stay whole), and letters
+  written two ways either way ("coeur" and "cœur", "strasse" and "Straße",
+  "kadin" and "kadın"; œ, æ, ß, ł, ø, đ and ı), as compatibility forms
+  ("spec" finds "ＳＰＥＣ"); a year ending `q` ("alien 1979")
   keeps the titles of that year (or one either side), unless none has the
   other words, when it is a word of the title ("blade runner 2049"). When
   more match than `limit`, the closest are kept, movies, shows, artists and
@@ -2055,8 +2061,9 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   Japanese and Korean, a word is found where a run of letters begins, as
   the summaries' index keeps such a run whole, and a word in other letters
   beside one, of three letters or two digits, by its beginning ("CIA" in
-  "CIA는"). The Plex- and Jellyfin-compatible searches don't look in
-  taglines and summaries.
+  "CIA는"). A summary written in compatibility forms ("第２次") is found
+  by a search written so. The Plex- and Jellyfin-compatible searches
+  don't look in taglines and summaries.
   People have words starting with each word of `q`, the most credited
   first among equals. Channels match by name (its words in any order: "f1
   sports" finds "UK| SPORTS F1"; a quality such as "hd" that no channel
