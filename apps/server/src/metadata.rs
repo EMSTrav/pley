@@ -168,6 +168,7 @@ struct MovieDetails {
     overview: Option<String>,
     tagline: Option<String>,
     vote_average: Option<f64>,
+    vote_count: Option<i64>,
     release_date: Option<String>,
     runtime: Option<i64>,
     #[serde(default)]
@@ -209,6 +210,7 @@ struct TvDetails {
     overview: Option<String>,
     tagline: Option<String>,
     vote_average: Option<f64>,
+    vote_count: Option<i64>,
     first_air_date: Option<String>,
     #[serde(default)]
     genres: Vec<Named>,
@@ -1079,7 +1081,7 @@ impl MetadataAgent {
             .and_then(|c| crate::ratings::age(country.as_deref(), crate::ratings::Kind::Film, c));
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE items SET title = ?, sort_title = ?, original_title = ?, year = COALESCE(?, year), summary = ?, tagline = ?,
-                rating = ?, content_rating = CASE WHEN {RATING_LOCKED} THEN content_rating ELSE ? END,
+                rating = ?, rating_votes = ?, content_rating = CASE WHEN {RATING_LOCKED} THEN content_rating ELSE ? END,
                 content_rating_country = CASE WHEN {RATING_LOCKED} THEN content_rating_country ELSE ? END,
                 rating_age = CASE WHEN {RATING_LOCKED} THEN rating_age ELSE ? END,
                 genres = ?, studio = ?, release_date = ?, duration_ms = COALESCE(duration_ms, ?),
@@ -1094,6 +1096,7 @@ impl MetadataAgent {
         .bind(details.overview.filter(|s| !s.is_empty()))
         .bind(details.tagline.filter(|s| !s.is_empty()))
         .bind(details.vote_average.filter(|v| *v > 0.0))
+        .bind(details.vote_average.filter(|v| *v > 0.0).and(details.vote_count))
         .bind(certification)
         .bind(country)
         .bind(age)
@@ -1157,7 +1160,7 @@ impl MetadataAgent {
         let age = rating.as_deref().and_then(|r| crate::ratings::age(country.as_deref(), crate::ratings::Kind::Tv, r));
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE items SET title = ?, sort_title = ?, original_title = ?, year = COALESCE(?, year), summary = ?, tagline = ?,
-                rating = ?, content_rating = CASE WHEN {RATING_LOCKED} THEN content_rating ELSE ? END,
+                rating = ?, rating_votes = ?, content_rating = CASE WHEN {RATING_LOCKED} THEN content_rating ELSE ? END,
                 content_rating_country = CASE WHEN {RATING_LOCKED} THEN content_rating_country ELSE ? END,
                 rating_age = CASE WHEN {RATING_LOCKED} THEN rating_age ELSE ? END,
                 genres = ?, studio = ?, release_date = ?, tmdb_id = ?, imdb_id = COALESCE(?, imdb_id),
@@ -1171,6 +1174,7 @@ impl MetadataAgent {
         .bind(details.overview.filter(|s| !s.is_empty()))
         .bind(details.tagline.filter(|s| !s.is_empty()))
         .bind(details.vote_average.filter(|v| *v > 0.0))
+        .bind(details.vote_average.filter(|v| *v > 0.0).and(details.vote_count))
         .bind(rating)
         .bind(country)
         .bind(age)

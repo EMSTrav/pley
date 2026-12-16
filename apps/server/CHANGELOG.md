@@ -13,7 +13,8 @@ describes how they are made.
 
 - Search finds movies and shows by the words of their tagline and summary,
   which the web app lists in a group of their own after the titles, Live TV
-  and people it finds.
+  and people it finds, the best rated first, a rating on fewer than 10
+  votes counting as none.
 - Search finds words however their letters are written: "coeur" finds
   "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
   "ＳＰＥＣ".

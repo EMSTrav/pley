@@ -500,15 +500,28 @@ async fn search_finds_movies_and_shows_by_their_summary_apart_from_titles() {
     // The best rated first among those found by their summary.
     set("movie", "Harbor", None, "A quiet town by the sea.").await;
     set("movie", "The Keeper", None, "A widow waits in a quiet town.").await;
-    for (title, rating) in [("Harbor", 6.0), ("The Keeper", 8.1)] {
-        sqlx::query("UPDATE items SET rating = ? WHERE kind = 'movie' AND title = ?")
-            .bind(rating)
-            .bind(title)
-            .execute(&app.state.db.write)
-            .await
-            .unwrap();
-    }
+    let rate = |title: &'static str, rating: f64, votes: Option<i64>| {
+        let app = &app;
+        async move {
+            sqlx::query("UPDATE items SET rating = ?, rating_votes = ? WHERE kind = 'movie' AND title = ?")
+                .bind(rating)
+                .bind(votes)
+                .bind(title)
+                .execute(&app.state.db.write)
+                .await
+                .unwrap();
+        }
+    };
+    // Ratings whose votes nobody counted (TVmaze, an NFO file) count as they are.
+    rate("Harbor", 6.0, None).await;
+    rate("The Keeper", 8.1, None).await;
     assert_eq!(search("quiet town").await.1, ["The Keeper", "Harbor"]);
+    // One voter's 10 isn't above thousands' 6.
+    rate("Harbor", 6.0, Some(5_000)).await;
+    rate("The Keeper", 10.0, Some(1)).await;
+    assert_eq!(search("quiet town").await.1, ["Harbor", "The Keeper"], "too few votes");
+    rate("The Keeper", 8.1, Some(10)).await;
+    assert_eq!(search("quiet town").await.1, ["The Keeper", "Harbor"], "enough votes");
 
     // Only titles the profile may see: its libraries, its age limit, the labels it never sees.
     let viewer =

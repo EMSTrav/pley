@@ -58,6 +58,7 @@ fn movie(id: i64) -> Option<Value> {
         "overview": format!("The story of {title}."),
         "tagline": if id == 348 { "In space no one can hear you scream." } else { "" },
         "vote_average": if id == 348 { 8.1 } else { 7.0 },
+        "vote_count": 15_000,
         "release_date": date,
         "runtime": runtime,
         "genres": [{"name": "Horror"}, {"name": "Science Fiction"}],
@@ -307,6 +308,12 @@ async fn movies_are_matched_and_described() {
     assert_eq!(alien["summary"], json!("The story of Alien."));
     assert_eq!(alien["tagline"], json!("In space no one can hear you scream."));
     assert_eq!((alien["rating"].clone(), alien["content_rating"].clone()), (json!(8.1), json!("R")));
+    let votes: Option<i64> = sqlx::query_scalar("SELECT rating_votes FROM items WHERE id = ?")
+        .bind(ids["Alien"])
+        .fetch_one(&app.state.db.read)
+        .await
+        .unwrap();
+    assert_eq!(votes, Some(15_000), "the votes its rating stands on");
     assert_eq!(alien["genres"], json!(["Horror", "Science Fiction"]));
     assert_eq!(alien["studio"], json!("Brandywine Productions"), "the first company");
     assert_eq!(

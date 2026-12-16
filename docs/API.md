@@ -2049,7 +2049,9 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   it by `limit`. Those with the most of the words starting words of their
   title come first, then those with every word whole before those where a
   word only starts one of theirs ("star" in "starring"), the best rated
-  first among equals. A year ending `q` narrows them when it narrows the
+  first among equals, a rating on fewer than 10 votes counting as none
+  (TMDB's count; a rating from TVmaze, an NFO file or an edit counts as
+  it is). A year ending `q` narrows them when it narrows the
   titles, and is a word when it is one of the titles'; when no title has
   the words either way, it narrows them, or else is a word. They are only
   looked for when `q` has a word that tells summaries apart: of four

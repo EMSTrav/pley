@@ -409,13 +409,16 @@ async fn matching_summaries(
     } else {
         ""
     };
+    // A rating on too few votes means nothing: one voter's 10 isn't above thousands' 8.
+    let min_votes = crate::discover::MIN_VOTES;
     let sql = format!(
         "{ME_CTE} SELECT i.id, i.title, i.original_title
          FROM items_summary_fts f JOIN items i ON i.id = f.rowid
              LEFT JOIN items p ON p.id = i.parent_id LEFT JOIN items gp ON gp.id = i.grandparent_id
          WHERE items_summary_fts MATCH ? AND {VISIBLE} {years}
              AND i.id NOT IN (SELECT value FROM json_each(?)) {searched}
-         ORDER BY i.id IN (SELECT rowid FROM items_fts WHERE items_fts MATCH ?) DESC, i.rating DESC, i.sort_title
+         ORDER BY i.id IN (SELECT rowid FROM items_fts WHERE items_fts MATCH ?) DESC,
+             CASE WHEN i.rating_votes < {min_votes} THEN NULL ELSE i.rating END DESC, i.sort_title
          LIMIT ?"
     );
     let mut found: Vec<(Titled, bool)> = Vec::new();
