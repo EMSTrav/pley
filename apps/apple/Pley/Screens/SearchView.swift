@@ -6,11 +6,10 @@ import SwiftUI
 /// Search: the field at the top (in the window's toolbar on the Mac); while
 /// nothing is typed, the profile's recent searches as chips, Browse by
 /// genre, and Discover as a card where requests are open; and then the
-/// results in groups, each a row: Movies, Shows, Seasons, Episodes,
-/// Artists, Albums, Tracks, Live TV, People, and In their summaries (movies
-/// and shows found by their tagline and summary), with their counts. The
-/// results shown stay while the next load. TMDB's titles no library has
-/// follow the results, in the Discover row.
+/// results in groups, each a row: People, Movies, Shows, Seasons,
+/// Episodes, Artists, Albums, Tracks, with their counts. The results shown
+/// stay while the next load. TMDB's titles no library has follow the
+/// results, in the Discover row.
 struct SearchView: View {
     @ObservedObject private var app: AppModel
     @StateObject private var model: SearchModel

@@ -174,8 +174,7 @@
       "album": "專輯",
       "track": "曲目",
       "channel": "直播電視",
-      "person": "人物",
-      "about": "劇情中提到"
+      "person": "人物"
     },
     "noneInLibraries": "你的媒體庫中沒有相符的項目。",
     "noResults": "沒有找到「{{query}}」。",

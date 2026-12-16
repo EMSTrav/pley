@@ -210,8 +210,7 @@
       "album": "アルバム",
       "track": "トラック",
       "channel": "ライブTV",
-      "person": "人物",
-      "about": "あらすじで見つかった作品"
+      "person": "人物"
     },
     "noneInLibraries": "ライブラリに一致するものはありません",
     "discover": "見つける",

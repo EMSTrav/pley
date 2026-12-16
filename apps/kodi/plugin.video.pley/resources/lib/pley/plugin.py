@@ -452,11 +452,10 @@ class Plugin(asking.Asking):
         tmdb_query = requests.search_text(query)
         may_ask = bool(tmdb_query) and requests.may_ask(self.requests_summary(ask=False))
         tmdb = asking.Searching(self.client(asking.FOUND_WAIT), tmdb_query, self.path) if may_ask else None
-        found = client.get("/api/search", q=query, limit=api.SEARCH_LIMIT, summaries=1, about=1)
+        found = client.get("/api/search", q=query, limit=api.SEARCH_LIMIT, summaries=1)
         items = found.get("items", [])
         channels = found.get("channels") or []
-        about = found.get("about") or []
-        alone = not items and not channels and not about
+        alone = not items and not channels
         if alone and tmdb is None:
             kodi.notify(kodi.text("nothing_found"))
         self.items(items, content="videos")
@@ -468,10 +467,6 @@ class Plugin(asking.Asking):
             li.addContextMenuItems(self.channel_menu(channel))
             entries.append((livetv.play_url(channel["id"]), li, False))
         xbmcplugin.addDirectoryItems(self.handle, entries, len(entries))
-        # Then movies and shows found by their tagline and summary, as the
-        # other apps list them last.
-        if about:
-            self.items(about, content="videos")
         shown = tmdb.ready() if tmdb is not None else []
         if tmdb is not None:
             if alone:

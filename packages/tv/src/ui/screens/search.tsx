@@ -32,11 +32,10 @@ const TMDB_PROBLEM_H = HEADER + HEADER_TO_TILES + 22 + 4 + 40 + 16 + 40;
 
 /**
  * The groups results come in, in order, with their headers and tiles: the
- * libraries' titles, then Live TV, then people, then movies and shows found
- * by their tagline and summary, as on the web (the server puts the closest
- * matches first in each).
+ * libraries' titles, then Live TV, then people, as on the web (the server
+ * puts the closest matches first in each).
  */
-const GROUPS: { kind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "track" | "person" | "channel" | "about"; tile: TileKind }[] = [
+const GROUPS: { kind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "track" | "person" | "channel"; tile: TileKind }[] = [
   { kind: "movie", tile: "poster" },
   { kind: "show", tile: "poster" },
   { kind: "season", tile: "poster" },
@@ -46,10 +45,9 @@ const GROUPS: { kind: "movie" | "show" | "season" | "episode" | "artist" | "albu
   { kind: "track", tile: "square" },
   { kind: "channel", tile: "landscape" },
   { kind: "person", tile: "person" },
-  { kind: "about", tile: "poster" },
 ];
 
-type Results = { items: ItemSummary[]; people: PersonSummary[]; channels: LiveChannel[]; about: ItemSummary[] };
+type Results = { items: ItemSummary[]; people: PersonSummary[]; channels: LiveChannel[] };
 /** What TMDB has for the words that the libraries lack (`at`: when it came, for the badges marked since); `error`: why it didn't answer. */
 type OnTmdb = { query: string; titles: DiscoverTitle[]; at: number; error: unknown };
 
@@ -124,7 +122,7 @@ export function SearchScreen(p: { entry: Entry; query?: string }) {
       ui.api.search(query, c).then(
         (r) => {
           if (c.cancelled) return;
-          const res = { items: r.items.filter((i) => i.kind !== "extra"), people: r.people ?? [], channels: r.channels ?? [], about: r.about ?? [] };
+          const res = { items: r.items.filter((i) => i.kind !== "extra"), people: r.people ?? [], channels: r.channels ?? [] };
           setResults(res);
           setShownQuery(query);
           // New results: Back from one of them comes to it, not to where the last ones were.
@@ -286,8 +284,7 @@ export function SearchScreen(p: { entry: Entry; query?: string }) {
         });
         continue;
       }
-      // Kept from a search before this TV asked for titles by their summary: none.
-      const items = g.kind === "about" ? (results.about ?? []) : results.items.filter((i) => i.kind === g.kind);
+      const items = results.items.filter((i) => i.kind === g.kind);
       if (!items.length) continue;
       sections.push({
         key: g.kind,

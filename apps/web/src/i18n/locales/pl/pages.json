@@ -654,7 +654,6 @@
     "showAll": "Pokaż wszystkie ({{n, number}})",
     "people": "Osoby",
     "liveTv": "TV na żywo",
-    "about": "W opisie",
     "discover": "Odkrywaj",
     "cantSearchTmdb": "Nie udało się przeszukać TMDB: {{error}}",
     "nothingThere": "Tam też nic nie ma. Spróbuj innej pisowni lub krótszego zapytania.",

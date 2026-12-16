@@ -173,9 +173,6 @@ class HttpPleyApiTest {
             Golden("search", json("search/results.json"), "GET /api/search?q=blade%20runner%20%26%202049&limit=200") {
                 search("blade runner & 2049")
             },
-            Golden("search (by summaries too)", json("search/results.json"), "GET /api/search?q=desert&limit=200&about=1") {
-                search("desert", about = true)
-            },
             Golden(
                 "startPlayback",
                 json("playback/info_transcode.json"),

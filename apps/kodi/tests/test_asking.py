@@ -563,22 +563,6 @@ class SearchTest(Case):
         self.assertEqual(entries[-1][0], BASE + "?route=discover_search&q=saltwind")
         self.assertEqual(self.sent("GET", "/api/discover/search")[0][1], "/api/discover/search?q=saltwind&missing=1")
 
-    def test_titles_by_their_summary_after_the_libraries_titles(self):
-        self.waits["GET /api/search"] = 0.3
-        self.answers["GET /api/search"] = (200, {"items": [{"id": 5, "kind": "movie", "title": "Saltwind", "year": 1995}],
-                                                 "about": [{"id": 8, "kind": "show", "title": "Harbor Lights", "year": 2004}]})
-        entries = self.run_plugin("route=search&q=saltwind")
-        self.assertEqual(self.labels(entries), ["Saltwind", "Harbor Lights", "Discover", "Title 1", "Title 2", "See all"])
-        self.assertEqual(entries[1][0], BASE + "?route=item&id=8")
-
-    def test_titles_found_by_their_summary_alone_are_found(self):
-        self.answers["GET /api/search"] = (200, {"items": [], "about": [{"id": 8, "kind": "movie", "title": "Harbor Lights"}]})
-        self.answers["GET /api/discover/search"] = (200, {"page": 1, "total_pages": 0, "results": []})
-        self.waits["GET /api/discover/search"] = 0.3
-        entries = self.run_plugin("route=search&q=saltwind")
-        # Not "Nothing in your libraries matches".
-        self.assertEqual(self.labels(entries), ["Harbor Lights", "Discover", "See all"])
-
     def test_titles_from_tmdb_once_they_come(self):
         self.waits["GET /api/discover/search"] = 0.5
         self.answers["GET /api/search"] = (200, {"items": []})
@@ -654,8 +638,8 @@ class SearchTest(Case):
         self.waits["GET /api/search"] = 0.3
         typed = "  " + "x" * 250
         entries = self.run_plugin("route=search&q=" + urllib.parse.quote(typed))
-        # Every title and channel found, and titles by their summary, up to 200 of each, the words as typed.
-        self.assertEqual(self.sent("GET", "/api/search")[0][1], "/api/search?" + urllib.parse.urlencode({"q": typed, "limit": 200, "summaries": 1, "about": 1}))
+        # Every title and channel found, up to 200 of each, the words as typed.
+        self.assertEqual(self.sent("GET", "/api/search")[0][1], "/api/search?" + urllib.parse.urlencode({"q": typed, "limit": 200, "summaries": 1}))
         self.assertEqual(self.sent("GET", "/api/discover/search")[0][1], "/api/discover/search?q=%s&missing=1" % ("x" * 200))
         self.assertEqual(entries[-1][0], BASE + "?route=discover_search&q=" + "x" * 200)
         # Nothing but spaces: TMDB isn't asked.

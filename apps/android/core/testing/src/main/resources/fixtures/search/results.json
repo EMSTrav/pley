@@ -14,13 +14,6 @@
       "user_state": { "position_ms": 0, "watched": false, "play_count": 0 }, "release_date": "2024-03-01"
     }
   ],
-  "about": [
-    {
-      "id": 101, "library_id": 1, "kind": "movie", "title": "Arrival", "sort_title": "Arrival", "year": 2016, "duration_ms": 6960000,
-      "rating": 7.9, "added_at": 1761200000, "poster_url": "/api/items/101/images/poster?v=1761200500",
-      "user_state": { "position_ms": 0, "watched": false, "play_count": 0 }
-    }
-  ],
   "people": [
     { "id": 702, "name": "Denis Villeneuve", "photo_url": "/api/people/702/photo?v=c3d4e5f6a7" },
     { "id": 714, "name": "Dune Hartley" }

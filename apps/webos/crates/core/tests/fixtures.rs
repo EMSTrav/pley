@@ -100,7 +100,6 @@ fn libraries_and_browsing() {
     assert!(smart.smart_filter.is_some());
     let results: SearchResults = decode("search/results.json");
     assert!(!results.items.is_empty());
-    assert!(results.about.is_empty(), "a server that doesn't search summaries sends no `about`");
     let watchlist: ItemList = decode("watchlist/list.json");
     assert!(watchlist.items.iter().all(|i| i.kind.listable()));
     let history: HistoryPage = decode("history/page.json");

@@ -203,8 +203,6 @@ class ChangesTest {
         assertEquals(listOf("arr", "arri"), data.api.calls("search").map { it.args.first() })
         // Every result there is, up to the server's most: titles, people and channels each.
         assertEquals(listOf(200, 200), data.api.calls("search").map { it.args[1] })
-        // And the titles found by their tagline and summary, which search's page shows.
-        assertEquals(listOf(true, true), data.api.calls("search").map { it.args[2] })
     }
 
     @Test

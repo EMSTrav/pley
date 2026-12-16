@@ -587,17 +587,12 @@ pub struct HistoryPage {
     pub entries: Vec<HistoryEntry>,
 }
 
-/// `GET /api/search`: items by relevance, movies and shows by their tagline
-/// and summary (asked with `about=1`), people, and Live TV channels for those
-/// Live TV is open to.
+/// `GET /api/search`: items by relevance, people, and Live TV channels for
+/// those Live TV is open to.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SearchResults {
     #[serde(default, deserialize_with = "nd")]
     pub items: Vec<ItemSummary>,
-    /// Movies and shows whose tagline and summary have the words, but for
-    /// those `items` finds by their title; an older server sends none.
-    #[serde(default, deserialize_with = "nd")]
-    pub about: Vec<ItemSummary>,
     #[serde(default, deserialize_with = "nd")]
     pub people: Vec<PersonSummary>,
     #[serde(default, deserialize_with = "nd")]
@@ -615,19 +610,6 @@ mod tests {
     fn collection(id: i64, category: Option<(i64, &str)>) -> CollectionSummary {
         let category = category.map(|(id, title)| CategoryRef { id, key: None, title: title.into() });
         CollectionSummary { id, category, ..CollectionSummary::default() }
-    }
-
-    #[test]
-    fn search_reads_the_titles_found_by_their_summary_and_none_from_an_older_server() {
-        let found: SearchResults = serde_json::from_str(
-            r#"{"items":[],"about":[{"id":7,"kind":"movie","title":"Arrival"}],"people":[],"channels":[]}"#,
-        )
-        .unwrap();
-        assert_eq!(found.about.iter().map(|i| (i.id, i.title.as_str())).collect::<Vec<_>>(), [(7, "Arrival")]);
-        let older: SearchResults = serde_json::from_str(r#"{"items":[],"people":[],"channels":[]}"#).unwrap();
-        assert!(older.about.is_empty());
-        let null: SearchResults = serde_json::from_str(r#"{"about":null}"#).unwrap();
-        assert!(null.about.is_empty());
     }
 
     #[test]

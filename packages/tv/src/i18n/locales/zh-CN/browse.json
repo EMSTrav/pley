@@ -210,8 +210,7 @@
       "album": "专辑",
       "track": "曲目",
       "channel": "直播电视",
-      "person": "人物",
-      "about": "简介中提到"
+      "person": "人物"
     },
     "noneInLibraries": "你的媒体库中没有匹配项",
     "discover": "发现",

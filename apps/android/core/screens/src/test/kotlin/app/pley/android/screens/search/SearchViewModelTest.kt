@@ -218,35 +218,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun titlesFoundByTheirSummaryAreTheLastGroupAndOpen() = runTest(dispatcher) {
-        val vm = viewModel("desert")
-        search.answer("desert").complete(
-            SearchResults(
-                items = listOf(item(1, ItemKind.Movie, "Desert Song")),
-                about = listOf(item(2, ItemKind.Movie, "Dune"), item(3, ItemKind.Show, "Sand and Stars")),
-                people = listOf(PersonSummary(70, "Lena Desert")),
-            ),
-        )
-        advanceUntilIdle()
-        val groups = (vm.results() as SearchResultsState.Ready).groups
-        assertEquals(listOf(SearchGroupKind.Movies, SearchGroupKind.People, SearchGroupKind.About), groups.map { it.kind })
-        // Movies and shows together, in the server's order, as posters.
-        assertEquals(listOf(2L, 3L), groups.last().ids)
-        assertEquals(listOf(TileLook.Poster, TileLook.Poster), groups.last().tiles.map { it.look })
-        assertEquals(PleyKey.Item(3), vm.open(SearchGroupKind.About, 3))
-    }
-
-    @Test
-    fun titlesFoundByTheirSummaryAloneAreResults() = runTest(dispatcher) {
-        val vm = viewModel("desert")
-        search.answer("desert").complete(SearchResults(about = listOf(item(2, ItemKind.Movie, "Dune"))))
-        advanceUntilIdle()
-        // Not "No results".
-        val ready = vm.results() as SearchResultsState.Ready
-        assertEquals(listOf(SearchGroupKind.About), ready.groups.map { it.kind })
-    }
-
-    @Test
     fun eachGroupHoldsEveryResultTheServerGives() = runTest(dispatcher) {
         val vm = viewModel("the")
         search.answer("the").complete(

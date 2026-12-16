@@ -13,9 +13,9 @@ namespace Pley.Tv.Core.Ui;
 
 /// <summary>
 /// The groups results come in, in the order they show (the web's SearchPage; the Android app's
-/// SearchGroupKind): each kind of item, then people, then the movies and shows found by their
-/// tagline and summary. Live TV's channels aren't a group of tiles: they come beside the groups
-/// (<see cref="SearchResultsState.Ready.Channels"/>), in a row before People.
+/// SearchGroupKind): each kind of item, then people. Live TV's channels aren't a group of
+/// tiles: they come beside the groups (<see cref="SearchResultsState.Ready.Channels"/>), in a row
+/// before People.
 /// </summary>
 public enum SearchGroupKind
 {
@@ -27,8 +27,6 @@ public enum SearchGroupKind
     Albums,
     Tracks,
     People,
-    /// <summary>Movies and shows found by their tagline and summary, last.</summary>
-    About,
 }
 
 /// <summary>One group of results: its tiles, and the ids beside them.</summary>
@@ -153,9 +151,9 @@ public static class SearchRules
 
     /// <summary>
     /// Where the Live TV row goes among <paramref name="groups"/>' rows: after the titles and
-    /// before People and the titles found by their summary, as on the web and Android TV.
+    /// before People, as on the web and Android TV, so last when there are no people.
     /// </summary>
-    public static int ChannelsAt(IReadOnlyList<SearchGroup> groups) => groups.Count(g => g.Kind is not (SearchGroupKind.People or SearchGroupKind.About));
+    public static int ChannelsAt(IReadOnlyList<SearchGroup> groups) => groups.Count(g => g.Kind != SearchGroupKind.People);
 
     /// <summary>
     /// Watching a channel found: the live player changes channel among every channel, as a
@@ -163,7 +161,7 @@ public static class SearchRules
     /// </summary>
     public static LiveWatch Watch(LiveChannel channel) => new LiveWatch(channel.Id, new LiveCategory.All().Key, channel);
 
-    /// <summary>The item kind each group holds; people and the titles found by their summary have none.</summary>
+    /// <summary>The item kind each group holds; people have none.</summary>
     static string? KindOf(SearchGroupKind group) => group switch
     {
         SearchGroupKind.Movies => "movie",
@@ -187,9 +185,8 @@ public static class SearchRules
 
     /// <summary>
     /// <paramref name="answer"/> in its groups and the groups' order (movies, shows, seasons,
-    /// episodes, artists, albums, tracks, people, then the movies and shows found by their
-    /// summary), each keeping the server's order of relevance; empty groups left out. Items of
-    /// other kinds (extras) aren't shown, as on the web.
+    /// episodes, artists, albums, tracks, people), each keeping the server's order of relevance;
+    /// empty groups left out. Items of other kinds (extras) aren't shown, as on the web.
     /// </summary>
     public static IReadOnlyList<SearchGroup> Groups(SearchAnswer answer, string origin)
     {
@@ -204,12 +201,6 @@ public static class SearchRules
         }
         var people = answer.People ?? Array.Empty<PersonSummary>();
         if (people.Count > 0) groups.Add(new SearchGroup(SearchGroupKind.People, people.Select(p => PersonTile(p, origin)).ToList(), people.Select(p => p.Id).ToList()));
-        var about = answer.About ?? Array.Empty<ItemSummary>();
-        if (about.Count > 0)
-        {
-            var tileKind = TileKindOf(SearchGroupKind.About);
-            groups.Add(new SearchGroup(SearchGroupKind.About, about.Select(i => TileModel.Of(i, tileKind, origin)).ToList(), about.Select(i => i.Id).ToList()));
-        }
         return groups;
     }
 
@@ -247,9 +238,9 @@ public static class SearchRules
 /// it). What is typed is asked for once typing has paused 250 ms, and only the latest query's
 /// answer counts: a newer one gives up a request still on its way. The results already shown
 /// stay while the next ones load. Results come in groups: Movies, Shows, Seasons, Episodes,
-/// Artists, Albums, Tracks, Live TV, People, then the movies and shows found by their tagline and
-/// summary, the server's closest matches first in each; a channel found plays at once. A query is
-/// kept among the profile's last 10 searches when it is submitted or one of its results is opened.
+/// Artists, Albums, Tracks, Live TV, People, the server's closest matches first in each; a
+/// channel found plays at once. A query is kept among the profile's last 10 searches when it is
+/// submitted or one of its results is opened.
 ///
 /// The TV types with the system's keyboard over the field: the screen hands each change of the
 /// field's text to <see cref="Type"/>, and the keyboard's Search key to <see cref="Submit"/>.
@@ -425,7 +416,6 @@ public sealed class SearchModel : IDisposable
         var channels = answer.Channels ?? Array.Empty<LiveChannel>();
         var items = new Dictionary<long, ItemSummary>();
         foreach (var item in answer.Items) items[item.Id] = item;
-        foreach (var item in answer.About ?? Array.Empty<ItemSummary>()) items[item.Id] = item;
         var found = new Dictionary<long, LiveChannel>();
         foreach (var channel in channels) found[channel.Id] = channel;
         shown = (q, items, new HashSet<long>((answer.People ?? Array.Empty<PersonSummary>()).Select(p => p.Id)), found);
@@ -485,8 +475,6 @@ public static class SearchText
     public static string Artists => Strings.T("search.groups.artists");
     public static string Albums => Strings.T("search.groups.albums");
     public static string Tracks => Strings.T("search.groups.tracks");
-    /// <summary>The movies and shows found by their tagline and summary: the last row.</summary>
-    public static string About => Strings.T("search.groups.about");
 
     /// <summary>No results for “north”.</summary>
     public static string NoneTitle(string query) => Strings.T("search.none.title", ("query", query));
@@ -500,7 +488,6 @@ public static class SearchText
         SearchGroupKind.Episodes => Episodes,
         SearchGroupKind.Artists => Artists,
         SearchGroupKind.Albums => Albums,
-        SearchGroupKind.About => About,
         _ => Tracks,
     };
 

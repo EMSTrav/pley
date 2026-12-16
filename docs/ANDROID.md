@@ -825,12 +825,11 @@ With reduced motion they change in place.
 
 ### Search
 
-Search asks the server for up to 200 titles, 200 people, 200 Live TV
-channels and 200 movies and shows by their tagline and summary
-(`GET /api/search?limit=200&about=1`), the most it gives, and shows every
+Search asks the server for up to 200 titles, 200 people and 200 Live TV
+channels (`GET /api/search?limit=200`), the most it gives, and shows every
 one: a row per group (Movies, Shows, Seasons, Episodes, Artists, Albums,
-Tracks, Live TV, People, In their summaries) on phones and TVs, each
-scrolling sideways, with no See all. TMDB's Discover row comes after them ([Requests](#requests)).
+Tracks, Live TV, People) on phones and TVs, each scrolling sideways, with
+no See all. TMDB's Discover row comes after them ([Requests](#requests)).
 
 ### Up Next
 

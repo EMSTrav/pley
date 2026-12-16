@@ -393,7 +393,7 @@ internal class BrowseRoutes(private val s: State) {
             .sortedByDescending { catalog.credits[it.id].orEmpty().size }
             .take(limit)
             .map { PersonSummary(it.id, it.name, it.photoUrl) }
-        return Reply.json(SearchResults.serializer(), SearchResults(items = items, people = people))
+        return Reply.json(SearchResults.serializer(), SearchResults(items, people))
     }
 
     private fun history(call: Call, caller: Caller): MockResponse {

@@ -124,24 +124,6 @@ class TvSearchTest {
     }
 
     @Test
-    fun titlesFoundByTheirSummaryAreTheLastRowAfterLiveTv() {
-        val groups = listOf(
-            SearchGroup(SearchGroupKind.Movies, listOf(tile(1, "Desert Song")), listOf(1)),
-            SearchGroup(SearchGroupKind.About, listOf(tile(2, "Dune"), tile(3, "Sand and Stars")), listOf(2, 3)),
-        )
-        val channels = listOf(LiveChannel(id = 7, name = "Desert Sport"))
-        show(SearchUiState("desert", emptyList(), SearchResultsState.Ready("desert", groups, loading = false, channels = channels)))
-        compose.press(Key.DirectionDown)
-        compose.focused().assert(hasContentDescription("Desert Song"))
-        // Down through Live TV's row to the last.
-        compose.press(Key.DirectionDown, times = 2)
-        compose.focused().assert(hasContentDescription("Dune"))
-        compose.onNodeWithText("In their summaries").assertExists()
-        compose.press(Key.Enter)
-        assertEquals(listOf(SearchGroupKind.About to 2L), opened)
-    }
-
-    @Test
     fun theChannelRowBringsItsFocusedChannelToTheGutterAsRowsDo() {
         val groups = listOf(SearchGroup(SearchGroupKind.Movies, listOf(tile(1, "Northern Lights")), listOf(1)))
         val channels = (1L..12L).map { LiveChannel(id = it, name = "North $it", number = "$it") }

@@ -2015,7 +2015,7 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
 |---|---|---|---|
 | GET | `/api/hubs/home` | `library` | `{ hubs: Hub[] }` |
 | DELETE | `/api/continue-watching/{id}` | `play` | `204`: takes a title out of the user's Continue Watching |
-| GET | `/api/search?q=&limit=&about=` | `library` | `{ items: ItemSummary[], about: ItemSummary[], people: PersonSummary[], channels: LiveChannel[] }`: each up to `limit` (default 40, 1 to 200): titles, movies and shows by their tagline and summary (with `about=1`; empty otherwise), people, and Live TV channels by name, number or what's on, for those Live TV is open to. The apps ask for 200 |
+| GET | `/api/search?q=&limit=` | `library` | `{ items: ItemSummary[], people: PersonSummary[], channels: LiveChannel[] }`: `items`, `people` and `channels` each up to `limit` (default 40, 1 to 200): titles (by their name, or by their tagline and summary), people, and Live TV channels by name, number or what's on, for those Live TV is open to. The apps ask for 200 |
 
 - **Home** hubs, empty ones left out: `continue_watching` (in progress and
   next up), then `continue_listening` (audiobooks part way through; for
@@ -2043,12 +2043,15 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   equals, and they come by kind: movies, shows, seasons, episodes, artists,
   albums, tracks, audiobooks. An audiobook's parts are never found: they
   are its files, and one of a book in one file has the book's title.
-  `about`, for a request with `about=1`, has the movies and shows whose
-  tagline, summary and title have each word of `q` between them ("matrix
-  neo"), but for those `q` finds by their title, in `items` or left out of
-  it by `limit`. Those with the most of the words starting words of their
-  title come first, then those with every word whole before those where a
-  word only starts one of theirs ("star" in "starring"), the best rated
+  In the room those leave under `limit`, `items` also has the movies and
+  shows whose tagline, summary and title have each word of `q` between
+  them ("matrix neo"). They come after the titles with the words (or,
+  when none has them, alike to `q`), whatever their kind, each group by
+  kind: first those with every word whole, then titles found only by
+  reading a word of `q` as another ("heist" read as "hoist": a word whole
+  in a summary was meant as typed), then those where a word only starts
+  one of theirs ("star" in "starring"). Among them, those with the most of
+  the words starting words of their title come first, the best rated
   first among equals, a rating on fewer than 10 votes counting as none
   (TMDB's count; a rating from TVmaze, an NFO file or an edit counts as
   it is). A year ending `q` narrows them when it narrows the
@@ -2064,8 +2067,8 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   the summaries' index keeps such a run whole, and a word in other letters
   beside one, of three letters or two digits, by its beginning ("CIA" in
   "CIA는"). A summary written in compatibility forms ("第２次") is found
-  by a search written so. The Plex- and Jellyfin-compatible searches
-  don't look in taglines and summaries.
+  by a search written so. The Plex- and Jellyfin-compatible searches find
+  them too.
   People have words starting with each word of `q`, the most credited
   first among equals. Channels match by name (its words in any order: "f1
   sports" finds "UK| SPORTS F1"; a quality such as "hd" that no channel
@@ -2073,8 +2076,7 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   the title of what's on; a number typed in full counts as the whole name,
   a region before the name ("UK| News") doesn't count, and those found
   only by their number or what's on come after those found by name as
-  typed. Apps show the titles first, then Live TV, then people, then
-  `about`, which they ask for.
+  typed. Apps show the titles first, then Live TV, then people.
 - **Slips**: a word of `q` that no title, name or channel has stands for
   the closest words they have, the other words choosing between them:
   one letter added, dropped, changed or two swapped from 4 letters, two

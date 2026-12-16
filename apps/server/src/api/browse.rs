@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::items::item_or_404;
 use super::libraries::{Hub, Hubs};
-use super::{truthy, wants_summaries};
+use super::wants_summaries;
 use crate::auth::AuthUser;
 use crate::catalog::{self, ItemSummary};
 use crate::error::{ApiResult, AppError};
@@ -85,10 +85,6 @@ pub async fn hide_continue_watching(
 #[derive(Serialize)]
 pub struct SearchResults {
     items: Vec<ItemSummary>,
-    /// With `about=1`, movies and shows by the words of their tagline,
-    /// summary and title between them: what `items` has isn't here. Apps
-    /// that don't show them don't ask, and don't wait for them.
-    about: Vec<ItemSummary>,
     people: Vec<PersonSummary>,
     /// Live TV channels by name, number or what's on, for those it's open to.
     channels: Vec<crate::livetv::Channel>,
@@ -100,32 +96,21 @@ pub async fn search(
     Query(query): Query<HashMap<String, String>>,
 ) -> ApiResult<Json<SearchResults>> {
     let q = query.get("q").map(|s| s.trim()).unwrap_or_default();
-    // Up to `limit` of each: titles, titles by their summary, people and channels.
+    // Up to `limit` of each: titles, people and channels.
     let limit = query.get("limit").and_then(|l| l.parse::<i64>().ok()).unwrap_or(40).clamp(1, 200);
-    let about = query.get("about").is_some_and(|v| truthy(v));
-    let titles = async {
-        if about {
-            crate::search::items_and_summaries(&state.db, user.id, q, limit).await
-        } else {
-            Ok((crate::search::items(&state.db, user.id, q, limit).await?, Vec::new()))
-        }
-    };
     // Titles and people at the same time.
-    let ((mut rows, mut about), people, libraries) = tokio::try_join!(
-        titles,
+    let (mut rows, people, libraries) = tokio::try_join!(
+        crate::search::items(&state.db, user.id, q, limit),
         crate::search::people(&state.db, user.id, q, limit),
         crate::access::library_ids(&state.db, &user)
     )?;
     // Titles of libraries the request doesn't get (an app's audiobooks).
-    let gets = |r: &catalog::ItemRow| libraries.as_ref().is_none_or(|ids| ids.contains(&r.library_id));
-    rows.retain(gets);
-    about.retain(gets);
+    rows.retain(|r| libraries.as_ref().is_none_or(|ids| ids.contains(&r.library_id)));
     let summaries = wants_summaries(&query);
     let channels = if !q.is_empty() && state.live.may_watch(&user).await {
         state.live.browse(&user, &crate::livetv::Category::All, q, 0, limit as usize, None).await?.channels
     } else {
         Vec::new()
     };
-    let shown = |rows: Vec<catalog::ItemRow>| rows.iter().map(|r| r.to_summary_with(summaries)).collect();
-    Ok(Json(SearchResults { items: shown(rows), about: shown(about), people, channels }))
+    Ok(Json(SearchResults { items: rows.iter().map(|r| r.to_summary_with(summaries)).collect(), people, channels }))
 }

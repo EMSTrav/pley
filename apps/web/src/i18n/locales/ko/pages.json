@@ -615,7 +615,6 @@
     "showAll": "{{n, number}}개 모두 보기",
     "people": "인물",
     "liveTv": "실시간 TV",
-    "about": "줄거리에서 찾음",
     "discover": "둘러보기",
     "cantSearchTmdb": "TMDB를 검색할 수 없습니다: {{error}}",
     "nothingThere": "여기에도 결과가 없습니다. 철자를 바꾸거나 더 짧게 검색해 보세요.",

@@ -210,8 +210,7 @@
       "album": "앨범",
       "track": "트랙",
       "channel": "실시간 TV",
-      "person": "인물",
-      "about": "줄거리에서 찾음"
+      "person": "인물"
     },
     "noneInLibraries": "라이브러리에 일치하는 항목이 없습니다",
     "discover": "둘러보기",

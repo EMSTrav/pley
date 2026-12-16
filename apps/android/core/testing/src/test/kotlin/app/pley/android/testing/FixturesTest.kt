@@ -276,15 +276,6 @@ class FixturesTest {
     }
 
     @Test
-    fun searchFindsTitlesByTheirSummaryBesideTheOthers() {
-        val results = Fixtures.decode<SearchResults>("search/results.json")
-        assertEquals(listOf(101L), results.about.map { it.id })
-        assertTrue(results.about.none { found -> results.items.any { it.id == found.id } })
-        // An older server sends none.
-        assertEquals(emptyList<Any>(), PleyJson.decodeFromString(SearchResults.serializer(), """{"items":[]}""").about)
-    }
-
-    @Test
     fun omittedFieldsTakeDefaults() {
         val item = Fixtures.decode<ItemDetail>("items/minimal_detail.json")
         assertEquals("", item.sortTitle)

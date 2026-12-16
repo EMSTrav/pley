@@ -266,13 +266,9 @@ impl Api {
         self.get(&id_path("/api/people/{id}", id))
     }
 
-    /// Items, movies and shows by their summary, people and (where Live TV is open to the profile)
-    /// channels.
+    /// Items, people and (where Live TV is open to the profile) channels.
     pub fn search(&self, q: &str, limit: u32) -> Result<SearchResults, ApiError> {
-        self.get_query(
-            "/api/search",
-            &[("q", Some(q.to_string())), ("limit", Some(limit.to_string())), ("about", Some("1".to_string()))],
-        )
+        self.get_query("/api/search", &[("q", Some(q.to_string())), ("limit", Some(limit.to_string()))])
     }
 
     // Requests and Discover (docs/API.md, "Requests").

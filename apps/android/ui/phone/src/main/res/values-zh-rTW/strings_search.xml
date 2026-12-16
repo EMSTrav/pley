@@ -23,7 +23,6 @@
     <string name="search_group_artists">藝人</string>
     <string name="search_group_albums">專輯</string>
     <string name="search_group_tracks">曲目</string>
-    <string name="search_group_about">簡介中提到</string>
     <!-- "Movies, 12 results", for screen readers. -->
     <plurals name="search_group_count">
         <item quantity="other">%1$s，%2$s 個結果</item>

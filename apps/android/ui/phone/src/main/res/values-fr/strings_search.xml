@@ -21,7 +21,6 @@
     <string name="search_group_artists">Artistes</string>
     <string name="search_group_albums">Albums</string>
     <string name="search_group_tracks">Titres</string>
-    <string name="search_group_about">Dans leur résumé</string>
     <plurals name="search_group_count">
         <item quantity="one">%1$s, %2$s résultat</item>
         <item quantity="many">%1$s, %2$s de résultats</item>

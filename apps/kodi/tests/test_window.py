@@ -1145,8 +1145,8 @@ class WindowTest(unittest.TestCase):
         page.search("saltwind")
         # The libraries' rows at once; TMDB is looked at beside them, never waited for.
         self.assertEqual([row["key"] for row in page.rows.rows], [window.T("movies")])
-        # Every title, title by its summary, person and channel the server finds, up to 200 of each.
-        self.assertEqual(asked_of, [("/api/search", {"q": "saltwind", "limit": 200, "summaries": 1, "about": 1})])
+        # Every title, person and channel the server finds, up to 200 of each.
+        self.assertEqual(asked_of, [("/api/search", {"q": "saltwind", "limit": 200, "summaries": 1})])
         work, then, _ = later.pop()
         then(work())
         self.assertEqual(asked_of[-1], ("/api/discover/search", {"q": "saltwind", "missing": 1}))
@@ -1204,8 +1204,7 @@ class WindowTest(unittest.TestCase):
                  "has_guide": False, "now": None, "next": None}
         answers = {
             "/api/search": {"items": [{"id": n, "kind": kind, "title": "Saltwind", "user_state": {}} for n, kind in enumerate(kinds, 1)],
-                            "people": [{"id": 9, "name": "Lena Okafor"}], "channels": [radio],
-                            "about": [{"id": 12, "kind": "movie", "title": "Harbor Lights", "user_state": {}}]},
+                            "people": [{"id": 9, "name": "Lena Okafor"}], "channels": [radio]},
             "/api/discover/search": {"results": [{"kind": "movie", "tmdb_id": 949, "title": "Saltwind 2", "status": "none"}]},
         }
         win.session.get = lambda path, **query: answers[path]
@@ -1213,14 +1212,12 @@ class WindowTest(unittest.TestCase):
         page = window.Search(win)
         win.show(page)
         page.search("saltwind")
-        self.assertEqual(len(page.rows.rows), 7, "a row of each kind the libraries have")
+        self.assertEqual(len(page.rows.rows), 6, "a row of each kind the libraries have")
         work, then, _ = later.pop()
         then(work())
-        # The titles' rows, then Live TV's, people's and the titles found by their summary, then Discover.
-        self.assertEqual([row["key"] for row in page.rows.rows][-4:], ["channels", "people", "about", "tmdb"])
-        self.assertEqual(page.rows.rows[-2]["title"], window.T("search_about"))
-        self.assertEqual(win.made[L.slot_list(L.SEARCH_ROWS, 6, "poster")].items[0].label, "Harbor Lights")
-        self.assertEqual(win.made[L.slot_list(L.SEARCH_ROWS, 7, "poster")].items[0].label, "Saltwind 2")
+        # The titles' rows, then Live TV's and people's, then Discover.
+        self.assertEqual([row["key"] for row in page.rows.rows][-3:], ["channels", "people", "tmdb"])
+        self.assertEqual(win.made[L.slot_list(L.SEARCH_ROWS, 6, "poster")].items[0].label, "Saltwind 2")
 
     def test_search_rows_hold_everything_found(self):
         win = FakeWindow()
@@ -1237,22 +1234,6 @@ class WindowTest(unittest.TestCase):
         self.assertEqual([(row["key"], len(row["items"])) for row in page.rows.rows], [(window.T("movies"), 150), ("channels", 20), ("people", 30)])
         self.assertEqual(len(win.made[L.slot_list(L.SEARCH_ROWS, 2, "person")].items), 30)
         self.assertEqual(len(win.made[L.slot_list(L.SEARCH_ROWS, 1, "channel")].items), 20)
-
-    def test_search_finds_titles_by_their_summary_alone(self):
-        win = FakeWindow()
-        requests_off(self)
-        about = [{"id": 12, "kind": "movie", "title": "Harbor Lights", "user_state": {}}]
-        win.session.get = lambda path, **query: {"items": [], "people": [], "channels": [], "about": about}
-        page = window.Search(win)
-        win.show(page)
-        page.search("lighthouse keeper")
-        # Their row, under the field: not "Nothing found".
-        self.assertEqual([(row["title"], row["shape"]) for row in page.rows.rows], [(window.T("search_about"), "poster")])
-        self.assertEqual(win.made[L.SEARCH_EMPTY_TITLE].label, "")
-        self.assertEqual(win.made[L.slot(L.SEARCH_ROWS, 0)].position, (0, 200))
-        # OK opens the title.
-        page.click(L.slot_list(L.SEARCH_ROWS, 0, "poster"))
-        self.assertEqual(win.opened[-1].item_id, 12)
 
     def test_search_when_the_libraries_have_nothing(self):
         win = FakeWindow()

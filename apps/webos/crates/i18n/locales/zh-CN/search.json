@@ -30,8 +30,7 @@
     "episodes": "集",
     "artists": "艺人",
     "albums": "专辑",
-    "tracks": "曲目",
-    "about": "简介中提到"
+    "tracks": "曲目"
   },
   "channel": {
     "nothingNow": "节目指南中现在没有内容",

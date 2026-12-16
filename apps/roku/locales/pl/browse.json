@@ -201,8 +201,7 @@
       "album": "Albumy",
       "track": "Utwory",
       "channel": "TV na żywo",
-      "person": "Osoby",
-      "about": "W opisie"
+      "person": "Osoby"
     },
     "noneInLibraries": "Nic w twoich bibliotekach nie pasuje.",
     "noResults": "Brak wyników dla „{{query}}”.",

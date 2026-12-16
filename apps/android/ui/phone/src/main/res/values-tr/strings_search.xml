@@ -20,7 +20,6 @@
     <string name="search_group_artists">Sanatçılar</string>
     <string name="search_group_albums">Albümler</string>
     <string name="search_group_tracks">Parçalar</string>
-    <string name="search_group_about">Özetlerde bulunanlar</string>
     <plurals name="search_group_count">
         <item quantity="one">%1$s, %2$s sonuç</item>
         <item quantity="other">%1$s, %2$s sonuç</item>

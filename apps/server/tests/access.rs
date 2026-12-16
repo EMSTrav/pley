@@ -269,8 +269,8 @@ async fn a_library_the_user_may_not_open_does_not_exist_for_them() {
     let home = app.get("/api/hubs/home", kid).await;
     assert!(!home.mentions("Secret") && !home.mentions("Private"), "{}", home.text());
     assert_eq!(app.get("/api/search?q=secret", kid).await.body["items"], json!([]));
-    let about = app.get("/api/search?q=zeppelin&about=1", kid).await.body;
-    assert_eq!(titles(&about["about"]), ["Family Film", "Kids Show"], "by their summary, within the age limit too");
+    let about = app.get("/api/search?q=zeppelin", kid).await.body;
+    assert_eq!(titles(&about["items"]), ["Family Film", "Kids Show"], "by their summary, within the age limit too");
 
     // The Jellyfin-compatible API: views, listings, home rows and search.
     assert_eq!(jf_names(&app.jf_json("/UserViews", kid).await), ["Movies", "TV", "Music"]);
@@ -334,7 +334,7 @@ async fn a_library_waiting_for_plex_labels_does_not_exist_for_a_profile_with_lab
 
     let waiting = [
         (w.kid.as_str(), vec!["TV", "Music"], vec!["Kids Show"]),
-        (&teen, vec!["TV", "Music", "Private"], vec!["Grown Show", "Kids Show", "Secret"]),
+        (&teen, vec!["TV", "Music", "Private"], vec!["Secret", "Grown Show", "Kids Show"]),
     ];
     for (token, names, about) in waiting {
         let libraries = app.get("/api/libraries", token).await;
@@ -344,9 +344,9 @@ async fn a_library_waiting_for_plex_labels_does_not_exist_for_a_profile_with_lab
         all_hidden(app, token, family, file, "Family Film").await;
         assert!(!app.get("/api/hubs/home", token).await.mentions("Family Film"));
         assert_eq!(app.get("/api/search?q=family", token).await.body["items"], json!([]));
-        let found = app.get("/api/search?q=zeppelin&about=1", token).await;
+        let found = app.get("/api/search?q=zeppelin", token).await;
         assert_eq!(found.status, StatusCode::OK, "{}", found.text());
-        assert_eq!(titles(&found.body["about"]), about, "nor by its summary");
+        assert_eq!(titles(&found.body["items"]), about, "nor by its summary");
         assert_eq!(jf_names(&app.jf_json("/UserViews", token).await), names);
         let mut sorted = names.clone();
         sorted.sort_by_key(|name| name.to_lowercase());
@@ -365,9 +365,9 @@ async fn a_library_waiting_for_plex_labels_does_not_exist_for_a_profile_with_lab
 
     // From an app as from the web: by summary, only what the profile sees.
     let (teen_app, _) = app.app_token(teen_id, "library").await;
-    let found = app.app_call(Method::GET, "/api/search?q=zeppelin&about=1", &teen_app, None).await;
+    let found = app.app_call(Method::GET, "/api/search?q=zeppelin", &teen_app, None).await;
     assert_eq!(found.status, StatusCode::OK, "{}", found.text());
-    assert_eq!(titles(&found.body["about"]), ["Grown Show", "Kids Show", "Secret"]);
+    assert_eq!(titles(&found.body["items"]), ["Secret", "Grown Show", "Kids Show"]);
 
     // Without such a label, nothing waits; nor for the administrator, even
     // with one, from an app as from the web.
@@ -741,8 +741,8 @@ async fn label_rules_show_titles_above_the_age_limit_and_hide_others() {
     assert_eq!(app.get(&format!("/api/items/{adult}"), kid).await.status, StatusCode::OK);
     all_hidden(app, kid, family, app.file_of(family).await, "Family Film").await;
     assert_eq!(app.get("/api/search?q=family", kid).await.body["items"], json!([]));
-    let about = app.get("/api/search?q=zeppelin&about=1", kid).await.body;
-    assert_eq!(titles(&about["about"]), ["Adult Film", "Home Video", "Kids Show"], "by their summary too");
+    let about = app.get("/api/search?q=zeppelin", kid).await.body;
+    assert_eq!(titles(&about["items"]), ["Adult Film", "Home Video", "Kids Show"], "by their summary too");
     let count = app.get(&format!("/api/libraries/{}", w.movies), kid).await;
     assert_eq!(count.body["item_count"], json!(2));
 

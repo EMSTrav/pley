@@ -11,15 +11,14 @@ sub test_search_rows_by_kind_in_order()
             "not an item"
         ],
         people: [{ id: 9, name: "Ada Lovelace", photo_url: "/api/people/9/photo?v=1" }, { id: 0, name: "No id" }],
-        channels: [liveSample()[0]],
-        about: [{ id: 8, kind: "movie", title: "Contact", year: 1997 }, { id: 10, kind: "extra", title: "Featurette" }, "not an item"]
+        channels: [liveSample()[0]]
     }
     rows = searchRows(data, contentTestServer(), 1500, true)
     keys = []
     for each row in rows
         keys.Push(row.key)
     end for
-    tkEqual(keys, ["movie", "show", "episode", "album", "channel", "person", "about"], "the other apps' order, titles by their summary last; extras left out")
+    tkEqual(keys, ["movie", "show", "episode", "album", "channel", "person"], "the other apps' order; extras left out")
     tkEqual(rows[0].tiles[0].title, "Arrival")
     tkFalse(rows[0].wide)
     tkTrue(rows[2].wide, "episodes are wide")
@@ -32,12 +31,6 @@ sub test_search_rows_by_kind_in_order()
     tkEqual(rows[5].title, "People")
     tkEqual(rows[5].tiles.Count(), 1)
     tkEqual(rows[5].tiles[0].kind, "person")
-    tkEqual(rows[6].title, "In their summaries")
-    tkEqual(rows[6].tiles.Count(), 1)
-    tkEqual(rows[6].tiles[0].title, "Contact")
-    tkFalse(rows[6].wide, "posters, as Movies")
-    tkFalse(rows[6].square)
-    tkEqual(searchRows({ items: [], people: [], channels: [], about: [contentTestMovie()] }, contentTestServer(), 0, true)[0].key, "about", "found by its summary alone: not nothing found")
     tkEqual(searchRows(invalid, contentTestServer(), 0, true), [])
 end sub
 
@@ -47,7 +40,7 @@ sub test_search_rows_in_french_and_spanish()
     for each group in searchGroups()
         titles.Push(group.title)
     end for
-    tkEqual(titles, ["Films", "Séries", "Saisons", "Épisodes", "Artistes", "Albums", "Titres", "TV en direct", "Personnes", "Dans leur résumé"])
+    tkEqual(titles, ["Films", "Séries", "Saisons", "Épisodes", "Artistes", "Albums", "Titres", "TV en direct", "Personnes"])
     i18nUse("es")
     rows = searchRows({ items: [contentTestMovie(), contentTestEpisode()], people: [], channels: [] }, contentTestServer(), 0, false)
     tkEqual(rows[0].title, "Películas")
@@ -56,7 +49,7 @@ sub test_search_rows_in_french_and_spanish()
 end sub
 
 sub test_search_asks_for_and_keeps_every_result()
-    tkEqual(searchPath("star wars"), "/api/search?about=1&limit=200&q=star%20wars", "the most the server gives of each kind, titles by their summary too")
+    tkEqual(searchPath("star wars"), "/api/search?limit=200&q=star%20wars", "the most the server gives of each kind")
     items = []
     people = []
     for i = 1 to 150
@@ -71,7 +64,6 @@ end sub
 
 sub test_search_row_sizes()
     tkEqual(searchRowSize("movie"), { size: [196, 370], height: 430 })
-    tkEqual(searchRowSize("about"), { size: [196, 370], height: 430 }, "posters, as Movies")
     tkEqual(searchRowSize("person"), { size: [196, 300], height: 360 }, "people, circles")
     tkEqual(searchRowSize("channel"), { size: [244, 270], height: 330 }, "a card and a Tile's room around it")
     tkEqual(searchRowSize("episode"), { size: [300, 250], height: 310 })

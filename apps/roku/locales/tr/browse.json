@@ -183,8 +183,7 @@
       "album": "Albümler",
       "track": "Parçalar",
       "channel": "Canlı TV",
-      "person": "Kişiler",
-      "about": "Özetlerde bulunanlar"
+      "person": "Kişiler"
     },
     "noneInLibraries": "Kütüphanelerinizde eşleşen bir şey yok.",
     "noResults": "“{{query}}” için bir şey bulunamadı.",

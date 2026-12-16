@@ -775,7 +775,7 @@ export function useSearch(q: string, limit = 200) {
   const trimmed = q.trim();
   return useQuery({
     queryKey: keys.search(trimmed, limit),
-    queryFn: ({ signal }) => api.get<SearchResults>(`/api/search${qs({ q: trimmed, limit, about: 1 })}`, { signal }),
+    queryFn: ({ signal }) => api.get<SearchResults>(`/api/search${qs({ q: trimmed, limit })}`, { signal }),
     enabled: trimmed.length > 0,
     placeholderData: (prev) => prev,
   });

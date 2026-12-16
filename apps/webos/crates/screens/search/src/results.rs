@@ -18,7 +18,7 @@ use pley_kit::TileKind;
 use pley_shell::Route;
 
 /// The rows results come in, in the order they show: each kind of title, then Live TV, then
-/// People, then the movies and shows found by their tagline and summary.
+/// People.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Group {
     Movies,
@@ -30,14 +30,12 @@ pub enum Group {
     Tracks,
     Live,
     People,
-    About,
 }
 
 impl Group {
     /// Every group, in the page's order: the titles (movies, shows and episodes before music),
-    /// then Live TV, then People, then the titles found by their summary, as in the Samsung,
-    /// Android TV and web apps.
-    pub const ALL: [Group; 10] = [
+    /// then Live TV, then People, as in the Samsung, Android TV and web apps.
+    pub const ALL: [Group; 9] = [
         Group::Movies,
         Group::Shows,
         Group::Seasons,
@@ -47,7 +45,6 @@ impl Group {
         Group::Tracks,
         Group::Live,
         Group::People,
-        Group::About,
     ];
 
     /// The row's header (`strings_tv_search.xml`).
@@ -62,27 +59,25 @@ impl Group {
             Group::Artists => t!("search.groups.artists"),
             Group::Albums => t!("search.groups.albums"),
             Group::Tracks => t!("search.groups.tracks"),
-            Group::About => t!("search.groups.about"),
         }
     }
 
     /// How its results are drawn (`tvTileKind`): people as circles, channels as Live TV's tiles,
-    /// movies, shows and seasons (and those found by their summary) as posters at their row size,
-    /// episodes as stills, music square.
+    /// movies, shows and seasons as posters at their row size, episodes as stills, music square.
     pub fn tile(self) -> TileKind {
         match self {
             Group::People => TileKind::Person,
             Group::Live => TileKind::Episode,
-            Group::Movies | Group::Shows | Group::Seasons | Group::About => TileKind::Poster,
+            Group::Movies | Group::Shows | Group::Seasons => TileKind::Poster,
             Group::Episodes => TileKind::Landscape,
             Group::Artists | Group::Albums | Group::Tracks => TileKind::Square,
         }
     }
 
-    /// The kind of title the group holds; none for a row of several kinds.
+    /// The kind of title the group holds.
     pub fn item_kind(self) -> Option<ItemKind> {
         match self {
-            Group::People | Group::Live | Group::About => None,
+            Group::People | Group::Live => None,
             Group::Movies => Some(ItemKind::Movie),
             Group::Shows => Some(ItemKind::Show),
             Group::Seasons => Some(ItemKind::Season),
@@ -133,8 +128,6 @@ pub struct Found {
     pub channels: Vec<ChannelResult>,
     /// The titles by group (Movies to Tracks), each in the server's order of relevance.
     pub titles: Vec<(Group, Vec<ResultTile>)>,
-    /// The movies and shows found by their tagline and summary, in the server's order.
-    pub about: Vec<ResultTile>,
 }
 
 /// Turns a picture's address on the server into what the tile asks for at the size of a `TileKind`
@@ -167,10 +160,9 @@ impl Widths {
 }
 
 impl Found {
-    /// The server's answer sorted into rows: each kind of title, then channels, then people, then
-    /// the titles found by their summary, each row holding all it found. Items of other kinds
-    /// (extras) are left out, as on the web; empty groups too. However long the answer, no more
-    /// than the server should send is kept.
+    /// The server's answer sorted into rows: each kind of title, then channels, then people, each
+    /// row holding all it found. Items of other kinds (extras) are left out, as on the web; empty
+    /// groups too. However long the answer, no more than the server should send is kept.
     pub fn new(results: SearchResults, resolve: Resolve) -> Found {
         let items = &results.items[..results.items.len().min(MOST)];
         let people = results.people.iter().take(MOST).map(|p| person_tile(p, resolve)).collect();
@@ -193,33 +185,23 @@ impl Found {
                 (!tiles.is_empty()).then_some((group, tiles))
             })
             .collect();
-        let about = results
-            .about
-            .iter()
-            .filter(|i| i.kind != ItemKind::Extra)
-            .take(MOST)
-            .map(|i| item_tile(i, Group::About.tile(), resolve))
-            .collect();
-        Found { people, channels, titles, about }
+        Found { people, channels, titles }
     }
 
     /// Nothing to show: `No results for “north”`.
     pub fn is_empty(&self) -> bool {
-        self.people.is_empty() && self.channels.is_empty() && self.titles.is_empty() && self.about.is_empty()
+        self.people.is_empty() && self.channels.is_empty() && self.titles.is_empty()
     }
 
     /// The rows to show, in order.
     pub fn groups(&self) -> Vec<Group> {
-        let mut out = Vec::with_capacity(self.titles.len() + 3);
+        let mut out = Vec::with_capacity(self.titles.len() + 2);
         out.extend(self.titles.iter().map(|(g, _)| *g));
         if !self.channels.is_empty() {
             out.push(Group::Live);
         }
         if !self.people.is_empty() {
             out.push(Group::People);
-        }
-        if !self.about.is_empty() {
-            out.push(Group::About);
         }
         out
     }
@@ -228,7 +210,6 @@ impl Found {
     pub fn tiles(&self, group: Group) -> &[ResultTile] {
         match group {
             Group::People => &self.people,
-            Group::About => &self.about,
             Group::Live => &[],
             _ => self.titles.iter().find(|(g, _)| *g == group).map_or(&[], |(_, t)| t.as_slice()),
         }
@@ -473,18 +454,14 @@ mod tests {
                 item(5, ItemKind::Movie, "North by Northwest"),
                 item(6, ItemKind::Artist, "Northern Lights"),
             ],
-            about: vec![item(9, ItemKind::Show, "The Long Winter"), item(10, ItemKind::Movie, "Polar Night")],
             people: vec![PersonSummary { id: 7, name: "Nora North".into(), photo_url: None }],
             channels: vec![LiveChannel { id: 8, name: "North News".into(), ..LiveChannel::default() }],
         };
         let found = Found::new(results, &resolve);
         assert_eq!(
             found.groups(),
-            [Group::Movies, Group::Episodes, Group::Artists, Group::Tracks, Group::Live, Group::People, Group::About]
+            [Group::Movies, Group::Episodes, Group::Artists, Group::Tracks, Group::Live, Group::People]
         );
-        let about: Vec<i64> = found.tiles(Group::About).iter().map(|t| t.id).collect();
-        assert_eq!(about, [9, 10], "those found by their summary come last, in the server's order");
-        assert_eq!(found.tiles(Group::About)[0].opens, Route::Item { id: 9 });
         let movies: Vec<i64> = found.tiles(Group::Movies).iter().map(|t| t.id).collect();
         assert_eq!(movies, [2, 5], "the server's order inside a group");
         assert!(found.titles.iter().all(|(_, tiles)| tiles.iter().all(|t| t.id != 3)), "extras are left out");
@@ -512,7 +489,6 @@ mod tests {
             items: (0..150).map(|i| item(i, ItemKind::Movie, "North")).collect(),
             people: (0..100).map(|i| PersonSummary { id: i, name: "N".into(), photo_url: None }).collect(),
             channels: (0..100).map(|i| LiveChannel { id: i, ..LiveChannel::default() }).collect(),
-            ..SearchResults::default()
         };
         let found = Found::new(results, &resolve);
         assert_eq!(found.tiles(Group::Movies).len(), 150);
@@ -524,13 +500,11 @@ mod tests {
     fn an_answer_longer_than_asked_is_cut_short() {
         let results = SearchResults {
             items: (0..500).map(|i| item(i, ItemKind::Movie, "North")).collect(),
-            about: (0..500).map(|i| item(1000 + i, ItemKind::Show, "Winter")).collect(),
             people: (0..300).map(|i| PersonSummary { id: i, name: "N".into(), photo_url: None }).collect(),
             channels: (0..300).map(|i| LiveChannel { id: i, ..LiveChannel::default() }).collect(),
         };
         let found = Found::new(results, &resolve);
         assert_eq!(found.tiles(Group::Movies).len(), MOST);
-        assert_eq!(found.tiles(Group::About).len(), MOST);
         assert_eq!((found.people.len(), found.channels.len()), (MOST, MOST));
     }
 
@@ -546,15 +520,6 @@ mod tests {
         let results = SearchResults { items: vec![item(3, ItemKind::Extra, "Trailer")], ..SearchResults::default() };
         assert!(Found::new(results, &resolve).is_empty());
         assert!(Found::new(SearchResults::default(), &resolve).is_empty());
-    }
-
-    #[test]
-    fn titles_found_only_by_their_summary_are_something_found() {
-        let results = SearchResults { about: vec![item(9, ItemKind::Movie, "Arrival")], ..SearchResults::default() };
-        let found = Found::new(results, &resolve);
-        assert!(!found.is_empty());
-        assert_eq!(found.groups(), [Group::About]);
-        assert_eq!(Group::About.title(), "In their summaries");
     }
 
     #[test]
