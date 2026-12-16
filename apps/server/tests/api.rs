@@ -353,6 +353,99 @@ async fn search_reads_slips_years_and_words_written_together() {
 }
 
 #[tokio::test]
+async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
+    let app = TestApp::new().await;
+    let token = app.setup_admin().await;
+    for name in ["Lighthouse (2019)", "Harbor (1984)", "The Keeper (2001)", "Hoist (2011)", "Night Shift (2010)"] {
+        app.media_file(&format!("movies/{name}/{name}.mkv"), 1024);
+    }
+    app.media_file("tv/Coast (2010)/Season 01/Coast - S01E01 - Pilot.mkv", 1024);
+    app.library(&token, "Movies", "movies", "movies").await;
+    let tv = app.library(&token, "TV", "shows", "tv").await;
+    let set = |kind: &'static str, title: &'static str, tagline: Option<&'static str>, summary: &'static str| {
+        let app = &app;
+        async move {
+            let done = sqlx::query("UPDATE items SET tagline = ?, summary = ? WHERE kind = ? AND title = ?")
+                .bind(tagline)
+                .bind(summary)
+                .bind(kind)
+                .bind(title)
+                .execute(&app.state.db.write)
+                .await
+                .unwrap();
+            assert_eq!(done.rows_affected(), 1, "{kind} {title}");
+        }
+    };
+    set("movie", "Harbor", None, "Amélie keeps the lighthouse on a stormy island.").await;
+    set("movie", "The Keeper", Some("Some lights never go out."), "A widow and her son.").await;
+    set("show", "Coast", None, "Fishermen and a lighthouse keeper on the northern coast.").await;
+    set("episode", "Pilot", None, "Everyone meets the smuggler.").await;
+    let search = |q: &'static str| {
+        let app = &app;
+        let token = &token;
+        async move { titles(&app.get(&format!("/api/search?q={}", q.replace(' ', "%20")), token).await.body["items"]) }
+    };
+
+    // The title first, then summaries, by kind.
+    assert_eq!(search("lighthouse").await, ["Lighthouse", "Harbor", "Coast"]);
+    assert_eq!(search("amelie").await, ["Harbor"], "accents aside");
+    assert_eq!(search("lighthouse keeper").await, ["Coast"], "every word");
+    assert_eq!(search("never go").await, ["The Keeper"], "taglines too");
+    assert_eq!(search("harbor amelie").await, ["Harbor"], "words of the title and the summary");
+    assert!(search("smuggler").await.is_empty(), "episodes' summaries aren't searched");
+    assert!(search("son").await.is_empty(), "short words aren't looked for in summaries");
+    assert_eq!(search("stormy 1984").await, ["Harbor"], "a year narrows them too");
+    assert!(search("stormy 2019").await.is_empty());
+
+    // Every title found comes first: a list cut short keeps them.
+    set("movie", "Lighthouse", None, "A pilot crashes near a remote rock.").await;
+    assert_eq!(search("pilot").await, ["Pilot", "Lighthouse"]);
+    // A word whole in a summary was meant as typed: titles read from it as another word come after.
+    set("movie", "Night Shift", None, "A heist at a casino goes wrong.").await;
+    assert_eq!(search("heist").await, ["Night Shift", "Hoist"]);
+    // A slip is in no summary: the title it was read as is found as ever.
+    assert_eq!(search("hoyst").await, ["Hoist"]);
+    assert_eq!(search("lighthhhouse").await, ["Lighthouse"], "a title alike");
+
+    // Only titles the profile may see.
+    let viewer =
+        json!({"username": "viewer", "password": "viewer-password", "all_libraries": false, "library_ids": [tv]});
+    assert_eq!(app.post("/api/users", &token, viewer).await.status, StatusCode::CREATED);
+    let login = json!({"username": "viewer", "password": "viewer-password"});
+    let tv_only = app.call(Method::POST, "/api/auth/login", None, Some(login), &[]).await;
+    let tv_only = tv_only.body["token"].as_str().unwrap().to_owned();
+    let shown = |q: &'static str| {
+        let (app, tv_only) = (&app, &tv_only);
+        async move { titles(&app.get(&format!("/api/search?q={q}"), tv_only).await.body["items"]) }
+    };
+    assert!(shown("amelie").await.is_empty(), "a library the profile can't see");
+    assert_eq!(shown("fishermen").await, ["Coast"]);
+
+    // The index follows changes to summaries and to the library.
+    set("movie", "Harbor", None, "A quiet town by the sea.").await;
+    assert_eq!(search("lighthouse").await, ["Lighthouse", "Coast"]);
+    assert_eq!(search("quiet town").await, ["Harbor"]);
+
+    // The best rated first among those found by their summary.
+    set("movie", "The Keeper", None, "A widow waits in a quiet town.").await;
+    for (title, rating) in [("Harbor", 6.0), ("The Keeper", 8.1)] {
+        sqlx::query("UPDATE items SET rating = ? WHERE kind = 'movie' AND title = ?")
+            .bind(rating)
+            .bind(title)
+            .execute(&app.state.db.write)
+            .await
+            .unwrap();
+    }
+    assert_eq!(search("quiet town").await, ["The Keeper", "Harbor"]);
+
+    sqlx::query("DELETE FROM items WHERE kind = 'movie' AND title = 'Harbor'")
+        .execute(&app.state.db.write)
+        .await
+        .unwrap();
+    assert_eq!(search("quiet town").await, ["The Keeper"]);
+}
+
+#[tokio::test]
 async fn shows_progress_and_hubs() {
     let app = TestApp::new().await;
     let token = app.setup_admin().await;

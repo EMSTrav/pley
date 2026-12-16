@@ -53,6 +53,12 @@ pub fn words(s: &str) -> Vec<String> {
     split(&fold(s))
 }
 
+/// The words of `s` as the full-text indexes have them, and a search's
+/// words are: folded, split at apostrophes too ("o'brien" is "o" and "brien").
+pub fn index_words(s: &str) -> Vec<String> {
+    split(&fold_with(s, false))
+}
+
 fn split(folded: &str) -> Vec<String> {
     folded.split(' ').filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
@@ -74,7 +80,7 @@ pub struct Query {
 impl Query {
     pub fn parse(input: &str) -> Self {
         let input = bounded(input);
-        let mut words = split(&fold_with(input, false));
+        let mut words = index_words(input);
         words.truncate(MAX_WORDS);
         let year: Option<i64> = match words.as_slice() {
             [.., _, last] if is_year(last) => last.parse().ok(),

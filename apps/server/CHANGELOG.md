@@ -9,6 +9,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Search finds movies and shows by the words of their tagline and summary,
+  after those whose title has them.
+
 ## [0.1.27] - 2026-12-13
 
 ### Added

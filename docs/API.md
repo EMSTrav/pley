@@ -2031,12 +2031,25 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   name onwards, then the rest. Items have words in their title or original
   title starting with each word of `q`; a year ending `q` ("alien 1979")
   keeps the titles of that year (or one either side), unless none has the
-  other words, when it is a word of the title ("blade runner 2049"). When
-  more match than `limit`, the closest are kept, movies, shows, artists and
+  other words, when it is a word of the title ("blade runner 2049").
+  Movies and shows whose tagline, summary and title have words starting
+  with each word of `q` as typed between them ("matrix neo") come after
+  the items whose title has the words as typed, in the room left under
+  `limit`: those with the most of the words in their title first, then
+  those with every word whole, then the best rated. Those with every word
+  whole come before titles found only by reading a word as another or
+  alike to `q` ("heist" as "hoist"): a word whole in a summary was meant
+  as typed, while a slip ("matirx") is in none. A year ending `q` narrows
+  them as it does titles. Summaries are only searched for a `q` with a
+  word of four letters or more, or of two in Chinese, Japanese or Korean
+  (not a number), and episodes' are never; in Chinese and Japanese, which
+  don't put spaces between words, a word is found where a phrase begins. When more titles
+  match than `limit`, the closest are kept, movies, shows, artists and
   audiobooks before their seasons, episodes, albums and tracks among
-  equals, and they come by kind: movies, shows, seasons, episodes, artists,
-  albums, tracks, audiobooks. An audiobook's parts are never found: they
-  are its files, and one of a book in one file has the book's title.
+  equals, and they come by kind: movies, shows, seasons, episodes,
+  artists, albums, tracks, audiobooks, and so does each of the groups
+  that follow them. An audiobook's parts are never found: they are its
+  files, and one of a book in one file has the book's title.
   People have words starting with each word of `q`, the most credited
   first among equals. Channels match by name (its words in any order: "f1
   sports" finds "UK| SPORTS F1"; a quality such as "hd" that no channel
