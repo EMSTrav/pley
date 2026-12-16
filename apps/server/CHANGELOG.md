@@ -9,6 +9,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-16
+
 ### Fixed
 
 - When a browser can't play Pley's streams, the player says why and what to
@@ -1616,7 +1618,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-13...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-13
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.25]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
