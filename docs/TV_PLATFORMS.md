@@ -697,7 +697,7 @@ and field reports:
 | Year | Tizen | Chromium | Beyond H.264 and HEVC Main 10 | Notes |
 |---|---|---|---|---|
 | 2018 | 4.0 | 56 | VP9 Profile 0 and 2 | Dolby audio from files only: silent in MPEG-TS segments |
-| 2019 | 5.0 | 63 | VP9; 8K HEVC on 8K sets | Dolby audio from files only: silent in MPEG-TS segments |
+| 2019 | 5.0 | 63 | VP9; 8K HEVC on 8K sets | E-AC-3 from files only: silent in MPEG-TS segments, where AC-3 is heard |
 | 2020 | 5.5 | 69 | AV1 | fMP4 in HLS |
 | 2021 | 6.0 | 76 | AV1 | Codec queries, HTTP status in player errors; the store's floor |
 | 2022 | 6.5 | 85 | AV1 | |
@@ -730,13 +730,19 @@ Pley's capability report (`apps/tizen/src/caps.ts`,
 [version 2](API.md#version-2)) comes from the model year (from the Tizen
 version), the panel (4K, 8K, HDR), codec queries on Tizen 6.0 and later,
 and the sound output. AC-3 and E-AC-3 are passed through when the TV's
-output is set to Dolby; TrueHD and DTS only when Settings → Playback asks.
+output is set to Dolby; TrueHD and DTS only when Settings → Audio asks.
 Before 2020, AVPlay plays AC-3 and E-AC-3 from a file but is silent on
-them in a stream's MPEG-TS segments (2018 and 2019 sets): the report's
-`hls.audio` and `hls.audio_channels` say what a stream's audio can be (AAC
-or MP3, stereo), and every stream is asked for with only those
-(`streamingCaps`, `packages/tv/src/player/plan.ts`), so the server
-converts the rest. A stream the server chose for a file the app expected to
+E-AC-3 in a stream's MPEG-TS segments, and says nothing of it. AC-3 is
+heard there on a 2019 set and not known to be on a 2018 one: the report's
+`hls.audio` says what a stream's audio can be (AC-3, AAC or MP3 on 2019
+sets, AAC or MP3 on 2018 ones), and every stream is asked for with only
+those (`streamingCaps`, `packages/tv/src/player/plan.ts`), so the server
+converts the rest: on 2019 sets to AC-3 5.1, or AAC where the track has
+two channels at most; on 2018 ones to AAC in stereo
+(`hls.audio_channels`). Should a 2019 set be silent on AC-3 too, the app
+can't tell, so Settings → Audio has "Surround sound in converted videos"
+on these sets (`streamsAc3`): turned off, their streams are asked for as a
+2018 set's are. A stream the server chose for a file the app expected to
 play as it is is asked for again that way. (The native app needs Tizen 9,
 so it never plays on these sets.)
 
@@ -750,7 +756,9 @@ that failed): the apps act on a session's first only, so the fallbacks go
 one step at a time. AVPlay's "not supported" errors don't say what failed,
 and a 2019 set gives one now and then for a file that plays the next time:
 the web app's first in an item gets the session again as it was, before
-any audio is refused or the file converted. A session the recovery or a
+any audio is refused or the file converted. A stream that carries AC-3 and
+fails again is then asked for without it (`suspectAc3`), in stereo AAC; a
+file with AC-3 still plays as it is. A session the recovery or a
 refused seek asks for tells the server why (`fallback_reason`,
 `player_error`), which its log shows. For a seek, `player_error` says how
 it failed (`SeekFailure` in `packages/tv/src/player/engine.ts`): AVPlay's
@@ -782,7 +790,10 @@ says its buffering is over or its time moves. Where it prepared at the beginning
 all the same, or wouldn't be told, the seek is made once it is prepared;
 when AVPlay took the place and then refuses that seek, the seek failed
 only if the file plays from the beginning. A stream isn't told a place: it
-seeks to it, as below. A file played as it is that AVPlay won't
+seeks to it, as below. Nor is a file on a set before 2020, which seeks once
+prepared: where the TV didn't read the file's size (below), Tizen 5's AVPlay
+takes the place and plays from the beginning, while a seek made once prepared
+is refused, which the app can act on. A file played as it is that AVPlay won't
 seek in is seeked as a remux, a new session at the place; once AVPlay
 refused seeks in a kind of file (container and video codec) on two items,
 seeks in that kind skip AVPlay for 30 days
@@ -802,11 +813,24 @@ transcoder's first process makes the segment AVPlay asks for first. The
 seek then restarts it once at the place. Later sets seek to the place
 before they play, as the stream the server started there.
 
+Older sets read a file's size from the first answer to it, and find it
+only in `Content-Length` or `Content-Range` written with those capitals
+(so on Samsung's Tizen 5.0 TV emulator, and reported on Tizen 4.0 and
+6.5). With both in lowercase, the file plays, but every seek in it fails
+on both of the TV's players: AVPlay answers `InvalidStateError`, and
+`<video>` says it made the seek and plays on where it was. `<audio>`
+does the same in a FLAC file. So the server writes header names with
+capitals (`apps/server/src/http.rs`), and a reverse proxy must keep them
+([deploy/README.md](../deploy/README.md#apps-and-reverse-proxies)). What
+a TV learned of seeks, in videos and in music, is forgotten when a
+server answers with another version than the last time
+(`forgetOlderServer`).
+
 The app has two players (`apps/tizen/src/engine-select.ts`). On sets
-before 2020, whose AVPlay refuses seeks in files played as they are, such
-a file goes to `<video>` (`packages/tv/src/player/video-engine.ts`), whose
-pipeline fetches it by HTTP range and seeks in it from there, as
-Jellyfin's player does on these TVs, when it is H.264 or HEVC up to 1080p
+before 2020, a file played as it is goes to `<video>`
+(`packages/tv/src/player/video-engine.ts`), whose pipeline fetches it by
+HTTP range and seeks in it from there, as Jellyfin's player does on these
+TVs, when it is H.264 or HEVC up to 1080p
 in SDR, in MKV, MP4, TS or WebM, with the audio track the file starts with
 in AAC, AC-3, E-AC-3, MP3, FLAC, Opus or PCM. AVPlay plays the rest:
 streams and live channels, 4K and 8K, HDR and Dolby Vision, and another
@@ -819,8 +843,9 @@ AVPlay, as before. On any set, a seek AVPlay refuses in a file `<video>`
 takes (and in HEVC up to 4K, in SDR, HDR10, HDR10+, HLG or Dolby Vision
 with a base layer, every profile but 5, as Jellyfin plays it there) plays
 the same address on `<video>` at the place before a remux, with the
-file's own audio: a remux on a set before 2020 has AAC stereo. No Samsung
-TV shows Dolby Vision, so both players show such a file's base layer.
+file's own audio, which a remux on a set before 2020 may have to convert.
+No Samsung TV shows Dolby Vision, so both players show such a file's base
+layer.
 One `<video>` can't open goes to the remux. What each player refuses is
 remembered apart; what a TV learned under rules since changed (before
 `<video>` took HDR files, and before a seek was asked again once the file
@@ -841,7 +866,8 @@ it (`seeked`) and its time is elsewhere: a set before 2020 can answer a
 seek asked before the file plays without making it, or before its time
 shows the place. It is judged again once it played on for 2 s (a start's
 seek, once the file plays), then asked once more, a start's with the
-picture and the sound held back meanwhile, and only then failed.
+picture and the sound held back meanwhile, and only then failed. Each
+asking is judged from where the file plays by then.
 `<video>`'s frame counts aren't used: dropped frames would have the server
 convert a file played as it is. Settings → Playback → Player set to AVPlay
 only plays everything on AVPlay. An audio track picked while `<video>`
@@ -849,22 +875,23 @@ plays starts a new session on AVPlay: `<video>` can't be told which track
 to play.
 
 Music plays a file as it is through `<audio>`, which on Tizen 5 doesn't
-move in a FLAC file: told a new `currentTime`, it pauses and plays on where
-it was, or from 0. A seek in a file therefore goes up to three steps
-(`climb` in `packages/tv/src/player/music.ts`): it moves the element and
-takes the seek as made when it lands within 3 s of the place (or played on
-past it) within 1.5 s; else it loads the file again from the place
-(`#t=`) and waits up to 2.5 s once it can play; else it ends the session
-and the server converts the track's audio from the place, for that session
-only, so the next track and the next seek ask for the file again. No step
+move in a FLAC file whose size it didn't read (above): told a new
+`currentTime`, it pauses and plays on where it was, or from 0. A seek in
+a file therefore goes up to three steps (`climb` in
+`packages/tv/src/player/music.ts`): it moves the element and takes the
+seek as made when it lands within 3 s of the place (or played on past
+it) within 1.5 s; else it loads the file again from the place (`#t=`)
+and waits up to 2.5 s once it can play; else it ends the session and the
+server converts the track's audio from the place, for that session only,
+so the next track and the next seek ask for the file again. No step
 waits more than 3 s, and a newer seek replaces one under way. Which step
 worked is remembered for each kind of audio file (`flac`) for 30 days
-(`storedAudioSeekMemory`), so later seeks in that kind skip the steps that
-failed. A step that ran out of time while the file still loaded (a slow
-network) teaches nothing, and the first seek in a kind since the app
-started tries a plain move again: one that works forgets the kind. A seek
-asked while a track starts, or before the file knows its length, goes
-through the same steps. The console logs each step as `[music] seek
+(`storedAudioSeekMemory`), so later seeks in that kind skip the steps
+that failed. A step that ran out of time while the file still loaded (a
+slow network) teaches nothing, and the first seek in a kind since the
+app started tries a plain move again: one that works forgets the kind. A
+seek asked while a track starts, or before the file knows its length,
+goes through the same steps. The console logs each step as `[music] seek
 ladder`.
 
 ## Releases
