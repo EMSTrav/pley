@@ -615,6 +615,7 @@
     "showAll": "{{n, number}}件すべて表示",
     "people": "人物",
     "liveTv": "ライブTV",
+    "about": "あらすじで見つかった作品",
     "discover": "見つける",
     "cantSearchTmdb": "TMDBを検索できませんでした：{{error}}",
     "nothingThere": "こちらにも見つかりません。別の綴りや短いキーワードを試してください。",

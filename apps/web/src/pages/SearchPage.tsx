@@ -254,7 +254,8 @@ export function SearchPage() {
   const results = search.data?.items ?? [];
   const people = search.data?.people ?? [];
   const channels = search.data?.channels ?? [];
-  if (!results.length && !people.length && !channels.length) {
+  const about = search.data?.about ?? [];
+  if (!results.length && !people.length && !channels.length && !about.length) {
     // TMDB's titles still show, under a line saying the libraries have none.
     if (mayRequest(summary)) {
       return (
@@ -283,7 +284,7 @@ export function SearchPage() {
         <h1 className="text-xl font-semibold tracking-tight">{t("search.resultsFor", { q })}</h1>
         {search.isFetching ? <Spinner className="size-4" /> : null}
       </div>
-      {/* The libraries' titles, then Live TV, then people (the server puts the closest first in each). */}
+      {/* The libraries' titles, then Live TV, then people, then titles by their summary (the server puts the closest first in each). */}
       {GROUPS.map((kind) => {
         const items = results.filter((r) => r.kind === kind);
         // Keyed by the query too: a new search starts with every group closed.
@@ -292,6 +293,7 @@ export function SearchPage() {
       })}
       {channels.length ? <ChannelResults key={`${q}:channels`} channels={channels} /> : null}
       {people.length ? <PeopleResults key={`${q}:people`} people={people} /> : null}
+      {about.length ? <ResultGroup key={`${q}:about`} title={t("search.about")} items={about} /> : null}
       {tmdb()}
     </div>
   );

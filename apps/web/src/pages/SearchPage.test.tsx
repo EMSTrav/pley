@@ -35,10 +35,36 @@ describe("SearchPage", () => {
     const movies = screen.getByRole("heading", { name: "Movies 2" }).closest("section") as HTMLElement;
     expect(within(movies).getByText("1995")).toBeInTheDocument();
     // The query is trimmed.
-    expect(requests.find((r) => r.path.startsWith("/api/search"))?.path).toBe("/api/search?q=heat&limit=200");
+    expect(requests.find((r) => r.path.startsWith("/api/search"))?.path).toBe("/api/search?q=heat&limit=200&about=1");
     // Without requests (here, a server without them), nothing from TMDB.
     expect(screen.queryByRole("heading", { name: "Discover" })).not.toBeInTheDocument();
     expect(requests.some((r) => r.path.startsWith("/api/discover"))).toBe(false);
+  });
+
+  it("shows titles found by their summary in a group of their own, last", async () => {
+    mockApi({
+      "GET /api/search": () => ({
+        items: [makeItem({ id: 1, kind: "episode", title: "Pilot", parent_index: 1, index: 1 })],
+        about: [makeItem({ id: 2, title: "Lighthouse", year: 2019 }), makeItem({ id: 3, kind: "show", title: "Coast" })],
+        people: [{ id: 9, name: "Pilot Jones" }],
+      }),
+    });
+    search("pilot");
+
+    expect(await screen.findByRole("heading", { name: "In their summaries 2" })).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    // The movie found by its summary doesn't come before the episode the search names.
+    expect(headings).toEqual(["Episodes 1", "People 1", "In their summaries 2"]);
+    const about = screen.getByRole("heading", { name: "In their summaries 2" }).closest("section") as HTMLElement;
+    for (const link of within(about).getAllByRole("link", { name: /Lighthouse/ })) expect(link).toHaveAttribute("href", itemUrl(2));
+  });
+
+  it("shows what summaries find when no title has the words", async () => {
+    mockApi({ "GET /api/search": () => ({ items: [], about: [makeItem({ id: 2, title: "The Matrix", year: 1999 })] }) });
+    search("matrix neo");
+
+    expect(await screen.findByRole("heading", { name: "In their summaries 1" })).toBeInTheDocument();
+    expect(screen.queryByText("No results for “matrix neo”")).not.toBeInTheDocument();
   });
 
   it("lists the audiobooks found, after the music", async () => {

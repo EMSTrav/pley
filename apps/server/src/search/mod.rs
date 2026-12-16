@@ -1,6 +1,7 @@
 //! Search: the titles, people and Live TV channels a query finds, and in
-//! what order. Everything else asks this module ([`items`], [`people`],
-//! [`Names`]) and knows nothing of how it finds them.
+//! what order. Everything else asks this module ([`items`],
+//! [`items_and_summaries`], [`people`], [`Names`]) and knows nothing of how it
+//! finds them.
 //!
 //! A query's words each begin a word of a name, in any order; a year at the
 //! end of a title's search narrows it to that year's titles. A word no name
@@ -8,8 +9,9 @@
 //! joined or split ("spiderman"), an apostrophe left out ("captains"), the
 //! query's other words choosing between them ([`fuzzy`]). When that finds
 //! nothing, names alike enough to the whole query are found by their
-//! pieces of three letters ([`trigram`]). Movies and shows whose tagline or
-//! summary has the words as typed come after the titles found.
+//! pieces of three letters ([`trigram`]). Movies and shows whose tagline,
+//! summary and title have the words as typed between them are found apart
+//! from those found by their title.
 //!
 //! Titles and people are matched by the database's full-text indexes
 //! (`items_fts`, `people_fts`), summaries by `items_summary_fts`, all kept
@@ -25,6 +27,6 @@ pub mod names;
 pub mod text;
 pub mod trigram;
 
-pub use library::{Index, items, people};
+pub use library::{Index, items, items_and_summaries, people};
 pub use names::{Found, Names};
 pub use text::match_rank;

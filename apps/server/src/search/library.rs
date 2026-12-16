@@ -1,7 +1,8 @@
 //! Titles and people: found through the full-text indexes of the database
 //! (`items_fts`, `people_fts`, and `items_summary_fts` for movies' and
-//! shows' taglines and summaries), with the words of the first two and the
-//! pieces of every title and name kept in memory (an [`Index`]).
+//! shows' taglines and summaries, found apart from titles), with the words
+//! of the first two and the pieces of every title and name kept in memory
+//! (an [`Index`]).
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -26,8 +27,13 @@ const UNSEARCHED: &str = "('extra', 'part')";
 const NEAR: f32 = 0.8;
 
 /// The fewest letters a word of a search needs for summaries to be
-/// searched: "the" and "his" are in nearly every one.
+/// searched, and to be found where it only begins a word of theirs: "the"
+/// and "his" are in nearly every one.
 const SUMMARY_WORD: usize = 4;
+
+/// How many summaries a word of a search may be in and still tell them
+/// apart, at least (see [`too_common`]).
+const COMMON: i64 = 100;
 
 /// How often the index is checked against the library (a cheap query).
 const CHECKED: Duration = Duration::from_secs(5);
@@ -61,6 +67,9 @@ struct Held {
     names: Words,
     title_pieces: Trigrams,
     name_pieces: Trigrams,
+    /// How many movies and shows `items_summary_fts` holds, unless it
+    /// couldn't be counted.
+    summaries: Option<i64>,
 }
 
 impl std::fmt::Debug for Index {
@@ -164,6 +173,13 @@ async fn read(db: &Db, changes: Changes) -> sqlx::Result<Held> {
     )
     .fetch_all(&mut *conn)
     .await?;
+    // One row for each item the index holds. Summaries never fail a search,
+    // nor keep titles from being read again.
+    let summaries: Option<i64> = sqlx::query_scalar("SELECT COUNT(*) FROM items_summary_fts_docsize")
+        .fetch_one(&mut *conn)
+        .await
+        .inspect_err(|e| tracing::warn!("search: the summaries' index wasn't counted: {e}"))
+        .ok();
     drop(conn);
     let held = tokio::task::spawn_blocking(move || {
         let count = |words: Vec<(String, i64)>| Words::new(words.into_iter().map(|(w, n)| (w, n as u32)));
@@ -177,6 +193,7 @@ async fn read(db: &Db, changes: Changes) -> sqlx::Result<Held> {
             names: count(name_words),
             title_pieces: Trigrams::new(title_names),
             name_pieces: Trigrams::new(names),
+            summaries,
         }
     })
     .await
@@ -215,24 +232,98 @@ fn unless_unreadable<T: Default>(result: sqlx::Result<T>) -> sqlx::Result<T> {
 /// Every word of `input` begins a word of the title (or of its original
 /// title); a year at the end narrows them to that year's; a word the
 /// library doesn't have is read as the closest it has (see
-/// [`fuzzy::read`]). When that finds nothing, titles alike enough are
-/// found. Movies and shows whose tagline or summary has the words come
-/// after the titles (see [`matching_summaries`]), but before titles that
-/// are guesses, when the summary has every word whole (see [`arrange`]).
+/// [`fuzzy::read`]). When that finds nothing, titles alike enough are found.
 pub async fn items(db: &Db, user_id: i64, input: &str, limit: i64) -> sqlx::Result<Vec<ItemRow>> {
     let query = Query::parse(input);
     if query.is_empty() {
         return Ok(Vec::new());
     }
+    Ok(titles(db, user_id, &query, limit).await?.rows)
+}
+
+/// What [`items`] finds, and the movies and shows `user_id` may see whose
+/// tagline, summary and title have the words of `input` between them, at
+/// most `limit` of each (see [`matching_summaries`]). Those found by their
+/// title aren't among the second. Summaries never fail a search: when they
+/// can't be read, the titles come alone.
+pub async fn items_and_summaries(
+    db: &Db,
+    user_id: i64,
+    input: &str,
+    limit: i64,
+) -> sqlx::Result<(Vec<ItemRow>, Vec<ItemRow>)> {
+    let query = Query::parse(input);
+    if query.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let found = titles(db, user_id, &query, limit).await?;
+    // The year does to summaries what it did to titles.
+    let readings = match found.year {
+        Year::Absent => vec![(query.tokens.clone(), None)],
+        Year::Narrows(year) => vec![(query.tokens.clone(), Some(year))],
+        Year::Word => vec![(query.all_tokens(), None)],
+        Year::Unknown => vec![(query.tokens.clone(), query.year), (query.all_tokens(), None)],
+    };
+    let mut ids = Vec::new();
+    for (words, year) in readings {
+        match matching_summaries(db, user_id, &found, &words, year, limit).await {
+            Ok(found) => ids = found,
+            Err(e) => tracing::warn!("search: summaries weren't searched: {e}"),
+        }
+        if !ids.is_empty() {
+            break;
+        }
+    }
+    ids.truncate(limit.max(0) as usize);
+    let about = catalog::items_by_ids(db, user_id, &ids).await.unwrap_or_else(|e| {
+        tracing::warn!("search: titles found by their summary weren't read: {e}");
+        Vec::new()
+    });
+    Ok((found.rows, about))
+}
+
+/// What a search found by titles.
+struct Titles {
+    /// The best, ranked (see [`rank_items`]).
+    rows: Vec<ItemRow>,
+    /// Every title found, the best or not.
+    matched: std::collections::HashSet<i64>,
+    /// The full-text query the titles were last looked for by, which
+    /// finds those beyond the candidates too.
+    searched: Option<String>,
+    year: Year,
+    /// How many movies and shows the summaries' index held, if counted.
+    summaries: Option<i64>,
+}
+
+/// What a search's year did to the titles found.
+enum Year {
+    /// It has none.
+    Absent,
+    /// It narrowed them to the titles of its years.
+    Narrows(i64),
+    /// It was a word of their titles ("Blade Runner 2049").
+    Word,
+    /// Neither found a title.
+    Unknown,
+}
+
+async fn titles(db: &Db, user_id: i64, query: &Query, limit: i64) -> sqlx::Result<Titles> {
     let index = db.search.get(db).await;
-    let (mut words, mut year) = (query.words.clone(), query.year);
-    let mut reading = fuzzy::read(&words, &index.titles);
-    let mut ids = matching_items(db, user_id, &reading, year).await?;
-    if ids.is_empty() && year.is_some() {
+    let mut reading = fuzzy::read(&query.words, &index.titles);
+    let mut ids = matching_items(db, user_id, &reading, query.year).await?;
+    let mut year = match query.year {
+        None => Year::Absent,
+        Some(year) if !ids.is_empty() => Year::Narrows(year),
+        Some(_) => Year::Unknown,
+    };
+    if ids.is_empty() && query.year.is_some() {
         // No title of that year: the year is part of the title ("2001: …", "Blade Runner 2049").
-        (words, year) = (query.all_words(), None);
-        reading = fuzzy::read(&words, &index.titles);
+        reading = fuzzy::read(&query.all_words(), &index.titles);
         ids = matching_items(db, user_id, &reading, None).await?;
+        if !ids.is_empty() {
+            year = Year::Word;
+        }
     }
     let mut rows = catalog::items_by_ids(db, user_id, &ids).await?;
     let mut found_alike = false;
@@ -241,73 +332,9 @@ pub async fn items(db: &Db, user_id: i64, input: &str, limit: i64) -> sqlx::Resu
         rows = catalog::items_by_ids(db, user_id, &near[..near.len().min(CANDIDATES as usize)]).await?;
         found_alike = true;
     }
-    // Titles found only by words read as others, or alike to the search, are guesses.
-    let (titles, guessed): (Vec<ItemRow>, Vec<ItemRow>) = if found_alike {
-        (Vec::new(), rows)
-    } else if reading.corrected {
-        let typed = matching_items(db, user_id, &Reading::as_typed(&words), year).await?;
-        rows.into_iter().partition(|r| typed.contains(&r.id))
-    } else {
-        (rows, Vec::new())
-    };
-    let limit = limit.max(0) as usize;
-    // A year read as a word is part of the title typed.
-    let text = if year.is_none() && query.year.is_some() { query.all_text() } else { query.text().to_owned() };
-    let mut found = Found { titles, guessed, whole: Vec::new(), partly: Vec::new() };
-    rank_items(&mut found.titles, &text, false, limit);
-    // Summaries only fill the room titles leave.
-    if found.titles.len() < limit {
-        // As titles: the year narrows them, unless none of those years has the words.
-        let mut about = matching_summaries(db, user_id, &query.words, query.year).await?;
-        if about.is_empty() && query.year.is_some() {
-            about = matching_summaries(db, user_id, &query.all_words(), None).await?;
-        }
-        let taken = |id: i64| found.titles.iter().chain(&found.guessed).any(|r| r.id == id);
-        about.retain(|&(id, _)| !taken(id));
-        let whole: std::collections::HashSet<i64> = about.iter().filter(|a| a.1).map(|a| a.0).collect();
-        let ids: Vec<i64> = about.iter().map(|a| a.0).collect();
-        (found.whole, found.partly) =
-            catalog::items_by_ids(db, user_id, &ids).await?.into_iter().partition(|r| whole.contains(&r.id));
-    }
-    Ok(arrange(found, &text, limit))
-}
-
-/// What a search found, before it's put in order.
-struct Found {
-    /// Titles with every word as typed.
-    titles: Vec<ItemRow>,
-    /// Titles found only by words read as others, or alike to the search.
-    guessed: Vec<ItemRow>,
-    /// Summaries with every word whole, the best first.
-    whole: Vec<ItemRow>,
-    /// Summaries with words only beginning some of theirs, the best first.
-    partly: Vec<ItemRow>,
-}
-
-/// The `limit` best of `found`, in the order search shows them: titles as
-/// typed (ranked already), then summaries with every word whole, then the
-/// titles guessed, then the other summaries, each by kind. A word that is
-/// whole in a summary was meant as typed, and the titles read from it as
-/// another word are guesses ("heist" read as "hoist"); a slip is seldom a
-/// word of any summary ("matirx"), so titles read from slips keep their
-/// place. A list cut short keeps the best.
-fn arrange(found: Found, text: &str, limit: usize) -> Vec<ItemRow> {
-    let Found { mut titles, mut guessed, whole, partly } = found;
-    titles.truncate(limit);
-    fill(&mut titles, whole, limit);
-    rank_items(&mut guessed, text, true, limit.saturating_sub(titles.len()));
-    titles.extend(guessed);
-    fill(&mut titles, partly, limit);
-    titles
-}
-
-/// Adds `more` (the best first) to `rows` as far as `limit`, by kind among
-/// themselves, as titles come.
-fn fill(rows: &mut Vec<ItemRow>, mut more: Vec<ItemRow>, limit: usize) {
-    more.truncate(limit.saturating_sub(rows.len()));
-    // Stable: the best first in each kind.
-    more.sort_by_key(|r| search_order(&r.kind));
-    rows.extend(more);
+    let matched = rows.iter().map(|r| r.id).collect();
+    rank_items(&mut rows, query.text(), reading.corrected || found_alike, limit.max(0) as usize);
+    Ok(Titles { rows, matched, searched: reading.fts(), year, summaries: index.summaries })
 }
 
 async fn matching_items(db: &Db, user_id: i64, reading: &Reading, year: Option<i64>) -> sqlx::Result<Vec<i64>> {
@@ -326,79 +353,220 @@ async fn matching_items(db: &Db, user_id: i64, reading: &Reading, year: Option<i
     unless_unreadable(q.bind(CANDIDATES).fetch_all(&db.read).await)
 }
 
-/// Movies and shows whose tagline, summary and title have every one of
-/// `words` as typed between them (`items_summary_fts`), the closest first
-/// (see [`rank_summaries`]). Only for a search with a word of
-/// [`SUMMARY_WORD`] letters or more, or of two in Chinese, Japanese or
-/// Korean, whose words are short: shorter ones are in nearly every
-/// summary. Never words read as others: those are the titles' words.
+/// The ids of the movies and shows whose tagline, summary and title have
+/// every one of `words` between them (`items_summary_fts`), the closest
+/// first (see [`rank_summaries`]), but for those the search finds by their
+/// title (`titles`: those found, and those its query finds beyond them).
+/// First those with every word whole, then, while fewer than `limit`, those
+/// where a long word only begins one of theirs ("starring" for "star").
+///
+/// Only for a search with a word that tells summaries apart: of
+/// [`SUMMARY_WORD`] letters or more (two in Chinese, Japanese and Korean,
+/// whose words are short), not a number, and in few enough of them (see
+/// [`too_common`]). Only such a
+/// word is looked for by its beginning, when its beginning is in few enough
+/// too: short or common ones would make the index read most of itself.
+/// `words` are as typed (see [`Query::tokens`]): the index's tokenizer folds
+/// them as it folded the summaries, and words read as others are the
+/// titles' own.
 async fn matching_summaries(
     db: &Db,
     user_id: i64,
+    titles: &Titles,
     words: &[String],
     year: Option<i64>,
-) -> sqlx::Result<Vec<(i64, bool)>> {
-    let long = |w: &String| {
-        let letters = w.chars().count();
-        !w.chars().all(|c| c.is_ascii_digit()) && (letters >= SUMMARY_WORD || (letters >= 2 && w.chars().all(is_cjk)))
-    };
-    let Some(fts) = Reading::as_typed(words).fts().filter(|_| words.iter().any(long)) else {
+    limit: i64,
+) -> sqlx::Result<Vec<i64>> {
+    if !words.iter().any(|w| is_long(w)) {
         return Ok(Vec::new());
+    }
+    let mut conn = db.read.acquire().await?;
+    // Counted again when the index's count failed, rather than taken as none.
+    let summaries = match titles.summaries {
+        Some(summaries) => summaries,
+        None => sqlx::query_scalar("SELECT COUNT(*) FROM items_summary_fts_docsize").fetch_one(&mut *conn).await?,
     };
+    let mut telling = Vec::new();
+    for word in words.iter().filter(|w| is_long(w)) {
+        if !is_common(&mut conn, &quoted(word, word.chars().all(is_cjk)), summaries).await? {
+            telling.push(word.as_str());
+        }
+    }
+    if telling.is_empty() {
+        return Ok(Vec::new());
+    }
+    let wanted = limit.clamp(0, CANDIDATES);
+    let titled = serde_json::to_string(&titles.matched.iter().collect::<Vec<_>>()).unwrap_or_else(|_| "[]".into());
+    // Those with a word that tells them apart in their title come first, so the cut keeps them.
+    let some_in_title = telling.iter().map(|w| quoted(w, true)).collect::<Vec<_>>().join(" OR ");
     let years = if year.is_some() { "AND i.year BETWEEN ? AND ?" } else { "" };
+    let searched = if titles.searched.is_some() {
+        "AND i.id NOT IN (SELECT rowid FROM items_fts WHERE items_fts MATCH ?)"
+    } else {
+        ""
+    };
     let sql = format!(
-        "{ME_CTE} SELECT i.id, i.title, i.original_title, i.tagline, i.summary
+        "{ME_CTE} SELECT i.id, i.title, i.original_title
          FROM items_summary_fts f JOIN items i ON i.id = f.rowid
              LEFT JOIN items p ON p.id = i.parent_id LEFT JOIN items gp ON gp.id = i.grandparent_id
          WHERE items_summary_fts MATCH ? AND {VISIBLE} {years}
-         ORDER BY i.rating DESC, i.sort_title LIMIT ?"
+             AND i.id NOT IN (SELECT value FROM json_each(?)) {searched}
+         ORDER BY i.id IN (SELECT rowid FROM items_fts WHERE items_fts MATCH ?) DESC, i.rating DESC, i.sort_title
+         LIMIT ?"
     );
-    let mut q = sqlx::query_as(sqlx::AssertSqlSafe(sql)).bind(user_id).bind(fts);
-    if let Some(year) = year {
-        q = q.bind(year - 1).bind(year + 1);
+    let mut found: Vec<(Titled, bool)> = Vec::new();
+    for pass in [Pass::Whole, Pass::Begun] {
+        let whole = matches!(pass, Pass::Whole);
+        if !whole && found.len() as i64 >= wanted {
+            break;
+        }
+        let more = async {
+            let mut begun = Vec::new();
+            if !whole {
+                for &word in telling.iter().filter(|w| !w.chars().all(is_cjk)) {
+                    if !is_common(&mut conn, &quoted(word, true), summaries).await? {
+                        begun.push(word);
+                    }
+                }
+                for word in beside_cjk(words) {
+                    if !begun.contains(&word) {
+                        begun.push(word);
+                    }
+                }
+                if begun.is_empty() {
+                    return Ok(Vec::new());
+                }
+            }
+            let mut q = sqlx::query_as::<_, Titled>(sqlx::AssertSqlSafe(sql.as_str()))
+                .bind(user_id)
+                .bind(summary_fts(words, &begun));
+            if let Some(year) = year {
+                q = q.bind(year - 1).bind(year + 1);
+            }
+            q = q.bind(&titled);
+            if let Some(searched) = &titles.searched {
+                q = q.bind(searched);
+            }
+            let q = q.bind(&some_in_title).bind(CANDIDATES + found.len() as i64);
+            unless_unreadable(q.fetch_all(&mut *conn).await)
+        };
+        let more = match (more.await, whole) {
+            (Ok(more), _) => more,
+            (Err(e), true) => return Err(e),
+            // What every word found whole still counts.
+            (Err(e), false) => {
+                tracing::warn!("search: summaries weren't searched by words' beginnings: {e}");
+                Vec::new()
+            }
+        };
+        for row in more {
+            if !found.iter().any(|(f, _)| f.0 == row.0) {
+                found.push((row, whole));
+            }
+        }
     }
-    let found: Vec<Described> = unless_unreadable(q.bind(CANDIDATES).fetch_all(&db.read).await)?;
-    Ok(rank_summaries(found, words))
+    Ok(rank_summaries(found, &telling))
 }
 
-/// An item found by its summary: id, title, original title, tagline, summary.
-type Described = (i64, String, Option<String>, Option<String>, Option<String>);
+/// Whether `term` is in too many of the index's `summaries` to tell them
+/// apart (see [`too_common`]). The index counts it as a search matches it,
+/// its tokenizer folding it, and stops counting past what's too many.
+async fn is_common(conn: &mut sqlx::SqliteConnection, term: &str, summaries: i64) -> sqlx::Result<bool> {
+    let most = COMMON.max(summaries / 20);
+    let docs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM items_summary_fts WHERE items_summary_fts MATCH ? LIMIT ?)",
+    )
+    .bind(term)
+    .bind(most + 1)
+    .fetch_one(conn)
+    .await?;
+    Ok(too_common(docs, summaries))
+}
 
-/// The ids of `found` (the best rated first), the closest to `words` first,
-/// with whether it has every word whole:
-/// the index keeps only which items have a word, so it can't rank them.
-/// Those with the most of the words in their title first ("matrix neo"
-/// finds The Matrix before a film about it), then those with every word
-/// whole, not only the beginning of one ("star", not "starring"), then the
-/// best rated.
-fn rank_summaries(found: Vec<Described>, words: &[String]) -> Vec<(i64, bool)> {
+/// The words of a search in Chinese, Japanese or Korean that aren't, of
+/// three letters or more or two digits ("CIA", "007"): their text puts no
+/// space between such a word and what follows ("CIA는", "2049年"), so they
+/// are found by their beginning too. Single letters aren't, as those would
+/// make the index read most of itself.
+fn beside_cjk(words: &[String]) -> impl Iterator<Item = &str> {
+    let cjk = words.iter().any(|w| w.chars().all(is_cjk));
+    words.iter().map(String::as_str).filter(move |w| {
+        let letters = w.chars().count();
+        cjk && !w.chars().all(is_cjk) && (letters >= 3 || (letters >= 2 && w.chars().all(char::is_numeric)))
+    })
+}
+
+/// How [`matching_summaries`] looks for words: every one whole, then
+/// those that tell summaries apart by their beginning.
+enum Pass {
+    Whole,
+    Begun,
+}
+
+/// Whether a word of a search tells summaries apart by its length (see
+/// [`matching_summaries`]); a number never does.
+fn is_long(word: &str) -> bool {
+    let letters = word.chars().count();
+    !word.chars().all(char::is_numeric) && (letters >= SUMMARY_WORD || (letters >= 2 && word.chars().all(is_cjk)))
+}
+
+/// Whether a word in `docs` of the index's `summaries` is too common to tell
+/// them apart ("with", "from", "dans", "nicht"): in more than a twentieth of
+/// them, and in more than [`COMMON`], so a small library's words all count.
+fn too_common(docs: i64, summaries: i64) -> bool {
+    docs > COMMON.max(summaries / 20)
+}
+
+/// `words` as `items_summary_fts` matches them: every one whole but those
+/// `begun`, found by their beginning. Chinese, Japanese and Korean are
+/// always begun: the tokenizer keeps a run of them as one word, so a word
+/// of them is found where a run begins.
+fn summary_fts(words: &[String], begun: &[&str]) -> String {
+    let begins = |w: &str| w.chars().all(is_cjk) || begun.contains(&w);
+    words.iter().map(|w| quoted(w, begins(w))).collect::<Vec<_>>().join(" AND ")
+}
+
+/// `word` quoted for FTS5, as a word's beginning when `begins`.
+fn quoted(word: &str, begins: bool) -> String {
+    format!("\"{}\"{}", word.replace('"', "\"\""), if begins { "*" } else { "" })
+}
+
+/// An item found by its summary: id, title, original title.
+type Titled = (i64, String, Option<String>);
+
+/// The ids of `found` (the best rated first, each with whether its words
+/// are whole), the closest to `words` (those that tell summaries apart)
+/// first: those with the most of the words beginning words of their title
+/// ("matrix neo" finds The Matrix before a film about it), then those with
+/// every word whole, then the best rated.
+fn rank_summaries(found: Vec<(Titled, bool)>, words: &[&str]) -> Vec<i64> {
+    let words: Vec<Vec<String>> = words.iter().map(|w| index_words(w)).filter(|w| !w.is_empty()).collect();
     let mut ranked: Vec<(std::cmp::Reverse<usize>, bool, i64)> = found
         .into_iter()
-        .map(|(id, title, original, tagline, summary)| {
+        .map(|((id, title, original), whole)| {
             let titled: Vec<String> = [Some(title), original].iter().flatten().flat_map(|t| index_words(t)).collect();
-            let in_title = words.iter().filter(|w| titled.iter().any(|t| t.starts_with(w.as_str()))).count();
-            let all: std::collections::HashSet<String> =
-                titled.into_iter().chain([tagline, summary].iter().flatten().flat_map(|t| index_words(t))).collect();
-            let whole = words.iter().all(|w| all.contains(w));
+            let begins = |piece: &String| titled.iter().any(|t| t.starts_with(piece.as_str()));
+            let in_title = words.iter().filter(|pieces| pieces.iter().all(begins)).count();
             (std::cmp::Reverse(in_title), !whole, id)
         })
         .collect();
     // Stable: the best rated first among equals.
     ranked.sort_by_key(|&(in_title, part, _)| (in_title, part));
-    ranked.into_iter().map(|(_, part, id)| (id, !part)).collect()
+    ranked.into_iter().map(|(_, _, id)| id).collect()
 }
 
 /// Whether `c` is a letter of Chinese, Japanese or Korean.
 fn is_cjk(c: char) -> bool {
     matches!(c,
         '\u{1100}'..='\u{11FF}' // Hangul Jamo
+        | '\u{3005}'..='\u{3007}' // 々, 〆, 〇
         | '\u{3040}'..='\u{30FF}' // Hiragana, Katakana
         | '\u{3130}'..='\u{318F}' // Hangul compatibility Jamo
         | '\u{3400}'..='\u{4DBF}' // CJK Extension A
         | '\u{4E00}'..='\u{9FFF}' // CJK Unified Ideographs
         | '\u{AC00}'..='\u{D7AF}' // Hangul syllables
         | '\u{F900}'..='\u{FAFF}' // CJK compatibility ideographs
-        | '\u{20000}'..='\u{2FA1F}' // CJK Extensions B onwards
+        | '\u{20000}'..='\u{323AF}' // CJK Extensions B to H
     )
 }
 
@@ -589,45 +757,44 @@ mod tests {
     }
 
     #[test]
-    fn whole_summaries_come_before_guesses_and_after_titles() {
-        let row = |id, kind, title: &str| ItemRow::test_row(id, kind, title);
-        let ids = |rows: &[ItemRow]| rows.iter().map(|r| r.id).collect::<Vec<i64>>();
-        let found = || Found {
-            // Ranked already, as search shows them.
-            titles: vec![row(1, "movie", "Heist"), row(2, "episode", "Heist")],
-            guessed: vec![row(5, "movie", "Hoist")],
-            whole: vec![row(3, "show", "Coast"), row(4, "movie", "Harbor")],
-            partly: vec![row(6, "movie", "Lighthouse")],
-        };
-        // Titles, summaries with every word whole (by kind), guesses, the rest.
-        assert_eq!(ids(&arrange(found(), "heist", 10)), [1, 2, 4, 3, 5, 6]);
-        // A list cut short keeps the best.
-        assert_eq!(ids(&arrange(found(), "heist", 5)), [1, 2, 4, 3, 5]);
-        assert_eq!(ids(&arrange(found(), "heist", 3)), [1, 2, 3]);
-        assert_eq!(ids(&arrange(found(), "heist", 1)), [1]);
+    fn summaries_with_the_words_in_their_title_or_whole_come_first() {
+        let found = |id, title: &str, whole| ((id, title.to_owned(), None), whole);
+        // The words that tell summaries apart, as matching_summaries gives them.
+        let ranked = |found, telling: &[&str]| rank_summaries(found, telling);
+        // As found: every word whole first, then the rest, each the best rated first.
+        let matrix = vec![found(3, "Tokyo Nights", true), found(4, "The Matrix", false)];
+        assert_eq!(ranked(matrix, &["matrix"]), [4, 3], "the most words in the title first");
+        let star = vec![found(2, "Cosmos", true), found(1, "Evening", false)];
+        assert_eq!(ranked(star, &["star"]), [2, 1], "every word whole before beginnings");
+        let quiet = vec![found(5, "Dusk", true), found(6, "Dawn", true)];
+        assert_eq!(ranked(quiet, &["quiet", "city"]), [5, 6], "equals as found");
+        // Words of the title are compared folded: "Amélie" has "amelie".
+        let amelie = vec![found(7, "Harbor", true), found(8, "Amélie", true)];
+        assert_eq!(ranked(amelie, &["AMELIE"]), [8, 7]);
     }
 
     #[test]
-    fn summaries_with_the_words_in_their_title_or_whole_come_first() {
-        let found = |id, title: &str, summary: &str| (id, title.to_owned(), None, None, Some(summary.to_owned()));
-        let words = |q: &str| Query::parse(q).words;
-        // As found: the best rated first. Title search found those with
-        // every word in their title already.
-        let matrix =
-            vec![found(3, "Tokyo Nights", "Neo walks the matrix of a city."), found(4, "The Matrix", "Neo learns.")];
-        assert_eq!(
-            rank_summaries(matrix, &words("matrix neo")),
-            [(4, true), (3, true)],
-            "the most words in the title first"
-        );
-        let star = vec![found(1, "Evening", "Two friends starring in a play."), found(2, "Cosmos", "A star is born.")];
-        assert_eq!(
-            rank_summaries(star, &words("star")),
-            [(2, true), (1, false)],
-            "a word whole before the beginning of one"
-        );
-        let quiet = vec![found(5, "Dusk", "A quiet city at night."), found(6, "Dawn", "Another quiet city.")];
-        assert_eq!(rank_summaries(quiet, &words("quiet city")), [(5, true), (6, true)], "equals as found");
+    fn summaries_are_searched_for_words_that_tell_them_apart() {
+        assert!(is_long("heist") && is_long("宇宙") && is_long("가족") && is_long("人々"));
+        assert!(!is_long("son") && !is_long("宇") && !is_long("2049") && !is_long("١٢٣٤"), "short, or a number");
+        // A small library's words all count; a large one's common words don't.
+        assert!(!too_common(80, 90) && !too_common(100, 500));
+        assert!(too_common(101, 500) && too_common(80_385, 250_040));
+        assert!(!too_common(5_000, 250_040));
+    }
+
+    #[test]
+    fn summaries_match_short_words_whole_and_chinese_where_a_run_begins() {
+        let words = |q: &str| Query::parse(q).tokens;
+        assert_eq!(summary_fts(&words("a star is born"), &[]), r#""a" AND "star" AND "is" AND "born""#);
+        assert_eq!(summary_fts(&words("a star is born"), &["star"]), r#""a" AND "star"* AND "is" AND "born""#);
+        assert_eq!(summary_fts(&words("東京 night"), &[]), r#""東京"* AND "night""#);
+        assert_eq!(summary_fts(&words("가족 night"), &[]), r#""가족"* AND "night""#);
+        assert_eq!(summary_fts(&words("Ocean's"), &[]), r#""Ocean" AND "s""#, "split as the index splits");
+        // Beside Chinese, Japanese or Korean, Latin words and numbers are begun too, but for single letters.
+        let beside = |q: &str| beside_cjk(&words(q)).map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(beside("CIA 요원 007 2 x"), ["CIA", "007"]);
+        assert!(beside("CIA agent 007").is_empty(), "only beside them");
     }
 
     #[test]

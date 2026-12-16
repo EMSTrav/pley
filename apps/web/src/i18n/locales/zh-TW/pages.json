@@ -615,6 +615,7 @@
     "showAll": "顯示全部 {{n, number}}",
     "people": "人物",
     "liveTv": "直播電視",
+    "about": "簡介中提到",
     "discover": "發現",
     "cantSearchTmdb": "搜尋 TMDB 失敗：{{error}}",
     "nothingThere": "其中也沒有結果。試試其他拼寫或更短的關鍵詞。",

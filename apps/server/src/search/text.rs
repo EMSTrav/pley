@@ -59,6 +59,45 @@ pub fn index_words(s: &str) -> Vec<String> {
     split(&fold_with(s, false))
 }
 
+/// The words of `s` as the summaries' index splits them: composed (NFKC)
+/// rather than folded, as its tokenizer folds them itself the way it folded
+/// the summaries (Korean syllables stay whole, "ガ" keeps its mark), and
+/// split where it splits, at anything but letters and numbers: marks too,
+/// but for the accents it drops from a word ("замо́к" is "замок").
+pub fn tokens(s: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word = String::new();
+    for c in s.nfkc() {
+        if is_dropped_accent(c) {
+            continue;
+        }
+        // Letters in squares and circles are symbols to the tokenizer.
+        if c.is_alphanumeric()
+            && !unicode_normalization::char::is_combining_mark(c)
+            && !('\u{1F100}'..='\u{1F1FF}').contains(&c)
+        {
+            word.push(c);
+        } else if !word.is_empty() {
+            words.push(std::mem::take(&mut word));
+        }
+    }
+    if !word.is_empty() {
+        words.push(word);
+    }
+    words
+}
+
+/// Whether the summaries' tokenizer (unicode61, `remove_diacritics 2`)
+/// drops `c` from a word rather than splitting the word there: the accents
+/// a letter can have that NFKC leaves apart where no letter has them
+/// composed (Yoruba's "ọ̀", a Russian stress mark).
+fn is_dropped_accent(c: char) -> bool {
+    matches!(c,
+        '\u{0300}'..='\u{0304}' | '\u{0306}'..='\u{030C}' | '\u{030F}' | '\u{0311}' | '\u{031B}'
+        | '\u{0323}'..='\u{0328}' | '\u{032D}' | '\u{032E}' | '\u{0330}' | '\u{0331}'
+    )
+}
+
 fn split(folded: &str) -> Vec<String> {
     folded.split(' ').filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
@@ -73,6 +112,9 @@ pub struct Query {
     /// too, as release dates differ), unless no title of those years has
     /// the other words, when it counts as a word.
     pub year: Option<i64>,
+    /// The words as typed, for the summaries' index (see [`tokens`]),
+    /// without the year.
+    pub tokens: Vec<String>,
     /// The search folded (see [`fold`]), without the year.
     text: String,
 }
@@ -87,11 +129,16 @@ impl Query {
             _ => None,
         };
         let mut text = fold(input);
+        let mut tokens = tokens(input);
+        tokens.truncate(MAX_WORDS);
         if let Some(year) = year {
             words.pop();
             text = text.strip_suffix(&year.to_string()).unwrap_or(&text).trim_end().to_owned();
+            if tokens.last().is_some_and(|t| t.parse() == Ok(year)) {
+                tokens.pop();
+            }
         }
-        Query { words, year, text }
+        Query { words, year, tokens, text }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -103,6 +150,13 @@ impl Query {
         let mut words = self.words.clone();
         words.extend(self.year.map(|y| y.to_string()));
         words
+    }
+
+    /// The words as typed, a year as a word too.
+    pub fn all_tokens(&self) -> Vec<String> {
+        let mut tokens = self.tokens.clone();
+        tokens.extend(self.year.map(|y| y.to_string()));
+        tokens
     }
 
     /// The search folded, as names are compared with it, without the year.
@@ -231,6 +285,28 @@ mod tests {
         let q = Query::parse("O'Brien");
         assert_eq!((q.words.as_slice(), q.text()), (&["o".to_owned(), "brien".to_owned()][..], "obrien"));
         assert_eq!(Query::parse("l’été").words, ["l", "ete"]);
+    }
+
+    #[test]
+    fn tokens_keep_letters_as_the_summaries_index_reads_them() {
+        // Composed, not folded: its tokenizer folds them as it folded the summaries.
+        assert_eq!(tokens("가족 ゴジラ Чёрный Amélie"), ["가족", "ゴジラ", "Чёрный", "Amélie"]);
+        // Decomposed input comes back composed ("ガ" typed as "カ" and its mark).
+        assert_eq!(tokens("\u{30AB}\u{3099}\u{30F3}\u{30C0}\u{30E0}"), ["ガンダム"]);
+        // Split where the tokenizer splits: apostrophes, punctuation, a mark of its own.
+        assert_eq!(tokens("Ocean's 11, l’été"), ["Ocean", "s", "11", "l", "été"]);
+        assert_eq!(tokens("हिन्दी"), ["ह", "न", "द"]);
+        // The accents it drops from a word stay in it: a stress mark, Yoruba's tones.
+        assert_eq!(tokens("замо\u{301}к o\u{323}\u{300}re\u{323}\u{301}"), ["замок", "\u{1ECD}r\u{1EB9}"]);
+        assert_eq!(tokens("a\u{1F170}b"), ["a", "b"], "a letter in a square is a symbol");
+        let q = Query::parse("Stormy island 1984");
+        assert_eq!(
+            (q.tokens.as_slice(), q.all_tokens()),
+            (
+                &["Stormy".to_owned(), "island".to_owned()][..],
+                vec!["Stormy".to_owned(), "island".to_owned(), "1984".to_owned()]
+            )
+        );
     }
 
     #[test]

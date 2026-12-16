@@ -628,6 +628,7 @@
     "showAll": "Alle {{n, number}} anzeigen",
     "people": "Personen",
     "liveTv": "Live-TV",
+    "about": "In der Inhaltsangabe",
     "discover": "Entdecken",
     "cantSearchTmdb": "Suche bei TMDB fehlgeschlagen: {{error}}",
     "nothingThere": "Auch dort nichts. Versuch eine andere Schreibweise oder einen kürzeren Suchbegriff.",

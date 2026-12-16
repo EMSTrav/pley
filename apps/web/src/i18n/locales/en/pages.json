@@ -628,6 +628,7 @@
     "showAll": "Show all {{n, number}}",
     "people": "People",
     "liveTv": "Live TV",
+    "about": "In their summaries",
     "discover": "Discover",
     "cantSearchTmdb": "Couldn't search TMDB: {{error}}",
     "nothingThere": "Nothing there either. Try a different spelling or a shorter query.",

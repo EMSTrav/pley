@@ -628,6 +628,7 @@
     "showAll": "Tümünü göster ({{n, number}})",
     "people": "Kişiler",
     "liveTv": "Canlı TV",
+    "about": "Özetlerde bulunanlar",
     "discover": "Keşfet",
     "cantSearchTmdb": "TMDB’de arama yapılamadı: {{error}}",
     "nothingThere": "Orada da bir şey yok. Farklı bir yazım ya da daha kısa bir arama deneyin.",

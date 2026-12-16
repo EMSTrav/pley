@@ -411,6 +411,8 @@ export interface Backups {
 
 export interface SearchResults {
   items: ItemSummary[];
+  /** Movies and shows by the words of their tagline and summary, not their title (none in `items`). */
+  about?: ItemSummary[];
   people?: PersonSummary[];
   /** Live TV channels by name, number or what's on, for those it's open to. */
   channels?: import("./livetv").Channel[];

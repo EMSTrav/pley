@@ -12,7 +12,8 @@ describes how they are made.
 ### Added
 
 - Search finds movies and shows by the words of their tagline and summary,
-  after those whose title has them.
+  which the web app lists in a group of their own after the titles, Live TV
+  and people it finds.
 
 ## [0.1.28] - 2026-12-16
 
