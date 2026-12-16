@@ -2,17 +2,22 @@ import Foundation
 
 // MARK: Search
 
-/// `GET /api/search` (docs/API.md, "Search"): items by relevance, people
-/// whose name has words starting with each word asked for, and Live TV
-/// channels (up to 12, by name, number or what's on) for those Live TV is
-/// open to.
+/// `GET /api/search` (docs/API.md, "Search"): items by relevance, movies
+/// and shows by their tagline and summary, people whose name has words
+/// starting with each word asked for, and Live TV channels (up to 12, by
+/// name, number or what's on) for those Live TV is open to.
 public struct SearchResults: Codable, Hashable, Sendable {
     public var items: [ItemSummary]
+    /// Movies and shows found by their tagline and summary, asked for with
+    /// `about=1`; empty from a server from before them.
+    public var about: [ItemSummary]
     public var people: [PersonSummary]
     public var channels: [LiveChannel]
 
-    public init(items: [ItemSummary] = [], people: [PersonSummary] = [], channels: [LiveChannel] = []) {
+    public init(items: [ItemSummary] = [], about: [ItemSummary] = [], people: [PersonSummary] = [],
+                channels: [LiveChannel] = []) {
         self.items = items
+        self.about = about
         self.people = people
         self.channels = channels
     }
@@ -20,6 +25,7 @@ public struct SearchResults: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         items = try c.value(.items, or: [])
+        about = try c.value(.about, or: [])
         people = try c.value(.people, or: [])
         // A channel this app can't read takes nothing else down with it.
         channels = (try? c.value(.channels, or: [LiveChannel]())) ?? []

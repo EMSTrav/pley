@@ -254,6 +254,38 @@ public class SearchModelTests
     }
 
     [Fact]
+    public void Titles_found_by_their_summary_come_last_and_alone_are_results()
+    {
+        var model = Model("ocean");
+        var person = new PersonSummary { Id = 70, Name = "Ocean Vuong" };
+        var channels = new[] { new LiveChannel { Id = 7, Name = "Ocean TV" } };
+        search.Answer("ocean").SetResult(new SearchAnswer(
+            new[] { Item(1, "movie", "Ocean's Eleven") },
+            new[] { person },
+            channels,
+            new[] { Item(2, "movie", "The Abyss"), Item(3, "show", "Deep Water") }));
+        scheduler.Advance(300);
+        var groups = Assert.IsType<SearchResultsState.Ready>(model.State.Value.Results).Groups;
+        Assert.Equal(new[] { SearchGroupKind.Movies, SearchGroupKind.People, SearchGroupKind.About }, groups.Select(g => g.Kind));
+        // Live TV's row still comes after the titles, before People and these.
+        Assert.Equal(1, SearchRules.ChannelsAt(groups));
+        var about = groups.Last();
+        Assert.Equal("In their summaries", about.Title);
+        Assert.Equal(TileKind.Poster, about.TileKind);
+        Assert.Equal(new[] { 2L, 3L }, about.Ids);
+        Assert.Equal(new PageKey.Item(3), model.Open(SearchGroupKind.About, 3));
+        Assert.Equal("ocean", model.State.Value.Recent.First());
+        // Found by their summary alone: results, not "No results".
+        model.Type("abyss");
+        search.Answer("abyss").SetResult(new SearchAnswer(Array.Empty<ItemSummary>(), null, null, new[] { Item(2, "movie", "The Abyss") }));
+        scheduler.Advance(300);
+        var alone = Assert.IsType<SearchResultsState.Ready>(model.State.Value.Results);
+        Assert.Equal(SearchGroupKind.About, alone.Groups.Single().Kind);
+        Assert.Equal(0, SearchRules.ChannelsAt(alone.Groups));
+        Assert.Null(SearchText.Message(model.State.Value));
+    }
+
+    [Fact]
     public void Whats_on_a_channel_found_moves_on_every_30_seconds_while_it_shows()
     {
         var model = Model("sport");

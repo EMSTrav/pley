@@ -313,8 +313,9 @@ Search is typed on the Roku's keyboard and asked once typing rests half a
 second. What the libraries have comes in rows by kind, in the other apps'
 order: Movies, Shows, Seasons, Episodes, Artists, Albums, Tracks, Live TV
 (cards: OK watches the channel, and Up and Down in the player go through
-what was found) and People, the closest matches first in each; then
-Discover for those who may ask (below). Each row holds all that was found
+what was found), People and In their summaries (the movies and shows
+found by their tagline and summary), the closest matches first in each;
+then Discover for those who may ask (below). Each row holds all that was found
 of its kind, up to 200 (`limit=200`), and scrolls sideways.
 Right from the keyboard's last column reaches them.
 

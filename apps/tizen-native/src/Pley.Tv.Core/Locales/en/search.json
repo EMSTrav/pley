@@ -25,6 +25,7 @@
     "episodes": "Episodes",
     "artists": "Artists",
     "albums": "Albums",
-    "tracks": "Tracks"
+    "tracks": "Tracks",
+    "about": "In their summaries"
   }
 }

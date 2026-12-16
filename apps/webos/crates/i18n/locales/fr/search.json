@@ -30,7 +30,8 @@
     "episodes": "Épisodes",
     "artists": "Artistes",
     "albums": "Albums",
-    "tracks": "Titres"
+    "tracks": "Titres",
+    "about": "Dans leur résumé"
   },
   "channel": {
     "nothingNow": "Aucun programme en ce moment",

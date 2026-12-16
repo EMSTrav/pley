@@ -244,6 +244,39 @@ fn down_from_the_field_goes_to_the_first_row_and_up_comes_back() {
 }
 
 #[test]
+fn titles_found_by_their_summary_show_in_a_row_that_opens_them() {
+    let mut app = App::new();
+    // In every made-up summary, in no title.
+    app.type_text("everything");
+    app.shows("In their summaries");
+    assert!(!app.says("Movies") && !app.says(&none_title("everything")));
+    app.press(Key::Down);
+    assert_ne!(app.focused(), Some(app.field()), "Down goes to the row");
+    app.press(Key::Ok);
+    assert!(matches!(app.top(), Route::Item { .. }), "opened {:?}", app.top());
+    assert!(app.kept(&["everything"]));
+}
+
+#[test]
+fn the_row_of_titles_found_by_their_summary_comes_last_and_down_reaches_it() {
+    let mut app = App::new();
+    app.server.set_requests(false);
+    app.state.load_requests(false);
+    assert!(app.until(|a| a.state.request_summary().is_some_and(|s| !s.enabled)), "requests never went off");
+    // Titles, people (Marco) and the summaries' "made".
+    app.type_text("ma");
+    app.shows("Movies");
+    assert!(!app.says("In their summaries"), "below the screen, after People");
+    for _ in 0..12 {
+        app.press(Key::Down);
+    }
+    assert!(app.says("In their summaries"));
+    // A title, not a person: the row after People has focus.
+    app.press(Key::Ok);
+    assert!(matches!(app.top(), Route::Item { .. }), "opened {:?}", app.top());
+}
+
+#[test]
 fn opening_a_result_keeps_the_query_and_back_returns_to_the_results() {
     let mut app = App::new();
     app.type_text("ma");

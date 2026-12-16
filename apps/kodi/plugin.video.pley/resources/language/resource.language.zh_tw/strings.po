@@ -2506,6 +2506,11 @@ msgctxt "#30887"
 msgid "Play"
 msgstr "播放"
 
+#. Search's row of movies and shows found by their tagline and summary
+msgctxt "#30889"
+msgid "In their summaries"
+msgstr "簡介中提到"
+
 #. Named in itself, the same in every language
 msgctxt "#30608"
 msgid "简体中文"

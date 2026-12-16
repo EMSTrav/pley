@@ -226,19 +226,24 @@ public class ApiTests
     }
 
     [Fact]
-    public async Task Search_asks_for_200_of_each_and_reads_the_live_tv_channels_found()
+    public async Task Search_asks_for_200_of_each_and_reads_the_live_tv_channels_and_titles_by_their_summary_found()
     {
         var (api, server, _) = SignedIn();
-        server.On("GET", Home + "/api/search?q=dune&limit=200", 200, @"{""items"":[],""people"":[{""id"":714,""name"":""Dune Hartley""}],
+        server.On("GET", Home + "/api/search?q=dune&limit=200&about=1", 200, @"{""items"":[],""people"":[{""id"":714,""name"":""Dune Hartley""}],
             ""channels"":[{""id"":9,""source_id"":1,""name"":""Dune Classics"",""number"":""212"",""group"":""Films"",
-            ""logo"":""/api/live/channels/9/logo"",""favorite"":false,""has_guide"":false,""now"":null,""next"":null}]}");
+            ""logo"":""/api/live/channels/9/logo"",""favorite"":false,""has_guide"":false,""now"":null,""next"":null}],
+            ""about"":[{""id"":31,""kind"":""movie"",""title"":""Sand and Stars""}]}");
         var found = await api.Search("dune");
         var channel = Assert.Single(found.Channels!);
         Assert.Equal((9L, "Dune Classics", "212", "/api/live/channels/9/logo"), (channel.Id, channel.Name, channel.Number, channel.Logo));
         Assert.Null(channel.Now);
-        // A server from before search found channels sends none.
-        server.On("GET", Home + "/api/search?q=north&limit=200", 200, @"{""items"":[],""people"":[]}");
-        Assert.Null((await api.Search("north")).Channels);
+        var about = Assert.Single(found.About!);
+        Assert.Equal((31L, "movie", "Sand and Stars"), (about.Id, about.Kind, about.Title));
+        // A server from before search found channels, or titles by their summary, sends none.
+        server.On("GET", Home + "/api/search?q=north&limit=200&about=1", 200, @"{""items"":[],""people"":[]}");
+        var older = await api.Search("north");
+        Assert.Null(older.Channels);
+        Assert.Null(older.About);
     }
 
     [Fact]

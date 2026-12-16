@@ -4,11 +4,13 @@ import PleyModel
 /// Search, the profile's history and its track defaults (docs/API.md,
 /// "Home & search", "History", "Your account", "Language").
 extension PleyAPI {
-    /// `GET /api/search?q=&limit=`: up to `limit` items, and people and
-    /// channels besides.
+    /// `GET /api/search?q=&limit=&about=1`: up to `limit` items, and
+    /// movies and shows by their tagline and summary, people and channels
+    /// besides.
     public func search(_ query: String, limit: Int = 40) async throws -> SearchResults {
         try await client.get("/api/search", query: [URLQueryItem(name: "q", value: query),
-                                                    URLQueryItem(name: "limit", value: String(limit))],
+                                                    URLQueryItem(name: "limit", value: String(limit)),
+                                                    URLQueryItem(name: "about", value: "1")],
                              as: SearchResults.self)
     }
 

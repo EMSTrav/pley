@@ -134,9 +134,11 @@ python apps/kodi/package.py        # dist/plugin.video.pley-<version>.zip
   desktop app; the add-on shows the result.
 - **Library order** is the profile's, saved for all its devices: Sort
   libraries in the profile's menu, or a library's menu key.
-- **Search** asks the server for up to 200 titles, 200 people and 200
-  Live TV channels, and shows a row for each kind holding all it found.
-  Kodi's lists show every title and channel found.
+- **Search** asks the server for up to 200 titles, 200 people, 200 Live
+  TV channels and 200 movies and shows by their tagline and summary, and
+  shows a row for each kind holding all it found, those found by their
+  summary last ("In their summaries"). Kodi's lists show every title and
+  channel found, those found by their summary after the channels.
 - **Kodi's lists:** Settings → Screens → "Kodi's lists, in this skin's
   views" shows the add-on as folders in the skin's own views. Skin widgets
   and favorites always get these folders.

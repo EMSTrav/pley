@@ -11,8 +11,10 @@ import PleyNetwork
 /// Episodes, Artists, Albums, Tracks, each with its count, then Live TV's
 /// channels (a dozen at most), which open the live player in All
 /// channels, then People: someone searching usually wants a title, as in
-/// every app. A query is kept among the profile's last 10 searches when
-/// it is submitted or one of its results is opened.
+/// every app. Last, In their summaries: the movies and shows the server
+/// finds by their tagline and summary, as on the web. A query is kept
+/// among the profile's last 10 searches when it is submitted or one of
+/// its results is opened.
 ///
 /// While asking for movies and shows works, TMDB is searched beside the
 /// libraries (never holding them up) for titles the libraries don't have:
@@ -22,7 +24,7 @@ import PleyNetwork
 public final class SearchModel: ObservableObject {
     /// The groups results come in, in the order they show.
     public enum GroupKind: String, CaseIterable, Sendable {
-        case movies, shows, seasons, episodes, artists, albums, tracks, audiobooks, channels, people
+        case movies, shows, seasons, episodes, artists, albums, tracks, audiobooks, channels, people, about
 
         public var title: String {
             switch self {
@@ -36,13 +38,15 @@ public final class SearchModel: ObservableObject {
             case .tracks: localized("Tracks")
             case .audiobooks: localized("Audiobooks")
             case .channels: localized("Live TV")
+            case .about: localized("In their summaries")
             }
         }
 
-        /// The kind of item the group holds; `nil` for people and channels.
+        /// The kind of item the group holds; `nil` for people, channels and
+        /// titles found by their summary (movies and shows together).
         var itemKind: ItemKind? {
             switch self {
-            case .people, .channels: nil
+            case .people, .channels, .about: nil
             case .movies: .movie
             case .shows: .show
             case .seasons: .season
@@ -247,6 +251,10 @@ public final class SearchModel: ObservableObject {
             if kind == .channels {
                 let channels = Array(results.channels.prefix(channels))
                 return channels.isEmpty ? nil : Group(kind: kind, tiles: [], people: [], channels: channels)
+            }
+            if kind == .about {
+                let tiles = results.about.map { Tile($0, shape: kind.shape) }
+                return tiles.isEmpty ? nil : Group(kind: kind, tiles: tiles, people: [])
             }
             let tiles = results.items.filter { $0.kind == kind.itemKind }.map { Tile($0, shape: kind.shape) }
             return tiles.isEmpty ? nil : Group(kind: kind, tiles: tiles, people: [])

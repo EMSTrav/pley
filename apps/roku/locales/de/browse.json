@@ -183,7 +183,8 @@
       "album": "Alben",
       "track": "Titel",
       "channel": "Live-TV",
-      "person": "Personen"
+      "person": "Personen",
+      "about": "In der Inhaltsangabe"
     },
     "noneInLibraries": "In deinen Mediatheken passt nichts dazu.",
     "noResults": "Keine Treffer für „{{query}}“.",

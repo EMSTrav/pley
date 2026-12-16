@@ -22,4 +22,5 @@
     <string name="tv_search_group_artists">Artists</string>
     <string name="tv_search_group_albums">Albums</string>
     <string name="tv_search_group_tracks">Tracks</string>
+    <string name="tv_search_group_about">In their summaries</string>
 </resources>

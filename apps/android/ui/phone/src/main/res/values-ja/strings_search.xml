@@ -21,6 +21,7 @@
     <string name="search_group_artists">アーティスト</string>
     <string name="search_group_albums">アルバム</string>
     <string name="search_group_tracks">トラック</string>
+    <string name="search_group_about">あらすじで見つかった作品</string>
     <plurals name="search_group_count">
         <item quantity="other">%1$s、%2$s件</item>
     </plurals>

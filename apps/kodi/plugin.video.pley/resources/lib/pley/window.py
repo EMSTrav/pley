@@ -3328,7 +3328,7 @@ class Search(Screen):
             if asks:
                 self.look_on_tmdb()
             try:
-                answer = self.session.get("/api/search", q=self.query, limit=api.SEARCH_LIMIT, summaries=1)
+                answer = self.session.get("/api/search", q=self.query, limit=api.SEARCH_LIMIT, summaries=1, about=1)
             except api.ApiError:
                 # The page stays as it was: the Discover row's titles aren't put under it.
                 self.asked += 1
@@ -3347,13 +3347,17 @@ class Search(Screen):
                     self.found.append({"key": title, "title": title, "shape": shape, "items": found})
             # After the titles, Live TV's channels, by name, number or what's
             # on (a server with Live TV open to this profile), then people,
-            # as on the other apps; the closest matches first in each.
+            # then movies and shows by their tagline and summary, as on the
+            # other apps; the closest matches first in each.
             channels = answer.get("channels") or []
             if channels:
                 self.found.append({"key": "channels", "title": T("live_tv"), "shape": "channel", "items": channels})
             people = answer.get("people") or []
             if people:
                 self.found.append({"key": "people", "title": T("people"), "shape": "person", "items": people})
+            about = answer.get("about") or []
+            if about:
+                self.found.append({"key": "about", "title": T("search_about"), "shape": "poster", "items": about})
         self.win.put(L.SEARCH_FIELD, self.query or color(T("search_hint"), themes.color("muted")))
         self.draw()
 

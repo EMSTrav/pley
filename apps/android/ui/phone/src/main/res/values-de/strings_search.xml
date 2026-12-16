@@ -20,6 +20,7 @@
     <string name="search_group_artists">Künstler</string>
     <string name="search_group_albums">Alben</string>
     <string name="search_group_tracks">Titel</string>
+    <string name="search_group_about">In der Inhaltsangabe</string>
     <plurals name="search_group_count">
         <item quantity="one">%1$s, %2$s Ergebnis</item>
         <item quantity="other">%1$s, %2$s Ergebnisse</item>

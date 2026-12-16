@@ -3,11 +3,13 @@ package app.pley.android.ui.phone.search
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.test.core.app.ApplicationProvider
 import app.pley.android.designsystem.image.ArtworkImage
 import app.pley.android.designsystem.image.LocalArtworkImageLoader
@@ -173,6 +175,24 @@ class PhoneSearchUiTest {
         compose.onNodeWithTag(SEARCH_CHANNEL + 7).performClick()
         assertEquals(listOf(sport), watched)
         assertEquals(emptyList<PleyKey>(), opened)
+    }
+
+    @Test
+    fun titlesFoundByTheirSummaryAreTheLastRowAfterLiveTvAndPeople() {
+        val sport = LiveChannel(id = 7, name = "Desert Sport")
+        val groups = listOf(
+            SearchGroup(SearchGroupKind.Movies, listOf(tile(1, "Desert Song")), listOf(1)),
+            SearchGroup(SearchGroupKind.People, listOf(tile(70, "Lena Desert")), listOf(70)),
+            SearchGroup(SearchGroupKind.About, listOf(tile(2, "Dune"), tile(3, "Sand and Stars")), listOf(2, 3)),
+        )
+        show(SearchUiState("desert", emptyList(), SearchResultsState.Ready("desert", groups, loading = false, channels = listOf(sport))))
+        val top = { name: String -> compose.onNodeWithContentDescription(name).getBoundsInRoot().top }
+        assertTrue(top("Movies, 1 result") < top("Live TV, 1 result"))
+        assertTrue(top("Live TV, 1 result") < top("People, 1 result"))
+        assertTrue(top("People, 1 result") < top("In their summaries, 2 results"))
+        compose.onNodeWithTag(SEARCH_RESULTS).performScrollToKey(SearchGroupKind.About.name)
+        compose.onNodeWithText("Dune", useUnmergedTree = true).performClick()
+        assertEquals(listOf(PleyKey.Item(2)), opened)
     }
 
     @Test

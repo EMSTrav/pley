@@ -46,6 +46,8 @@ private func searches(_ server: FixtureServer) -> [String] {
         #expect(await eventually { if case .ready = model.state { true } else { false } })
         #expect(searches(server) == ["dune"])
         #expect(server.journal.last { $0.path == "/api/search" }?.query["limit"] == "40")
+        // Titles found by their tagline and summary are asked for too.
+        #expect(server.journal.last { $0.path == "/api/search" }?.query["about"] == "1")
     }
 
     @Test func onlyTheLatestAnswerCountsAndResultsStayWhileTheNextLoad() async throws {
@@ -80,7 +82,7 @@ private func searches(_ server: FixtureServer) -> [String] {
         #expect(groups.first?.tiles.map(\.item.title) == ["Dune: Part Two"])
     }
 
-    @Test func resultsComeInGroupsWithCountsTitlesFirstThenChannelsThenPeople() throws {
+    @Test func resultsComeInGroupsWithCountsTitlesFirstThenChannelsThenPeopleThenSummaries() throws {
         let results = try PleyJSON.decoder.decode(SearchResults.self, from: Fixtures.data("search/results.json"))
         #expect(!results.channels.isEmpty && !results.people.isEmpty)
         let groups = SearchModel.groups(results)
@@ -93,16 +95,48 @@ private func searches(_ server: FixtureServer) -> [String] {
             #expect(episodes.tiles.allSatisfy { $0.shape == .landscape })
         }
         // Live TV's channels after the titles, a dozen at most.
-        let channels = try #require(groups.dropLast().last)
-        #expect(channels.kind == .channels && channels.kind.title == "Live TV")
+        let channels = try #require(groups.first { $0.kind == .channels })
+        #expect(channels.kind.title == "Live TV")
         #expect(channels.channels == Array(results.channels.prefix(SearchModel.channels)))
         var many = results
         many.channels = (1...20).map { LiveChannel(id: $0, name: "Channel \($0)") }
         #expect(SearchModel.groups(many).first { $0.kind == .channels }?.count == 12)
-        // People last.
-        let people = try #require(groups.last)
-        #expect(people.kind == .people && people.count == results.people.count)
+        // Then people.
+        let people = try #require(groups.first { $0.kind == .people })
+        #expect(people.count == results.people.count)
         #expect(people.spoken == "People, \(Words.pluralize(results.people.count, "result"))")
+    }
+
+    @Test func titlesFoundByTheirSummaryComeLastAndCountAsResults() throws {
+        var results = try PleyJSON.decoder.decode(SearchResults.self, from: Fixtures.data("search/results.json"))
+        let show = ItemSummary(id: 9_001, libraryId: 2, kind: .show, title: "Arrakis Diaries")
+        let movie = ItemSummary(id: 9_002, libraryId: 1, kind: .movie, title: "Spice Road")
+        results.about = [show, movie]
+        let groups = SearchModel.groups(results)
+        // After the titles, Live TV and people, in the server's order, movies and shows together.
+        let about = try #require(groups.last)
+        #expect(about.kind == .about && about.kind.title == "In their summaries")
+        #expect(groups.dropLast().last?.kind == .people)
+        #expect(about.tiles.map(\.item.title) == ["Arrakis Diaries", "Spice Road"])
+        #expect(about.tiles.allSatisfy { $0.shape == .poster })
+        // They don't show again among Movies or Shows.
+        #expect(groups.first { $0.kind == .movies }?.tiles.map(\.item.id).contains(9_002) == false)
+        #expect(!groups.contains { $0.kind == .shows })
+        // Found only by their summary, they are results, not "No results".
+        let only = SearchModel.groups(SearchResults(about: [movie]))
+        #expect(only.map(\.kind) == [.about] && only.first?.count == 1)
+    }
+
+    @Test func aSearchThatFindsTitlesOnlyByTheirSummaryShowsThem() async throws {
+        let results = try PleyJSON.decoder.decode(SearchResults.self, from: Fixtures.data("search/results.json"))
+        let found = try #require(results.about.first)
+        let server = try await fixture()
+        defer { server.stop() }
+        let app = try await signedIn(server)
+        let model = SearchModel(app: app, debounce: .milliseconds(10))
+        model.query = found.title
+        #expect(await eventually { model.state.groups.map(\.kind) == [.about] })
+        #expect(model.state.groups.first?.tiles.map(\.item.id) == [found.id])
     }
 
     @Test func noResultsAndAFailureSaySoAndRetryAsksAgain() async throws {

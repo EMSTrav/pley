@@ -284,8 +284,8 @@ class FakePleyApi(val issuer: String = "http://127.0.0.1:7539") : PleyApi {
 
     override suspend fun watchlist(): ItemList = respond("watchlist") { fixture("watchlist/list.json") }
 
-    override suspend fun search(query: String, limit: Int): SearchResults =
-        respond("search", query, limit) { fixture("search/results.json") }
+    override suspend fun search(query: String, limit: Int, about: Boolean): SearchResults =
+        respond("search", query, limit, about) { fixture("search/results.json") }
 
     // ---------------------------------------------------------------- playback
 

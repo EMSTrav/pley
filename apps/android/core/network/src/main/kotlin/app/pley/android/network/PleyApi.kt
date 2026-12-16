@@ -267,9 +267,11 @@ interface PleyApi {
     /**
      * GET /api/search: titles by relevance, people and Live TV channels,
      * up to [limit] of each: 200 by default, the most the server gives,
-     * so every result shows (the server's own default is 40).
+     * so every result shows (the server's own default is 40). With
+     * [about], also the movies and shows found by their tagline and
+     * summary (`about=1`), which only search's page shows.
      */
-    suspend fun search(query: String, limit: Int = 200): SearchResults
+    suspend fun search(query: String, limit: Int = 200, about: Boolean = false): SearchResults
 
     // ---------------------------------------------------------------- playback (scope play)
 

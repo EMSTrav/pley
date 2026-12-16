@@ -222,7 +222,8 @@
       "album": "Albumy",
       "track": "Utwory",
       "channel": "TV na żywo",
-      "person": "Osoby"
+      "person": "Osoby",
+      "about": "W opisie"
     },
     "noneInLibraries": "Nic w twoich bibliotekach nie pasuje",
     "discover": "Odkrywaj",

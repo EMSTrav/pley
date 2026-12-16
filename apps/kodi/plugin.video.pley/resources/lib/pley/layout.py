@@ -340,7 +340,7 @@ LIBRARY_SLOTS = 10
 SEARCH_FIELD = 5011
 SEARCH_EMPTY_TITLE, SEARCH_EMPTY_BODY = 5012, 5013
 SEARCH_ROWS = 5200
-SEARCH_SLOTS = 8  # movies, shows, episodes, music, audiobooks, Live TV's channels, people and Discover
+SEARCH_SLOTS = 9  # movies, shows, episodes, music, audiobooks, Live TV's channels, people, summaries and Discover
 
 # A grid page: playlists, a playlist, collections, a collection, a person.
 GRID_TITLE, GRID_SUBTITLE = 6011, 6012

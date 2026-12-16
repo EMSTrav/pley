@@ -341,7 +341,9 @@ behind it.
   Episodes, Artists, Albums and Tracks, in the shape of Home's tiles,
   then Live TV's channels (up to 12, by name, number or what's on), which
   open the live player in All channels, then People (round, with their
-  initials when they have no photo). Each row keeps the server's order,
+  initials when they have no photo), then In their summaries: the movies
+  and shows the server finds by their tagline and summary (`about=1`), in
+  the shape of Home's tiles. Each row keeps the server's order,
   closest match first.
   Choosing a result opens its page. With nothing typed, the profile's
   **recent searches** show, newest first: the last 10 searched or opened,

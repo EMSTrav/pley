@@ -23,6 +23,7 @@
     <string name="search_group_artists">Artists</string>
     <string name="search_group_albums">Albums</string>
     <string name="search_group_tracks">Tracks</string>
+    <string name="search_group_about">In their summaries</string>
     <!-- "Movies, 12 results", for screen readers. -->
     <plurals name="search_group_count">
         <item quantity="one">%1$s, %2$s result</item>

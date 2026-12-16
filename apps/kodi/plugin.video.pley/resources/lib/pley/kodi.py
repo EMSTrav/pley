@@ -493,6 +493,8 @@ TEXT = {
     "book_nothing_to_play": 30885,
     "pause": 30886,
     "listen": 30887,
+    # Search's row of movies and shows found by their tagline and summary.
+    "search_about": 30889,
 }
 
 # Words that count, by name: their first id, the form "one", then "few",

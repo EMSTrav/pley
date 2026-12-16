@@ -345,8 +345,9 @@ private fun Recent(recent: List<String>, onRecent: (String) -> Unit, onClear: ()
 
 /**
  * The results: a line saying what they are for (with a spinner while newer
- * ones load), then a row per group, the titles', Live TV's, then People
- * (the web's order), then what TMDB has ([tmdb]).
+ * ones load), then a row per group, the titles', Live TV's, People, then
+ * the titles found by their summary (the web's order), then what TMDB has
+ * ([tmdb]).
  */
 @Composable
 private fun Results(
@@ -381,7 +382,7 @@ private fun Results(
                 }
             }
         }
-        val (people, titles) = results.groups.partition { it.kind == SearchGroupKind.People }
+        val (after, titles) = results.groups.partition { it.kind == SearchGroupKind.People || it.kind == SearchGroupKind.About }
         items(titles, key = { it.kind.name }, contentType = { it.kind.tileKind }) { group ->
             ResultRow(group, onOpen = { onOpen(group.kind, it) }, onActions = onActions)
         }
@@ -390,8 +391,8 @@ private fun Results(
                 ChannelRow(results.channels, results.origin, onWatch)
             }
         }
-        items(people, key = { it.kind.name }, contentType = { it.kind.tileKind }) { group ->
-            ResultRow(group, onOpen = { onOpen(group.kind, it) }, onActions = null)
+        items(after, key = { it.kind.name }, contentType = { it.kind.tileKind }) { group ->
+            ResultRow(group, onOpen = { onOpen(group.kind, it) }, onActions = onActions.takeIf { group.kind != SearchGroupKind.People })
         }
         if (tmdb != TmdbSection.Hidden) {
             item(key = "tmdb", contentType = "tmdb") { OnTmdb(results.query, tmdb, onRetryTmdb) }
@@ -571,6 +572,7 @@ private fun groupName(kind: SearchGroupKind): String = stringResource(
         SearchGroupKind.Albums -> R.string.search_group_albums
         SearchGroupKind.Tracks -> R.string.search_group_tracks
         SearchGroupKind.Books -> app.pley.android.screens.R.string.book_group
+        SearchGroupKind.About -> R.string.search_group_about
     },
 )
 

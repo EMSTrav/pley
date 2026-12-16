@@ -192,7 +192,8 @@
       "album": "Álbumes",
       "track": "Pistas",
       "channel": "TV en vivo",
-      "person": "Personas"
+      "person": "Personas",
+      "about": "En su sinopsis"
     },
     "noneInLibraries": "Nada en tus bibliotecas coincide.",
     "noResults": "No hay resultados para «{{query}}».",

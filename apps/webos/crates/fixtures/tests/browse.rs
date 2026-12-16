@@ -205,6 +205,20 @@ fn home_search_and_collections() {
 
     let found = api.get("/api/search?q=fixture").json();
     assert_eq!(found["items"][0]["title"], "Fixture Show");
+    assert_eq!(found["about"], json!([]), "titles by their summary only when asked for");
+    // Every made-up summary says "changes everything"; no title has the word.
+    let about = api.get("/api/search?q=everything&about=1").json();
+    assert_eq!(about["items"], json!([]));
+    let by_summary = about["about"].as_array().unwrap();
+    assert!(!by_summary.is_empty());
+    assert!(by_summary.iter().all(|i| i["kind"] == "movie" || i["kind"] == "show"));
+    let asked = api.get("/api/search?q=fixture&about=1").json();
+    let titled: Vec<&Value> = asked["items"].as_array().unwrap().iter().map(|i| &i["id"]).collect();
+    assert!(!asked["about"].as_array().unwrap().is_empty());
+    assert!(
+        asked["about"].as_array().unwrap().iter().all(|i| !titled.contains(&&i["id"])),
+        "found by title, not again"
+    );
     let people = api.get("/api/search?q=ada").json();
     assert!(people["people"][0]["name"].as_str().unwrap().starts_with("Ada"));
     assert_eq!(api.get("/api/search?q=").json()["items"], json!([]));

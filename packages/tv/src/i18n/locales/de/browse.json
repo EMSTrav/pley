@@ -214,7 +214,8 @@
       "album": "Alben",
       "track": "Titel",
       "channel": "Live-TV",
-      "person": "Personen"
+      "person": "Personen",
+      "about": "In der Inhaltsangabe"
     },
     "noneInLibraries": "Nichts in deinen Mediatheken passt",
     "discover": "Entdecken",

@@ -384,11 +384,13 @@ export class Api {
   }
 
   /**
-   * Up to 200 items, 200 people and (where Live TV is open to the profile)
-   * 200 Live TV channels, the server's most: search's rows show them all.
+   * Up to 200 items, 200 people, (where Live TV is open to the profile)
+   * 200 Live TV channels and 200 movies and shows found by their tagline
+   * and summary (`about`; none from an older server), the server's most:
+   * search's rows show them all.
    */
-  search(q: string, cancel?: Cancel): Promise<{ items: ItemSummary[]; people?: PersonSummary[]; channels?: LiveChannel[] }> {
-    return this.get("/api/search", { query: { q, limit: 200 }, cancel });
+  search(q: string, cancel?: Cancel): Promise<{ items: ItemSummary[]; people?: PersonSummary[]; channels?: LiveChannel[]; about?: ItemSummary[] }> {
+    return this.get("/api/search", { query: { q, limit: 200, about: 1 }, cancel });
   }
 
   playlists(cancel?: Cancel): Promise<{ playlists: Playlist[] }> {

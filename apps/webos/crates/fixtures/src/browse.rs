@@ -805,12 +805,14 @@ fn person(cx: &Cx<'_>, state: &mut State) -> Answer {
 }
 
 /// GET /api/search: titles (movies, shows and artists first), people, and
-/// Live TV channels, up to `limit` of each.
+/// Live TV channels, up to `limit` of each; with `about=1`, also the movies and
+/// shows whose tagline, summary and title have the words between them, but
+/// for those found by their title.
 fn search(cx: &Cx<'_>, state: &mut State) -> Answer {
     let q = cx.query("q").unwrap_or("").trim().to_lowercase();
     let limit = number(cx, "limit")?.unwrap_or(40).clamp(1, 200) as usize;
     if q.is_empty() {
-        return Ok(json(200, &json!({ "items": [], "people": [], "channels": [] })));
+        return Ok(json(200, &json!({ "items": [], "about": [], "people": [], "channels": [] })));
     }
     let words: Vec<&str> = q.split_whitespace().take(8).collect();
     let matches = |name: &str| {
@@ -842,8 +844,34 @@ fn search(cx: &Cx<'_>, state: &mut State) -> Answer {
         .collect();
     found.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
     let opts = ListOpts { summaries: cx.summaries(), ..ListOpts::default() };
+    let by_title: HashSet<i64> = found.iter().map(|(_, _, _, i)| i.base.id).collect();
     let items: Vec<ItemSummary> =
         found.into_iter().take(limit).map(|(_, _, _, i)| views::summary(catalog, i, profile, opts)).collect();
+    let about: Vec<ItemSummary> = if matches!(cx.query("about"), Some("1" | "true")) {
+        // Every word starts a word of the tagline, summary and title between them, the best
+        // rated first.
+        let has_words = |i: &ItemDetail| {
+            let text = [i.tagline.as_deref(), i.base.summary.as_deref(), Some(i.base.title.as_str())]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase();
+            let parts: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).filter(|p| !p.is_empty()).collect();
+            words.iter().all(|w| parts.iter().any(|p| p.starts_with(w)))
+        };
+        let mut about: Vec<&ItemDetail> = catalog
+            .items()
+            .filter(|i| matches!(i.kind(), Kind::Movie | Kind::Show) && !by_title.contains(&i.base.id) && has_words(i))
+            .collect();
+        about.sort_by(|a, b| {
+            let rating = |i: &ItemDetail| i.base.rating.unwrap_or(0.0);
+            rating(b).total_cmp(&rating(a)).then_with(|| a.base.sort_title.cmp(&b.base.sort_title))
+        });
+        about.into_iter().take(limit).map(|i| views::summary(catalog, i, profile, opts)).collect()
+    } else {
+        Vec::new()
+    };
     let mut people: Vec<&crate::catalog::Person> = catalog.people().iter().filter(|p| matches(&p.name)).collect();
     let credited = |id: i64| catalog.credits.get(&id).map_or(0, Vec::len);
     people.sort_by(|a, b| credited(b.id).cmp(&credited(a.id)).then(a.id.cmp(&b.id)));
@@ -854,7 +882,7 @@ fn search(cx: &Cx<'_>, state: &mut State) -> Answer {
         .map(|p| PersonSummary { id: p.id, name: p.name.clone(), photo_url: p.photo_url() })
         .collect();
     let channels = if profile.live { state.live.search(&q, profile, cx.now(), limit) } else { Vec::new() };
-    Ok(json(200, &json!({ "items": items, "people": people, "channels": channels })))
+    Ok(json(200, &json!({ "items": items, "about": about, "people": people, "channels": channels })))
 }
 
 /// GET /api/history: the profile's plays, newest first.

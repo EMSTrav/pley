@@ -174,7 +174,8 @@
       "album": "专辑",
       "track": "曲目",
       "channel": "直播电视",
-      "person": "人物"
+      "person": "人物",
+      "about": "剧情中提到"
     },
     "noneInLibraries": "你的媒体库中没有匹配项。",
     "noResults": "没有找到“{{query}}”。",

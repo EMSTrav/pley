@@ -266,10 +266,10 @@ class HttpPleyApi(
 
     override suspend fun watchlist(): ItemList = get(ItemList.serializer(), "api", "watchlist")
 
-    override suspend fun search(query: String, limit: Int): SearchResults = get(
+    override suspend fun search(query: String, limit: Int, about: Boolean): SearchResults = get(
         SearchResults.serializer(),
         "api", "search",
-        query = listOf("q" to query, "limit" to limit.toString()),
+        query = listOf("q" to query, "limit" to limit.toString(), "about" to "1".takeIf { about }),
     )
 
     // ---------------------------------------------------------------- playback

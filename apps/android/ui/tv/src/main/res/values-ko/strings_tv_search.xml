@@ -19,4 +19,5 @@
     <string name="tv_search_group_artists">아티스트</string>
     <string name="tv_search_group_albums">앨범</string>
     <string name="tv_search_group_tracks">트랙</string>
+    <string name="tv_search_group_about">줄거리에서 찾음</string>
 </resources>

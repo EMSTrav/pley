@@ -2073,9 +2073,8 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   the title of what's on; a number typed in full counts as the whole name,
   a region before the name ("UK| News") doesn't count, and those found
   only by their number or what's on come after those found by name as
-  typed. Apps show the titles first, then Live TV, then people; the web and
-  desktop app asks for `about` and shows it last, and the other apps don't
-  ask for it.
+  typed. Apps show the titles first, then Live TV, then people, then
+  `about`, which they ask for.
 - **Slips**: a word of `q` that no title, name or channel has stands for
   the closest words they have, the other words choosing between them:
   one letter added, dropped, changed or two swapped from 4 letters, two

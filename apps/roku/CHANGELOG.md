@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Search lists the movies and shows it finds by their tagline and summary in
+  a row of their own, after the titles, Live TV and people.
+
 ## [0.1.22] - 2026-12-16
 
 ### Added

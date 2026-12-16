@@ -3,21 +3,23 @@
 ' searches kept on the Roku.
 
 ' The rows results come in, in order: [{ key, title }]; key is a title's
-' kind, "channel" (Live TV) or "person". The libraries' titles come first,
-' then Live TV, then people; the server puts the closest matches first in
-' each.
+' kind, "channel" (Live TV), "person" or "about" (movies and shows found by
+' their tagline and summary). The libraries' titles come first, then Live
+' TV, then people, then the titles by their summary; the server puts the
+' closest matches first in each.
 function searchGroups() as object
     groups = []
-    for each key in ["movie", "show", "season", "episode", "artist", "album", "track", "channel", "person"]
+    for each key in ["movie", "show", "season", "episode", "artist", "album", "track", "channel", "person", "about"]
         groups.Push({ key: key, title: t("browse.search.groups." + key) })
     end for
     return groups
 end function
 
-' GET /api/search for query: up to 200 titles, 200 people and 200 Live TV
-' channels, the most the server gives, so every row holds all it found.
+' GET /api/search for query: up to 200 titles, 200 people, 200 Live TV
+' channels and 200 titles by their summary (about=1), the most the server
+' gives, so every row holds all it found.
 function searchPath(query as string) as string
-    return urlWithQuery("/api/search", { q: query, limit: 200 })
+    return urlWithQuery("/api/search", { q: query, limit: 200, about: 1 })
 end function
 
 ' GET /api/search's answer as a row per kind with results, in
@@ -43,6 +45,9 @@ function searchRows(data as dynamic, server as string, now as integer, twelve as
             kind = httpString(item.kind)
             if contentShown(kind) then byKind[kind].Push(contentTile(item, server, kind = "episode"))
         end if
+    end for
+    for each item in httpArray(answer.about)
+        if GetInterface(item, "ifAssociativeArray") <> invalid and contentShown(httpString(item.kind)) then byKind.about.Push(contentTile(item, server, false))
     end for
     rows = []
     for each group in groups

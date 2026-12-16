@@ -210,7 +210,8 @@
       "album": "專輯",
       "track": "曲目",
       "channel": "直播電視",
-      "person": "人物"
+      "person": "人物",
+      "about": "簡介中提到"
     },
     "noneInLibraries": "你的媒體庫中沒有相符的項目",
     "discover": "發現",

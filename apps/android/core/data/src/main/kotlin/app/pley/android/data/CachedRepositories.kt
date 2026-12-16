@@ -270,7 +270,7 @@ internal class CachedSearch(private val cache: ResourceCache) : SearchRepository
                 running?.cancel()
                 cache.app.async {
                     try {
-                        Result.success(cache.api(profile).search(q, LIMIT))
+                        Result.success(cache.api(profile).search(q, LIMIT, about = true))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

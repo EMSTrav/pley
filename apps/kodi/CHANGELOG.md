@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Search lists the movies and shows it finds by their tagline and summary
+  after the titles, Live TV and people, in a row of their own in Pley's look.
+
 ## [0.1.19] - 2026-12-12
 
 ### Added

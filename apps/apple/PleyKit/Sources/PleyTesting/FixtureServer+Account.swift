@@ -104,7 +104,9 @@ extension FixtureServer {
         guard parts.count >= 2, parts[0] == "api" else { return nil }
         switch (request.method, parts.count, parts[1]) {
         case ("GET", 2, "search"):
-            return withToken(&s, request, scope: "library") { _, _ in search(request.query["q"] ?? "") }
+            return withToken(&s, request, scope: "library") { _, _ in
+                search(request.query["q"] ?? "", about: request.query["about"] == "1")
+            }
         case ("GET", 2, "history"):
             // Everyone's plays (`all=1`) are these too. The server answers an
             // `all=1` it doesn't allow with the caller's own, never a refusal.
@@ -183,17 +185,22 @@ extension FixtureServer {
         return user
     }
 
-    /// The fixture's results whose title or name holds `query`; nothing for a query matching none.
-    private static func search(_ query: String) -> Answer {
+    /// The fixture's results whose title or name holds `query`; nothing for
+    /// a query matching none. Its titles found by their summary come only
+    /// with `about` (`about=1`), those whose title, tagline or summary holds it.
+    private static func search(_ query: String, about: Bool) -> Answer {
         let all = object("search/results.json") ?? [:]
         let wanted = query.trimmingCharacters(in: .whitespaces).lowercased()
         func keeps(_ entry: [String: Any], _ key: String) -> Bool {
             !wanted.isEmpty && (entry[key] as? String ?? "").lowercased().contains(wanted)
         }
         let items = (all["items"] as? [[String: Any]] ?? []).filter { keeps($0, "title") }
+        let byAbout = !about ? [] : (all["about"] as? [[String: Any]] ?? []).filter {
+            keeps($0, "title") || keeps($0, "tagline") || keeps($0, "summary")
+        }
         let people = (all["people"] as? [[String: Any]] ?? []).filter { keeps($0, "name") }
         let channels = (all["channels"] as? [[String: Any]] ?? []).filter { keeps($0, "name") }
-        return json(200, ["items": items, "people": people, "channels": channels])
+        return json(200, ["items": items, "about": byAbout, "people": people, "channels": channels])
     }
 
     /// The history at first: the fixture's three plays over and over, an hour apart.

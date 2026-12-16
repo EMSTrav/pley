@@ -111,7 +111,8 @@ interface SearchTiles<T : Any> {
 /**
  * The groups results come in, in the order they show (the web's
  * SearchPage): each kind of item, then people (the Live TV channels found
- * go between them). [look] is how its items are drawn; people are circles.
+ * go between them), then the movies and shows found by their tagline and
+ * summary ([About]). [look] is how its items are drawn; people are circles.
  */
 enum class SearchGroupKind(val look: TileLook, internal val kind: ItemKind?) {
     Movies(TileLook.Poster, ItemKind.Movie),
@@ -123,6 +124,7 @@ enum class SearchGroupKind(val look: TileLook, internal val kind: ItemKind?) {
     Tracks(TileLook.Square, ItemKind.Track),
     Books(TileLook.Square, ItemKind.Audiobook),
     People(TileLook.Poster, null),
+    About(TileLook.Poster, null),
 }
 
 /** One group of results: its [tiles], [ids] beside them. */
@@ -179,7 +181,8 @@ data class SearchUiState<T : Any>(
  * latest query's answer counts: a newer one replaces a request still on
  * its way. The results already shown stay while the next ones load.
  * Results come in groups: Movies, Shows, Seasons, Episodes, Artists,
- * Albums, Tracks, Live TV, People, each with its count, the server's
+ * Albums, Tracks, Live TV, People, then the movies and shows found by
+ * their tagline and summary, each with its count, the server's
  * closest matches first in each. A query is kept among the
  * profile's last 10 searches when it is submitted or one of its results
  * is opened.
@@ -400,7 +403,7 @@ class SearchViewModel<T : Any>(
             SearchGroup(kind, built, ids)
         }
         made = next
-        shown = Shown(q, results.items.associateBy { it.id }, results.people.mapTo(HashSet()) { it.id })
+        shown = Shown(q, (results.items + results.about).associateBy { it.id }, results.people.mapTo(HashSet()) { it.id })
         return out
     }
 
@@ -419,7 +422,8 @@ class SearchViewModel<T : Any>(
 
         /**
          * [results] in their groups and the groups' order (movies, shows,
-         * seasons, episodes, artists, albums, tracks, people), each keeping
+         * seasons, episodes, artists, albums, tracks, people, then the
+         * movies and shows found by their summary), each keeping
          * the server's order of relevance; empty groups left out. Items of
          * other kinds (extras) aren't shown, as on the web.
          */
@@ -430,6 +434,7 @@ class SearchViewModel<T : Any>(
                 if (items.isNotEmpty()) add(kind to items)
             }
             if (results.people.isNotEmpty()) add(SearchGroupKind.People to results.people)
+            if (results.about.isNotEmpty()) add(SearchGroupKind.About to results.about)
         }
 
         /** Where a result opens: artists and albums their music pages, a track its album, the rest their item page. */

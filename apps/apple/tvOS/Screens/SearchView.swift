@@ -6,7 +6,9 @@ import SwiftUI
 /// nothing is typed, the profile's recent searches and Browse by genre;
 /// then the results in
 /// rows the focus moves down through: Movies, Shows, Seasons, Episodes,
-/// Artists, Albums, Tracks, Live TV and People, with their counts. Where
+/// Artists, Albums, Tracks, Live TV, People, and In their summaries
+/// (movies and shows found by their tagline and summary), with their
+/// counts. Where
 /// the account may ask for titles, TMDB's titles the libraries don't have
 /// come last, in a Discover row with See all ("Nothing in your libraries
 /// matches" above it when that is all there is). Before anything is typed

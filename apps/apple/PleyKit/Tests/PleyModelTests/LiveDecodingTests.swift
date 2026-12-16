@@ -133,4 +133,13 @@ struct LiveDecodingTests {
         let results = try decode(SearchResults.self, fixture: "search/results.json")
         #expect(results.channels.first?.name == "Dune Classics" && results.channels.first?.number == "212")
     }
+
+    @Test func searchReadsTitlesFoundByTheirSummaryAndNoneFromAnOlderServer() throws {
+        let json = #"{"items":[],"people":[],"channels":[],"#
+            + #""about":[{"id":7,"library_id":1,"kind":"show","title":"Arrakis Diaries"}]}"#
+        let results = try PleyJSON.decoder.decode(SearchResults.self, from: Data(json.utf8))
+        #expect(results.about.map(\.title) == ["Arrakis Diaries"] && results.about.first?.kind == .show)
+        let older = try PleyJSON.decoder.decode(SearchResults.self, from: Data(#"{"items":[],"people":[]}"#.utf8))
+        #expect(older.about.isEmpty)
+    }
 }

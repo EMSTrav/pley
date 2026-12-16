@@ -111,7 +111,8 @@ import kotlinx.coroutines.delay
  * which has voice input, and Back closes it. Before typing, the recent
  * searches as chips. While typing (250 ms after the last key), the
  * results as rows, grouped (Movies, Shows, Seasons, Episodes, Artists,
- * Albums, Tracks, Live TV, People), the first header at y = 96; a
+ * Albums, Tracks, Live TV, People, then those found by their summary),
+ * the first header at y = 96; a
  * channel found plays at once. After them, for a profile that may ask,
  * Discover: what TMDB has that no library does. Down from the
  * field goes into the rows, Up from the first row back to it; Left goes
@@ -253,10 +254,12 @@ internal fun TvSearchContent(
                     contentPadding = PaddingValues(top = ResultsTop, bottom = ResultsBottomRoom),
                     headerY = ResultsTop,
                 ) {
+                    // Live TV's row comes after the titles and before People and those found by their summary, as on the web.
+                    var channels = results.channels.isNotEmpty()
                     results.groups.forEach { group ->
-                        // Live TV's row comes after the titles and before People, as on the web.
-                        if (group.kind == SearchGroupKind.People && results.channels.isNotEmpty()) {
+                        if (channels && (group.kind == SearchGroupKind.People || group.kind == SearchGroupKind.About)) {
                             channelRow(results, memory, onWatch)
+                            channels = false
                         }
                         val kind = group.kind.tvTileKind
                         item(key = group.kind.name, contentType = kind) {
@@ -271,9 +274,7 @@ internal fun TvSearchContent(
                             )
                         }
                     }
-                    if (results.groups.none { it.kind == SearchGroupKind.People } && results.channels.isNotEmpty()) {
-                        channelRow(results, memory, onWatch)
-                    }
+                    if (channels) channelRow(results, memory, onWatch)
                     if (tmdb != TmdbSection.Hidden) tmdbRow(tmdb, memory, tmdbFocus, retryTmdb, onTmdbOpen, onTmdbAll)
                 }
             }
@@ -452,6 +453,7 @@ private fun groupNames(): Map<SearchGroupKind, String> {
     val albums = stringResource(R.string.tv_search_group_albums)
     val tracks = stringResource(R.string.tv_search_group_tracks)
     val books = stringResource(app.pley.android.screens.R.string.book_group)
+    val about = stringResource(R.string.tv_search_group_about)
     return remember(people) {
         mapOf(
             SearchGroupKind.People to people,
@@ -463,6 +465,7 @@ private fun groupNames(): Map<SearchGroupKind, String> {
             SearchGroupKind.Albums to albums,
             SearchGroupKind.Tracks to tracks,
             SearchGroupKind.Books to books,
+            SearchGroupKind.About to about,
         )
     }
 }

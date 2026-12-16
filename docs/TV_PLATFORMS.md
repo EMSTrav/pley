@@ -959,7 +959,8 @@ Recommended, and Collections grouped by category with the Category chip,
 as [Collections](#collections) describes) and the Libraries page;
 search (the field and the TV's keyboard, results in rows, each with all
 the server finds, up to 200, Live TV's channels in a row before People
-that play the one chosen, recent searches); people's pages (the photo, the name and a row per role); the
+that play the one chosen, the movies and shows found by their tagline and
+summary in a row after People, recent searches); people's pages (the photo, the name and a row per role); the
 rail's Collections, a collection's page with Play and Shuffle, and the
 merged page of a Home row of several libraries' collections; the
 watch history page; playlists (their covers, a playlist's page with

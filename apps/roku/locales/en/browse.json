@@ -183,7 +183,8 @@
       "album": "Albums",
       "track": "Tracks",
       "channel": "Live TV",
-      "person": "People"
+      "person": "People",
+      "about": "In their summaries"
     },
     "noneInLibraries": "Nothing in your libraries matches.",
     "noResults": "Nothing found for “{{query}}”.",

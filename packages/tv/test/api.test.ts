@@ -132,11 +132,12 @@ describe("a library's listing", () => {
 });
 
 describe("search", () => {
-  it("asks for the server's most, 200 of each, which its rows show whole", async () => {
+  it("asks for the server's most, 200 of each, which its rows show whole, with the titles found by their summary", async () => {
     const t = transport(() => ok({ items: [], people: [] }));
     const api = new Api("http://192.168.1.20:7539", tokens, t.http);
-    await api.search("dune");
-    expect(t.asked).toEqual(["GET /api/search?q=dune&limit=200"]);
+    // An older server leaves `about` out: the row isn't there.
+    expect((await api.search("dune")).about).toBeUndefined();
+    expect(t.asked).toEqual(["GET /api/search?q=dune&limit=200&about=1"]);
   });
 });
 

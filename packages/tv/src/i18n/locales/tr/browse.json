@@ -214,7 +214,8 @@
       "album": "Albümler",
       "track": "Parçalar",
       "channel": "Canlı TV",
-      "person": "Kişiler"
+      "person": "Kişiler",
+      "about": "Özetlerde bulunanlar"
     },
     "noneInLibraries": "Kütüphanelerinizde eşleşen bir şey yok",
     "discover": "Keşfet",

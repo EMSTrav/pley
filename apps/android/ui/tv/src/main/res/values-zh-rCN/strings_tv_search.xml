@@ -22,4 +22,5 @@
     <string name="tv_search_group_artists">艺人</string>
     <string name="tv_search_group_albums">专辑</string>
     <string name="tv_search_group_tracks">曲目</string>
+    <string name="tv_search_group_about">简介中提到</string>
 </resources>
