@@ -64,7 +64,7 @@ pub fn words(s: &str) -> Vec<String> {
 /// A letter the indexes' tokenizer keeps as it is, which people write
 /// another way too ("cœur" as "coeur", "Straße" as "Strasse", "kadın" as
 /// "kadin"), as search spells it. Folded so in what search compares, and
-/// in the summaries' index (migration 0073); the titles' index keeps such
+/// in the summaries' index (migration 0074); the titles' index keeps such
 /// letters, so its words are read both ways (see
 /// [`super::fuzzy::Words::spelled`]).
 pub fn plain(c: char) -> Option<&'static str> {

@@ -32,6 +32,8 @@
 - Support for Movies, TV Shows, Music and Audiobooks
 - IPTV from M3U playlists and Xtream Codes, with XMLTV guides
 - HW accelerated transcoding with dynamic quality adjustment
+- Hardware accelerated [Rockchip VPU](deploy/docker/README.md#hardware-transcoding)
+  transcoding on RK3588, RK3568 and similar boards
 - HDR10, HLG and Dolby Vision, tone mapping for SDR screens
 - Skip Intro and Skip Credits
 - Customizable Collections (TMDB, hand-picked or smart)

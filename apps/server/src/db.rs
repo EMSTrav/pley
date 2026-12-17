@@ -102,7 +102,7 @@ async fn fill_before_migrations(write: &SqlitePool) -> anyhow::Result<Option<boo
 }
 
 /// Fills the summaries' index of a restored backup once migrations have
-/// run, as the latest one defines it (0073), and drops the backup's mark
+/// run, as the latest one defines it (0074), and drops the backup's mark
 /// when every index is filled (`filled`: the other two were). One that
 /// can't be filled leaves the mark, so all are filled again at the next
 /// start: Pley runs meanwhile, its search finding less. A few seconds for a

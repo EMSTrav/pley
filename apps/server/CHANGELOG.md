@@ -16,6 +16,10 @@ describes how they are made.
 - Search finds words however their letters are written: "coeur" finds
   "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
   "ＳＰＥＣ".
+- Skip Intro and Skip Credits can come from TheIntroDB's community
+  timestamps for episodes Pley can't find them in by itself, such as a
+  season holding one episode. It's off until turned on in Settings →
+  Metadata.
 
 ### Changed
 
@@ -23,6 +27,9 @@ describes how they are made.
   which Pley makes again the first time it opens a restored backup.
 - Search puts the group with the title you typed first, before titles
   found by their summary.
+- Where titles' details and subtitles come from has a page of its own,
+  Settings → Metadata, in sections for movies and TV shows, music,
+  audiobooks, intros and credits, and subtitles.
 
 ### Fixed
 

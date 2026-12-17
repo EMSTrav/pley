@@ -12,6 +12,13 @@ describes how they are made.
 
 - Search puts the row with the title you typed first, before titles found by
   their summary.
+- When TMDB refuses the server's key, the message points to Settings →
+  Metadata on the web.
+
+### Fixed
+
+- Skip Intro and Skip Credits go as soon as they're pressed, and the time no
+  longer jumps back for a moment after a seek.
 
 ## [0.1.24] - 2026-12-12
 

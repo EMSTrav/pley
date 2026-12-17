@@ -12,6 +12,8 @@ describes how they are made.
 
 - Search puts the row with the title you typed first, before titles found by
   their summary.
+- When TMDB refuses the server's key, or subtitle search isn't set up, the
+  message points to Settings → Metadata on the web.
 
 ## [0.1.22] - 2026-12-16
 
