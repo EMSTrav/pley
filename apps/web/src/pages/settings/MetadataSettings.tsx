@@ -1,9 +1,10 @@
 import type { Settings, TvMetadata } from "@/api/types";
 import { Select, TextInput, Toggle } from "@/components/ui";
+import { Link as RouterLink } from "react-router";
 import { Trans, useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/lib/hooks";
 import { metadataLanguageChoices } from "@/lib/metadataLanguages";
-import { Group, Link, Row, SecretInput, SettingsForm, TestButton, useSettingsForm } from "./SettingsForm";
+import { Group, Link, Note, Row, SecretInput, SettingsForm, TestButton, useSettingsForm } from "./SettingsForm";
 
 /** The settings this page edits: where titles' details and subtitles come from. */
 const KEYS = [
@@ -16,6 +17,8 @@ const KEYS = [
   "music_metadata",
   "fanart_api_key",
   "book_metadata",
+  "introdb",
+  "introdb_api_key",
   "opensubtitles_api_key",
   "opensubtitles_username",
   "opensubtitles_password",
@@ -144,6 +147,35 @@ ${form.tvdb_pin}`}
                 >
                   <Toggle checked={form.book_metadata} onChange={(v) => set("book_metadata", v)} label={t("metadata.booksToggle")} />
                   <TestButton label={t("metadata.testBooks")} test={{ service: "audiobooks" }} />
+                </Row>
+              </Group>
+            ) : null}
+
+            {/* A server before TheIntroDB has nothing for this section. */}
+            {form.introdb !== undefined ? (
+              <Group title={t("metadata.sections.intros")}>
+                {/* Intro detection is what asks it, so with detection off there is nothing for it to fill. */}
+                <Row label={t("metadata.introdb.label")} hint={t("metadata.introdb.hint")}>
+                  <Toggle
+                    checked={form.introdb}
+                    disabled={!form.detect_markers}
+                    onChange={(v) => set("introdb", v)}
+                    label={t("metadata.introdb.label")}
+                  />
+                  {!form.detect_markers ? (
+                    <Note>
+                      <Trans
+                        t={t}
+                        i18nKey="metadata.introdb.needsDetection"
+                        components={{ server: <RouterLink to="/settings/server" className="text-accent hover:underline" /> }}
+                      />
+                    </Note>
+                  ) : !(form.introdb_api_key ?? "").trim() ? (
+                    <Note notice={form.introdb}>{t("metadata.introdb.noKey")}</Note>
+                  ) : null}
+                </Row>
+                <Row label={t("metadata.introdb.key")} htmlFor="introdb-key" hint={t("metadata.introdb.keyHint")}>
+                  <SecretInput id="introdb-key" what="key" value={form.introdb_api_key ?? ""} onChange={(v) => set("introdb_api_key", v)} />
                 </Row>
               </Group>
             ) : null}

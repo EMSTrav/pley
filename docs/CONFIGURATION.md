@@ -65,8 +65,8 @@ Everything else is set in the web app:
 - **Settings → Server**: the server name, language and country, scanning,
   sign-in and apps.
 - **Settings → Metadata**: where titles' details and subtitles come from,
-  with their keys, in sections for movies and TV shows, music, audiobooks
-  and subtitles.
+  with their keys, in sections for movies and TV shows, music, audiobooks,
+  intros and credits (TheIntroDB), and subtitles.
 - **Settings → Transcoder**: hardware acceleration, tone mapping, whether
   video is transcoded at all, and how many streams run at once (video
   transcodes, and all of them).

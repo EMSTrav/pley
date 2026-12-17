@@ -50,10 +50,6 @@
       "markers": "Wykrywaj czołówki i napisy końcowe",
       "markersHint": "Porównuj w tle dźwięk odcinków, aby oferować „Pomiń czołówkę” i „Pomiń napisy końcowe”. Rozdziały o nazwie Intro lub Credits są używane zawsze.",
       "noChromaprint": "Ten FFmpeg nie ma Chromaprint, więc czołówki i napisy końcowe mogą oznaczać tylko rozdziały.",
-      "introdb": "Pytaj TheIntroDB",
-      "introdbHint": "TheIntroDB to tworzona przez społeczność baza czasów czołówek i napisów końcowych. Pley pyta ją o odcinki, w których jego własne wykrywanie nie znajduje ani jednego, ani drugiego, na przykład w sezonie z jednym odcinkiem. Zapytania podają serial i odcinek, nigdy to, co oglądasz.",
-      "introdbKey": "Klucz API TheIntroDB",
-      "introdbKeyHint": "Opcjonalny. Do odczytu nie jest potrzebny; z kluczem Pley może pytać 120 razy w 10 sekund zamiast 30 i 100 000 razy dziennie zamiast 5000.",
       "seekPreviews": "Podglądy przewijania",
       "seekPreviewsHint": "Twórz w tle miniatury wyświetlane nad paskiem przewijania przy pierwszym otwarciu filmu lub odcinka.",
       "wholeLibraries": "Podglądy dla całych bibliotek",
@@ -109,7 +105,8 @@
     "sections": {
       "video": "Filmy i seriale",
       "music": "Muzyka",
-      "audiobooks": "Audiobooki"
+      "audiobooks": "Audiobooki",
+      "intros": "Czołówki i napisy końcowe"
     },
     "tmdbKey": "Klucz API TMDB",
     "tmdbKeyHint": "Filmy, kolekcje i funkcja „Popraw dopasowanie” korzystają z TMDB. Darmowy klucz uzyskasz na <a>themoviedb.org/settings/api</a>. Bez niego filmy zachowują nazwy plików i lokalne grafiki albo dane z plików NFO.",
@@ -142,6 +139,14 @@
     "language": "Tytuły i opisy",
     "languageHint": "Dla TMDB i TheTVDB. TVmaze jest po angielsku.",
     "attribution": "Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB. Metadane seriali z <tvdb>TheTVDB</tvdb>. Dane seriali z TVmaze są objęte licencją <license>CC BY-SA</license>; dane muzyczne z MusicBrainz i dane audiobooków z Open Library są w domenie publicznej; dane i okładki audiobooków z Audnexus oraz zdjęcia wykonawców z fanart.tv należą do ich właścicieli.",
+    "introdb": {
+      "label": "Pytaj TheIntroDB",
+      "hint": "TheIntroDB to tworzona przez społeczność baza czasów czołówek i napisów końcowych. Pley pyta ją o odcinki, w których jego własne wykrywanie nie znajduje ani jednego, ani drugiego, na przykład w sezonie z jednym odcinkiem. Zapytania podają serial i odcinek, nigdy to, co oglądasz.",
+      "key": "Klucz API TheIntroDB",
+      "keyHint": "Opcjonalny. Do odczytu nie jest potrzebny; z kluczem Pley może pytać 120 razy w 10 sekund zamiast 30 i 100 000 razy dziennie zamiast 5000.",
+      "noKey": "Nie ustawiono klucza API. Odczyt działa bez niego, z niższymi limitami TheIntroDB.",
+      "needsDetection": "Wymaga opcji Wykrywaj czołówki i napisy końcowe w sekcji <server>Ustawienia → Serwer</server>."
+    },
     "subtitles": {
       "title": "Napisy",
       "description": "Wyszukiwanie napisów do filmu lub odcinka w OpenSubtitles z menu napisów w odtwarzaczu.",

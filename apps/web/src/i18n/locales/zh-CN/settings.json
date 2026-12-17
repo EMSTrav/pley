@@ -50,10 +50,6 @@
       "markers": "检测片头和片尾",
       "markersHint": "在后台比较各集的音频，以提供“跳过片头”和“跳过片尾”。名为 Intro 或 Credits 的章节始终使用。",
       "noChromaprint": "此 FFmpeg 缺少 Chromaprint，因此只有章节可以标记片头和片尾。",
-      "introdb": "向 TheIntroDB 查询",
-      "introdbHint": "TheIntroDB 是社区维护的片头和片尾时间数据库。Pley 自己找不到片头或片尾的剧集（比如只有一集的季度）会向它查询。请求只包含剧集和集数，不包含你看了什么。",
-      "introdbKey": "TheIntroDB API 密钥",
-      "introdbKeyHint": "可选。读取不需要密钥；填写后 Pley 每 10 秒可查询 120 次（而不是 30 次），每天 100,000 次（而不是 5,000 次）。",
       "seekPreviews": "拖动预览",
       "seekPreviewsHint": "首次打开电影或剧集时，在后台生成进度条上方显示的缩略图。",
       "wholeLibraries": "为整个媒体库生成预览",
@@ -106,7 +102,8 @@
     "sections": {
       "video": "电影和剧集",
       "music": "音乐",
-      "audiobooks": "有声书"
+      "audiobooks": "有声书",
+      "intros": "片头和片尾"
     },
     "tmdbKey": "TMDB API 密钥",
     "tmdbKeyHint": "电影、合集和“修正匹配”使用 TMDB。可在 <a>themoviedb.org/settings/api</a> 免费获取密钥。没有密钥时，电影会保留文件名和本地封面，或使用其 NFO 文件中的信息。",
@@ -139,6 +136,14 @@
     "language": "标题和简介",
     "languageHint": "适用于 TMDB 和 TheTVDB。TVmaze 仅提供英文。",
     "attribution": "本产品使用 TMDB API，但未获得 TMDB 的认可或认证。剧集元数据来自 <tvdb>TheTVDB</tvdb>。TVmaze 的剧集数据采用 <license>CC BY-SA</license> 许可；MusicBrainz 的音乐数据和 Open Library 的有声书数据属于公有领域；Audnexus 的有声书数据和封面以及 fanart.tv 的艺人图片归其所有者所有。",
+    "introdb": {
+      "label": "向 TheIntroDB 查询",
+      "hint": "TheIntroDB 是社区维护的片头和片尾时间数据库。Pley 自己找不到片头或片尾的剧集（比如只有一集的季度）会向它查询。请求只包含剧集和集数，不包含你看了什么。",
+      "key": "TheIntroDB API 密钥",
+      "keyHint": "可选。读取不需要密钥；填写后 Pley 每 10 秒可查询 120 次（而不是 30 次），每天 100,000 次（而不是 5,000 次）。",
+      "noKey": "未设置 API 密钥。没有密钥也能读取，但适用 TheIntroDB 较低的限额。",
+      "needsDetection": "需要开启 <server>设置 → 服务器</server> 中的“检测片头和片尾”。"
+    },
     "subtitles": {
       "title": "字幕",
       "description": "在播放器的字幕菜单中，从 OpenSubtitles 查找电影或剧集的字幕。",

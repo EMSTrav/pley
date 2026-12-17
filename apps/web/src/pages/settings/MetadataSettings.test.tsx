@@ -31,6 +31,8 @@ const SETTINGS = {
   scan_interval_minutes: 360,
   watch_libraries: true,
   detect_markers: true,
+  introdb: false,
+  introdb_api_key: "",
   seek_previews: true,
   previews_in_background: true,
   third_party_apps: false,
@@ -160,5 +162,40 @@ describe("MetadataSettings", () => {
     await user.clear(username);
     await user.type(username, "bo");
     expect(screen.getByLabelText("OpenSubtitles password")).toHaveAttribute("placeholder", "Password");
+  });
+
+  it("leaves TheIntroDB off, says no key is set, and saves it turned on with a key", async () => {
+    const user = userEvent.setup();
+    const requests = mockApi({
+      "GET /api/settings": () => SETTINGS,
+      "PUT /api/settings": (req) => ({ ...SETTINGS, ...(req.body as Partial<Settings>) }),
+    });
+    renderWithProviders(<MetadataSettings />);
+    const toggle = await screen.findByRole("switch", { name: "Ask TheIntroDB" });
+    expect(toggle).not.toBeChecked();
+    expect(within(section("Intros and credits")).getByText(/^No API key is set\./)).toBeInTheDocument();
+
+    await user.click(toggle);
+    await user.type(screen.getByLabelText("TheIntroDB API key"), "intro-key");
+    expect(screen.queryByText(/^No API key is set\./)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ introdb: true, introdb_api_key: "intro-key" }));
+  });
+
+  it("grays out TheIntroDB while intro detection is off, and points to the Server page", async () => {
+    mockApi({ "GET /api/settings": () => ({ ...SETTINGS, detect_markers: false }) });
+    renderWithProviders(<MetadataSettings />);
+    expect(await screen.findByRole("switch", { name: "Ask TheIntroDB" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Settings → Server" })).toHaveAttribute("href", "/settings/server");
+  });
+
+  it("has no Intros and credits section on a server before TheIntroDB", async () => {
+    const before: Partial<Settings> = { ...SETTINGS };
+    delete before.introdb;
+    delete before.introdb_api_key;
+    mockApi({ "GET /api/settings": () => before });
+    renderWithProviders(<MetadataSettings />);
+    expect(await screen.findByLabelText("TMDB API key")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Intros and credits" })).not.toBeInTheDocument();
   });
 });

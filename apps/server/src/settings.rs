@@ -117,7 +117,8 @@ pub struct Settings {
     /// Find intros and credits (Skip Intro / Skip Credits) in the background.
     pub detect_markers: bool,
     /// Ask TheIntroDB (<https://theintrodb.org>) for the intros and credits
-    /// Pley's own detection never finds (see [`crate::introdb`]).
+    /// Pley's own detection never finds (see [`crate::introdb`]). Off until
+    /// an administrator turns it on, since it sends shows' ids out.
     pub introdb: bool,
     /// TheIntroDB's API key: reading needs none, and a key raises what Pley
     /// may ask from 30 requests in 10 s and 5,000 a day to 120 and 100,000.
@@ -274,7 +275,7 @@ impl Default for Settings {
             scan_interval_minutes: 360,
             watch_libraries: true,
             detect_markers: true,
-            introdb: true,
+            introdb: false,
             introdb_api_key: String::new(),
             seek_previews: true,
             previews_in_background: true,
@@ -1295,7 +1296,7 @@ mod tests {
         assert_eq!(s.max_video_transcodes, 2, "saved before video had a limit of its own: the one it had");
         assert_eq!(s.tv_metadata, TvMetadata::Auto);
         assert!(s.music_metadata && s.read_nfo && s.seek_previews && s.previews_in_background && s.detect_markers);
-        assert!(s.introdb, "saved before the setting: TheIntroDB is asked, as the metadata providers are");
+        assert!(!s.introdb, "saved before the setting: TheIntroDB isn't asked until an administrator turns it on");
         assert!(s.introdb_api_key.is_empty(), "and without a key, as it needs none");
         assert!(!s.strm_files, "saved before the setting: .strm files stay off");
         assert!(!s.strm_probe, "nor does a scan ask what they name");

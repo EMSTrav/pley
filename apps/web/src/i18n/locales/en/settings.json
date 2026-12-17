@@ -50,10 +50,6 @@
       "markers": "Detect intros and credits",
       "markersHint": "Compare the audio of episodes in the background to offer Skip Intro and Skip Credits. Chapters named Intro or Credits are always used.",
       "noChromaprint": "This FFmpeg lacks Chromaprint, so only chapters can mark intros and credits.",
-      "introdb": "Ask TheIntroDB",
-      "introdbHint": "TheIntroDB is a community database of intro and credits times. Pley asks it for episodes its own detection finds neither in, such as a season holding one episode. Requests name the show and the episode, never what you watch.",
-      "introdbKey": "TheIntroDB API key",
-      "introdbKeyHint": "Optional. Reading needs none; with a key Pley may ask 120 times in 10 seconds instead of 30, and 100,000 times a day instead of 5,000.",
       "seekPreviews": "Seek previews",
       "seekPreviewsHint": "Make the thumbnails shown above the seek bar, in the background, the first time a movie or episode is opened.",
       "wholeLibraries": "Previews for whole libraries",
@@ -107,7 +103,8 @@
     "sections": {
       "video": "Movies and TV shows",
       "music": "Music",
-      "audiobooks": "Audiobooks"
+      "audiobooks": "Audiobooks",
+      "intros": "Intros and credits"
     },
     "tmdbKey": "TMDB API key",
     "tmdbKeyHint": "Movies, collections and Fix Match use TMDB. Free key from <a>themoviedb.org/settings/api</a>. Without one, movies keep their file names and local artwork, or what their NFO files say.",
@@ -140,6 +137,14 @@
     "language": "Titles and summaries",
     "languageHint": "For TMDB and TheTVDB. TVmaze is in English.",
     "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB. TV metadata from <tvdb>TheTVDB</tvdb>. TV data from TVmaze is licensed <license>CC BY-SA</license>; music data from MusicBrainz and audiobook data from Open Library are public domain; audiobook data and covers from Audnexus and artists' pictures from fanart.tv belong to their owners.",
+    "introdb": {
+      "label": "Ask TheIntroDB",
+      "hint": "TheIntroDB is a community database of intro and credits times. Pley asks it for episodes its own detection finds neither in, such as a season holding one episode. Requests name the show and the episode, never what you watch.",
+      "key": "TheIntroDB API key",
+      "keyHint": "Optional. Reading needs none; with a key Pley may ask 120 times in 10 seconds instead of 30, and 100,000 times a day instead of 5,000.",
+      "noKey": "No API key is set. Reading works without one, at TheIntroDB's lower limits.",
+      "needsDetection": "Needs Detect intros and credits, in <server>Settings → Server</server>."
+    },
     "subtitles": {
       "title": "Subtitles",
       "description": "Find subtitles for a movie or episode on OpenSubtitles, from the player's subtitle menu.",

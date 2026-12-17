@@ -50,10 +50,6 @@
       "markers": "Girişleri ve jenerikleri algıla",
       "markersHint": "Girişi atla ve Jeneriği atla seçeneklerini sunmak için bölümlerin seslerini arka planda karşılaştırır. Adı Intro veya Credits olan kısımlar her zaman kullanılır.",
       "noChromaprint": "Bu FFmpeg’de Chromaprint yok; bu yüzden girişleri ve jenerikleri yalnızca kısımlar işaretleyebilir.",
-      "introdb": "TheIntroDB’ye sor",
-      "introdbHint": "TheIntroDB, giriş ve jenerik zamanlarını toplayan bir topluluk veritabanıdır. Pley, kendi algılamasının ikisini de bulamadığı bölümler için, örneğin tek bölümlük bir sezonda, ona sorar. İstekler diziyi ve bölümü belirtir, ne izlediğinizi asla.",
-      "introdbKey": "TheIntroDB API anahtarı",
-      "introdbKeyHint": "İsteğe bağlı. Okumak için gerekmez; anahtarla Pley 10 saniyede 30 yerine 120 kez, günde 5.000 yerine 100.000 kez sorabilir.",
       "seekPreviews": "Sarma önizlemeleri",
       "seekPreviewsHint": "Bir film veya bölüm ilk kez açıldığında, ilerleme çubuğunun üstünde gösterilen küçük resimleri arka planda oluşturur.",
       "wholeLibraries": "Tüm kütüphaneler için önizlemeler",
@@ -107,7 +103,8 @@
     "sections": {
       "video": "Filmler ve diziler",
       "music": "Müzik",
-      "audiobooks": "Sesli kitaplar"
+      "audiobooks": "Sesli kitaplar",
+      "intros": "Girişler ve jenerikler"
     },
     "tmdbKey": "TMDB API anahtarı",
     "tmdbKeyHint": "Filmler, koleksiyonlar ve Eşleşmeyi düzelt TMDB’yi kullanır. Ücretsiz anahtarı <a>themoviedb.org/settings/api</a> adresinden alabilirsiniz. Anahtar olmadan filmler dosya adlarını ve yerel görsellerini ya da NFO dosyalarındaki bilgileri korur.",
@@ -140,6 +137,14 @@
     "language": "Adlar ve özetler",
     "languageHint": "TMDB ve TheTVDB için. TVmaze İngilizcedir.",
     "attribution": "Bu ürün TMDB API’sini kullanır, ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır. TV meta verileri <tvdb>TheTVDB</tvdb>’den alınır. TVmaze’den alınan TV verileri <license>CC BY-SA</license> lisanslıdır; MusicBrainz’den alınan müzik verileri ve Open Library’den alınan sesli kitap verileri kamu malıdır; Audnexus’tan alınan sesli kitap verileri ve kapakları ile fanart.tv’den alınan sanatçı resimleri sahiplerine aittir.",
+    "introdb": {
+      "label": "TheIntroDB’ye sor",
+      "hint": "TheIntroDB, giriş ve jenerik zamanlarını toplayan bir topluluk veritabanıdır. Pley, kendi algılamasının ikisini de bulamadığı bölümler için, örneğin tek bölümlük bir sezonda, ona sorar. İstekler diziyi ve bölümü belirtir, ne izlediğinizi asla.",
+      "key": "TheIntroDB API anahtarı",
+      "keyHint": "İsteğe bağlı. Okumak için gerekmez; anahtarla Pley 10 saniyede 30 yerine 120 kez, günde 5.000 yerine 100.000 kez sorabilir.",
+      "noKey": "API anahtarı ayarlanmamış. Okuma anahtarsız da çalışır, TheIntroDB’nin daha düşük sınırlarıyla.",
+      "needsDetection": "Girişleri ve jenerikleri algıla seçeneği gerekir: <server>Ayarlar → Sunucu</server>."
+    },
     "subtitles": {
       "title": "Altyazılar",
       "description": "Oynatıcının altyazı menüsünden bir film veya bölüm için OpenSubtitles’da altyazı bulun.",

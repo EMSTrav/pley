@@ -20,7 +20,7 @@ describes how they are made.
 
 - Where titles' details and subtitles come from has a page of its own,
   Settings → Metadata, in sections for movies and TV shows, music,
-  audiobooks and subtitles.
+  audiobooks, intros and credits, and subtitles.
 
 ## [0.1.28] - 2026-12-16
 

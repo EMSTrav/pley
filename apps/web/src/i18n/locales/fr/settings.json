@@ -50,10 +50,6 @@
       "markers": "Détecter les intros et les génériques",
       "markersHint": "Comparer l’audio des épisodes en arrière-plan pour proposer Passer l’intro et Passer le générique. Les chapitres nommés Intro ou Credits sont toujours utilisés.",
       "noChromaprint": "Ce FFmpeg n’a pas Chromaprint : seuls les chapitres peuvent marquer les intros et les génériques.",
-      "introdb": "Interroger TheIntroDB",
-      "introdbHint": "TheIntroDB est une base de données communautaire d’horaires d’intros et de génériques. Pley l’interroge pour les épisodes où sa propre détection ne trouve ni l’un ni l’autre, comme une saison d’un seul épisode. Les requêtes nomment la série et l’épisode, jamais ce que vous regardez.",
-      "introdbKey": "Clé d’API TheIntroDB",
-      "introdbKeyHint": "Facultative. La lecture n’en demande pas ; avec une clé, Pley peut interroger 120 fois en 10 secondes au lieu de 30, et 100 000 fois par jour au lieu de 5 000.",
       "seekPreviews": "Aperçus de navigation",
       "seekPreviewsHint": "Créer en arrière-plan les miniatures affichées au-dessus de la barre de lecture, la première fois qu’un film ou un épisode est ouvert.",
       "wholeLibraries": "Aperçus de bibliothèques entières",
@@ -108,7 +104,8 @@
     "sections": {
       "video": "Films et séries",
       "music": "Musique",
-      "audiobooks": "Livres audio"
+      "audiobooks": "Livres audio",
+      "intros": "Intros et génériques"
     },
     "tmdbKey": "Clé d’API TMDB",
     "tmdbKeyHint": "Les films, les collections et « Corriger la correspondance » utilisent TMDB. Clé gratuite sur <a>themoviedb.org/settings/api</a>. Sans clé, les films gardent le nom de leur fichier et leurs illustrations locales, ou ce que disent leurs fichiers NFO.",
@@ -141,6 +138,14 @@
     "language": "Titres et résumés",
     "languageHint": "Pour TMDB et TheTVDB. TVmaze est en anglais.",
     "attribution": "Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB. Métadonnées TV de <tvdb>TheTVDB</tvdb>. Les données TV de TVmaze sont sous licence <license>CC BY-SA</license> ; les données musicales de MusicBrainz et celles des livres audio d’Open Library sont dans le domaine public ; les données et couvertures de livres audio d’Audnexus et les images d’artistes de fanart.tv appartiennent à leurs ayants droit.",
+    "introdb": {
+      "label": "Interroger TheIntroDB",
+      "hint": "TheIntroDB est une base de données communautaire d’horaires d’intros et de génériques. Pley l’interroge pour les épisodes où sa propre détection ne trouve ni l’un ni l’autre, comme une saison d’un seul épisode. Les requêtes nomment la série et l’épisode, jamais ce que vous regardez.",
+      "key": "Clé d’API TheIntroDB",
+      "keyHint": "Facultative. La lecture n’en demande pas ; avec une clé, Pley peut interroger 120 fois en 10 secondes au lieu de 30, et 100 000 fois par jour au lieu de 5 000.",
+      "noKey": "Aucune clé d’API n’est définie. La lecture fonctionne sans, avec les limites plus basses de TheIntroDB.",
+      "needsDetection": "Nécessite Détecter les intros et les génériques, dans <server>Paramètres → Serveur</server>."
+    },
     "subtitles": {
       "title": "Sous-titres",
       "description": "Trouvez des sous-titres pour un film ou un épisode sur OpenSubtitles, depuis le menu des sous-titres du lecteur.",

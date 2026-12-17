@@ -3258,7 +3258,7 @@ Markers come from four sources, in the order they are asked:
    (*Fan Club Credits*, *Dubbing Credits*) are part of them.
 2. **TheIntroDB** (`source: "introdb"`), a community database of intro and
    credits times (<https://theintrodb.org>), asked by the show's TVDB, TMDB
-   or IMDb id and the episode's numbers (`introdb`, on by default; a show
+   or IMDb id and the episode's numbers (`introdb`, off until an administrator turns it on; a show
    without such an id isn't asked). It finds what the chapters don't name,
    which a season holding one episode or a show whose intro changes every
    week needs, and it is asked before any fingerprint work: a season it
@@ -5213,7 +5213,7 @@ interface Settings {
   scan_interval_minutes: number;    // 0 disables periodic scans
   watch_libraries: boolean;         // pick up file changes automatically, scanning again only the folders they are in
   detect_markers: boolean;          // find intros and credits in the background (default true)
-  introdb: boolean;                 // ask TheIntroDB, after chapters and before any fingerprint work (default true)
+  introdb: boolean;                 // ask TheIntroDB, after chapters and before any fingerprint work (default false)
   introdb_api_key: string;          // optional: reading needs none, and a key raises the requests from 30 in 10 s and
                                     // 5,000 a day to 120 and 100,000
   seek_previews: boolean;           // make seek-bar thumbnails when an item is first opened (default true)

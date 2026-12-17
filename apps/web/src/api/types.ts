@@ -1108,9 +1108,9 @@ export interface Settings {
   watch_libraries: boolean;
   detect_markers: boolean;
   /** Ask TheIntroDB for the intros and credits Pley's own detection leaves an episode without. */
-  introdb: boolean;
+  introdb?: boolean;
   /** Its API key: reading needs none, and a key raises the requests Pley may make. */
-  introdb_api_key: string;
+  introdb_api_key?: string;
   seek_previews: boolean;
   previews_in_background: boolean;
   /**
