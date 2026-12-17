@@ -425,6 +425,7 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
         "Gale (1987)",
         "Star Quest (2012)",
         "Чёрный кот (2001)",
+        "Ocean's Eleven (2001)",
     ] {
         app.media_file(&format!("movies/{name}/{name}.mkv"), 1024);
     }
@@ -471,7 +472,10 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
     // Words of the title and the summary.
     assert!(search("harbor amelie").await.contains(&"Harbor".to_owned()));
     assert_eq!(search("smuggler").await, none, "episodes' summaries aren't searched");
-    assert_eq!(search("son").await, none, "short words aren't looked for in summaries");
+    assert_eq!(search("son").await, none, "short words aren't looked for in so few summaries");
+    assert_eq!(search("lighth").await, ["Lighthouse"], "nor a word half typed");
+    assert_eq!(search("keeper").await, ["The Keeper", "Coast"], "the title, then the word in a summary");
+    assert_eq!(search("keepers").await, ["The Keeper"], "a word no summary has as typed is half typed");
     assert_eq!(search("stormy 1984").await, ["Storm 1987", "Harbor"], "a year narrows them, after a title alike");
     assert_eq!(search("stormy 2019").await, ["Storm 1987"], "Harbor is from 1984");
     // A year that is a word of the title found is one of the summaries' too.
@@ -485,6 +489,9 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
     set("movie", "Hoist", None, "A dockworker plans a heist.").await;
     assert_eq!(search("heist").await, ["Hoist", "Night Shift"]);
     assert_eq!(search("hoyst").await, ["Hoist"], "a slip, in no summary");
+    // A title typed but for its punctuation is typed, whatever the words read.
+    set("movie", "Night Shift", None, "Thieves plan an Oceans Eleven style casino job.").await;
+    assert_eq!(search("oceans eleven").await, ["Ocean's Eleven", "Night Shift"]);
     assert_eq!(search("the lighthouse").await, ["Lighthouse", "Harbor", "Coast"], "a title alike first");
 
     // Words of any language, as the summary has them.
@@ -570,30 +577,55 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
         .unwrap();
     assert_eq!(search("quiet town").await, ["The Keeper"]);
 
-    // A long word's beginning finds them when its whole doesn't fill the
-    // limit, and a title with every word comes once, as a title.
-    set("movie", "Gale", None, "An actor starring in his last film.").await;
+    // A word's plural finds them, never a word it only begins, and a title
+    // with every word comes once, as a title.
+    set("movie", "Gale", None, "An actor starring under the stars.").await;
+    set("movie", "The Keeper", None, "An actor starring in his last film.").await;
     set("movie", "Star Quest", None, "A pilot follows a falling star.").await;
-    let starring = app.get("/api/search?q=star&limit=2", &token).await.body;
-    assert_eq!(titles(&starring["items"]), ["Star Quest", "Gale"]);
-    let starring = app.get("/api/search?q=star&limit=1", &token).await.body;
-    assert_eq!(titles(&starring["items"]), ["Star Quest"], "summaries only fill the room titles leave");
+    let stars = app.get("/api/search?q=star&limit=3", &token).await.body;
+    assert_eq!(titles(&stars["items"]), ["Star Quest", "Gale"]);
+    let stars = app.get("/api/search?q=star&limit=1", &token).await.body;
+    assert_eq!(titles(&stars["items"]), ["Star Quest"], "summaries only fill the room titles leave");
 
     // A title search misses is found by its summary's index, its title's words
     // as typed included.
     set("movie", "Чёрный кот", None, "Кошка ждёт хозяина у реки.").await;
-    assert_eq!(search("чёрный").await, ["Чёрный кот", "Hoist"]);
+    assert_eq!(search("чёрный хозяина").await, ["Чёрный кот"]);
 
     // Latin words and numbers beside Korean, Japanese or Chinese are begun:
     // their text puts no space after them.
     set("movie", "Hoist", None, "CIA는 요원을 보낸다.").await;
     assert_eq!(search("CIA 요원").await, ["Hoist"]);
 
-    // Titles that fill the list leave no room for summaries.
     let movies: i64 = sqlx::query_scalar("SELECT id FROM libraries WHERE name = 'Movies'")
         .fetch_one(&app.state.db.read)
         .await
         .unwrap();
+
+    // Narrowed to a kind, as the other apps' APIs ask, before the limit: titles found by their summary don't
+    // crowd out a title of that kind guessed from the search.
+    sqlx::query("UPDATE items SET title = 'Hoist Night', sort_title = 'Hoist Night' WHERE kind = 'episode'")
+        .execute(&app.state.db.write)
+        .await
+        .unwrap();
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6)
+         INSERT INTO items (library_id, kind, key, title, sort_title, summary, added_at, updated_at)
+         SELECT ?, 'movie', 'movie:caper:' || i, 'Caper ' || i, 'Caper ' || i, 'A heist goes wrong.', 0, 0 FROM n",
+    )
+    .bind(movies)
+    .execute(&app.state.db.write)
+    .await
+    .unwrap();
+    let admin: i64 =
+        sqlx::query_scalar("SELECT id FROM users ORDER BY id LIMIT 1").fetch_one(&app.state.db.read).await.unwrap();
+    let names = |rows: Vec<pley::catalog::ItemRow>| rows.into_iter().map(|r| r.title).collect::<Vec<_>>();
+    let all = pley::search::items(&app.state.db, admin, "heist", 5).await.unwrap();
+    assert!(all.iter().all(|r| r.kind == "movie"), "summaries fill the list");
+    let episodes = pley::search::items_kept(&app.state.db, admin, "heist", 5, &|r| r.kind == "episode").await;
+    assert_eq!(names(episodes.unwrap()), ["Hoist Night"]);
+
+    // Titles that fill the list leave no room for summaries.
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 320)
          INSERT INTO items (library_id, kind, key, title, sort_title, summary, added_at, updated_at)

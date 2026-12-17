@@ -38,6 +38,10 @@ fn fold_with(s: &str, drop_apostrophes: bool) -> String {
         if let Some(plain) = plain(c) {
             out.push_str(plain);
             space = false;
+        } else if c == 'ς' {
+            // Lower case letter by letter makes "Σ" "σ" even at a word's end, where it's written "ς".
+            out.push('σ');
+            space = false;
         } else if c.is_alphanumeric() {
             out.extend(c.to_lowercase());
             space = false;
@@ -220,10 +224,11 @@ impl Query {
     pub fn parse(input: &str) -> Self {
         let input = bounded(input);
         let mut words = index_words(input);
-        words.truncate(MAX_WORDS);
-        // Only when written the same words: "ﾌﾟ" isn't split as "プ" is.
+        // Only when written as as many words, so each pairs with its own: "ﾌﾟ" isn't split as "プ" is.
         let as_written = written_words(input);
-        let mut written: Vec<Option<String>> = if as_written.len() >= words.len() {
+        let paired = as_written.len() == words.len();
+        words.truncate(MAX_WORDS);
+        let mut written: Vec<Option<String>> = if paired {
             words.iter().zip(as_written).map(|(w, as_written)| (*w != as_written).then_some(as_written)).collect()
         } else {
             vec![None; words.len()]
@@ -364,6 +369,7 @@ mod tests {
         assert_eq!(fold("Spider-Man: Far From Home"), "spider man far from home");
         assert_eq!(fold("UK| ARENA SPORTS ᴴᴰ"), "uk arena sports hd");
         assert_eq!(fold("НОВОЕ КИНО"), "новое кино");
+        assert_eq!(fold("ΟΔΥΣΣΕΑΣ"), fold("Οδυσσέας"));
         assert_eq!(words("Unit 4.0"), ["unit", "4", "0"]);
     }
 
@@ -402,18 +408,23 @@ mod tests {
         assert_eq!(index_words("İstanbul ẞ"), ["istanbul", "ss"]);
     }
 
-    #[test]
-    fn letters_written_two_ways_are_spelled_one_way() {
+    #[tokio::test]
+    async fn letters_written_two_ways_are_spelled_one_way() {
         assert_eq!(
             index_words("Cœur ÆON Straße Miłość Ødegaard Đorđe kadın"),
             ["coeur", "aeon", "strasse", "milosc", "odegaard", "dorde", "kadin"]
         );
         assert_eq!(fold("Cœur Straße kadın"), "coeur strasse kadin");
-        // The summaries' index spells them so too.
-        let migration = include_str!("../../migrations/0073_summary_search.sql");
+        // The summaries' index spells them so too, as its view is now, whichever migration made it.
+        let dir = crate::testing::tempdir();
+        let db = crate::db::Db::open(&dir.path().join("pley.db")).await.unwrap();
+        let view: String = sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE name = 'items_summary_words'")
+            .fetch_one(&db.read)
+            .await
+            .unwrap();
         for c in "œŒæÆßẞłŁøØđĐı".chars() {
             let replaced = format!("'{c}', '{}'", plain(c).unwrap());
-            assert_eq!(migration.matches(&replaced).count(), 4, "{replaced}");
+            assert_eq!(view.matches(&replaced).count(), 4, "{replaced}");
         }
     }
 
@@ -426,6 +437,10 @@ mod tests {
         let q = Query::parse("Stormy island １９８４");
         assert_eq!((q.words.as_slice(), q.year), (&["stormy".to_owned(), "island".to_owned()][..], Some(1984)));
         assert_eq!(q.all_written(), [None, None, None]);
+        // A mark alone is a word only as written: no word is paired with another's written form.
+        let q = Query::parse("x ﾞ ｙ");
+        assert_eq!(q.words, ["x", "y"]);
+        assert_eq!(q.written, [None, None]);
     }
 
     /// Every letter and number folded as the bundled SQLite's tokenizer

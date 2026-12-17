@@ -46,15 +46,24 @@ impl Words {
 
     /// The words that `word` stands for written another way: "cœur" for
     /// "coeur", "straße" for "strasse", "ｓｐｅｃ" for "spec", and with
-    /// `begun`, those it begins written so.
+    /// `begun`, the beginnings written so of those it begins ("groß" for
+    /// "gross", which begins "großstadt" and "großer" alike).
     pub fn spelled(&self, word: &str, begun: bool) -> Vec<String> {
         let from = self.spelled.partition_point(|(plain, _)| **plain < *word);
-        self.spelled[from..]
+        let mut found: Vec<String> = Vec::new();
+        let words = self.spelled[from..]
             .iter()
-            .take_while(|(plain, _)| if begun { plain.starts_with(word) } else { **plain == *word })
-            .take(MAX_ALTERNATIVES)
-            .map(|(_, w)| w.to_string())
-            .collect()
+            .take_while(|(plain, _)| if begun { plain.starts_with(word) } else { **plain == *word });
+        for (_, written) in words {
+            let written = if begun { beginning(written, word) } else { written.to_string() };
+            if !found.contains(&written) {
+                if found.len() == MAX_ALTERNATIVES {
+                    break;
+                }
+                found.push(written);
+            }
+        }
+        found
     }
 
     /// The words of `names` (folded, see [`super::text::fold`]).
@@ -117,6 +126,24 @@ impl Words {
                 }
             }
         }
+        // Words written another way ("złodziej") are compared as search writes them ("zlodziej").
+        let from = self.spelled.partition_point(|(plain, _)| plain.chars().next() < Some(first));
+        for (plain, written) in self.spelled[from..].iter().take_while(|(plain, _)| plain.starts_with(first)) {
+            chars.clear();
+            chars.extend(plain.chars());
+            if let Some(d) = distance(&typed, &chars, max)
+                && !whole.iter().any(|w| w.2 == &**written)
+            {
+                let count = self.sorted.binary_search_by(|(w, _)| (**w).cmp(written)).map_or(0, |at| self.sorted[at].1);
+                whole.push((d, count, written));
+            }
+            if last
+                && chars.len() > typed.len()
+                && let Some(d) = distance(&typed, &chars[..typed.len()], max)
+            {
+                begun.push((d, beginning(written, &chars[..typed.len()].iter().collect::<String>())));
+            }
+        }
         whole.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)).then(a.2.cmp(b.2)));
         begun.sort();
         let mut out: Vec<String> = Vec::new();
@@ -130,6 +157,16 @@ impl Words {
         }
         out
     }
+}
+
+/// The shortest beginning of `written` that is `word` or more as search
+/// writes it ("groß" of "großstadt" for "gross"), or the whole word.
+fn beginning(written: &str, word: &str) -> String {
+    let ends = written.char_indices().map(|(i, c)| i + c.len_utf8());
+    ends.map(|end| &written[..end])
+        .find(|head| super::text::index_words(head).first().is_some_and(|plain| plain.starts_with(word)))
+        .unwrap_or(written)
+        .to_owned()
 }
 
 /// Slips a word may have and still be read as another: none under 4
@@ -369,6 +406,19 @@ mod tests {
         let k = known(&["Her", "1917", "1918"]);
         assert_eq!(read(&words("hir"), &k), Reading::as_typed(&words("hir")));
         assert_eq!(read(&words("1916"), &k), Reading::as_typed(&words("1916")));
+    }
+
+    #[test]
+    fn letters_written_two_ways_are_read_as_search_writes_them() {
+        // As the titles' index keeps them: lowercase, the letters as written.
+        let k = Words::new(["großstadt", "großer", "bruder", "złodziej"].map(|w| (w.to_owned(), 1)));
+        // Beginnings, once each, so many words written so don't crowd each other out.
+        assert_eq!(k.spelled("gross", true), ["groß"]);
+        assert_eq!(k.spelled("grosse", true), ["große"]);
+        // A slip is counted against the word as search writes it: "zlodzej" is one from "zlodziej".
+        let read = read(&words("zlodzej"), &k);
+        assert!(read.corrected);
+        assert!(read.groups[0].contains(&Term::Begins("złodziej".into())), "{read:?}");
     }
 
     #[test]

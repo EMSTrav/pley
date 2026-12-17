@@ -11,9 +11,8 @@ describes how they are made.
 
 ### Added
 
-- Search finds movies and shows by the words of their tagline and summary,
-  after those whose title has them, the best rated first, a rating on
-  fewer than 10 votes counting as none.
+- Search also finds movies and shows by the words of their tagline and
+  summary, after the titles you typed.
 - Search finds words however their letters are written: "coeur" finds
   "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
   "ＳＰＥＣ".
@@ -26,7 +25,7 @@ describes how they are made.
 ### Fixed
 
 - Search finds Korean, Japanese, Greek and Russian titles typed as they
-  are written ("기생충", "ゴジラ").
+  are written, whole or in part ("기생" finds "기생충").
 
 ## [0.1.28] - 2026-12-16
 

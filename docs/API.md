@@ -2045,30 +2045,35 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   are its files, and one of a book in one file has the book's title.
   In the room those leave under `limit`, `items` also has the movies and
   shows whose tagline, summary and title have each word of `q` between
-  them ("matrix neo"). They come after the titles with the words (or,
-  when none has them, alike to `q`), whatever their kind, each group by
-  kind: first those with every word whole, then titles found only by
+  them ("matrix neo"), whole or as its plural or singular ("keeper" finds
+  "keepers"), never by its beginning: a word no summary has whole is taken
+  as half typed, and finds none ("lighth"). First come those with the
+  words side by side (a common word at either end aside) or in their title
+  with the rest side by side in the summary, then titles found only by
   reading a word of `q` as another ("heist" read as "hoist": a word whole
-  in a summary was meant as typed), then those where a word only starts
-  one of theirs ("star" in "starring"). Among them, those with the most of
-  the words starting words of their title come first, the best rated
-  first among equals, a rating on fewer than 10 votes counting as none
-  (TMDB's count; a rating from TVmaze, an NFO file or an edit counts as
-  it is). A year ending `q` narrows them when it narrows the
-  titles, and is a word when it is one of the titles'; when no title has
-  the words either way, it narrows them, or else is a word. They are only
-  looked for when `q` has a word that tells summaries apart: of four
-  letters or more, or two in Chinese, Japanese or Korean, not a number,
-  and in no more than one summary in twenty (or 100, in a library with
-  fewer than 2,000), counted over every library whoever asks, so a common
-  word alone ("love", "family") finds none. Only such a word is looked for by its beginning, when as few
-  summaries have that. Episodes' summaries aren't searched. In Chinese,
-  Japanese and Korean, a word is found where a run of letters begins, as
-  the summaries' index keeps such a run whole, and a word in other letters
-  beside one, of three letters or two digits, by its beginning ("CIA" in
-  "CIA는"). A summary written in compatibility forms ("第２次") is found
-  by a search written so. The Plex- and Jellyfin-compatible searches find
-  them too.
+  in a summary was meant as typed), each group by kind. Summaries with the
+  words apart come only when nothing else is found. Among them, those
+  with the most of the words in their title come first, then the best
+  rated; a rating on fewer than 10 votes (TMDB's count) counts as middling,
+  as no rating does, and one from TVmaze or an NFO file as it is. A year
+  ending `q` narrows them when it narrows the titles, and is a word when it
+  is one of the titles'; when no title has the words either way, it
+  narrows them, or else is a word. They are only looked for when `q` has a
+  word that tells summaries apart: of four letters or more (three, once
+  there are 20 summaries), or two in Chinese, Japanese or Korean, not a
+  number, and in no more than one summary in a hundred (or 100, whichever
+  is more), nor in half of them, counted over every library whoever asks.
+  A common word alone ("love", "family") finds none, and common words
+  together are looked for only when as few summaries have them all.
+  Episodes' summaries aren't searched. In Chinese, Japanese and Korean, a
+  word is found where a run of letters begins, as the summaries' index
+  keeps such a run whole, and a word in other letters beside one by its
+  beginning ("CIA" in "CIA는"). A summary written in compatibility forms
+  ("第２次") is found by a search written so. The apps that group `items`
+  by kind put the groups in the order of their first title, so the group
+  with the title typed comes first. The Plex- and Jellyfin-compatible
+  searches find them too, narrowed to the kinds and libraries they ask for
+  before `limit` is applied.
   People have words starting with each word of `q`, the most credited
   first among equals. Channels match by name (its words in any order: "f1
   sports" finds "UK| SPORTS F1"; a quality such as "hd" that no channel

@@ -9,8 +9,8 @@
 //! query's other words choosing between them ([`fuzzy`]). When that finds
 //! nothing, names alike enough to the whole query are found by their
 //! pieces of three letters ([`trigram`]). Movies and shows whose tagline,
-//! summary and title have the words as typed between them come with the
-//! titles found, after those with the words in their title.
+//! summary and title have the words between them, whole or as plurals and
+//! singulars, come after the titles found.
 //!
 //! Titles and people are matched by the database's full-text indexes
 //! (`items_fts`, `people_fts`), summaries by `items_summary_fts`, all kept
@@ -26,6 +26,6 @@ pub mod names;
 pub mod text;
 pub mod trigram;
 
-pub use library::{Index, items, people};
+pub use library::{Index, items, items_kept, people};
 pub use names::{Found, Names};
 pub use text::match_rank;

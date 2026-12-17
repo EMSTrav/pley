@@ -1,5 +1,5 @@
 -- Search finds movies and shows by the words of their tagline and summary,
--- apart from those it finds by their title (see search/library.rs). Their
+-- after those it finds by their title (see search/library.rs). Their
 -- titles are in the index too, so a search may have some words in the
 -- title and the rest in the summary ("matrix neo").
 --
