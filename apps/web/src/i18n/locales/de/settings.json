@@ -50,7 +50,7 @@
       "markers": "Intros und Abspann erkennen",
       "markersHint": "Vergleicht im Hintergrund den Ton der Folgen, um „Intro überspringen“ und „Abspann überspringen“ anzubieten. Kapitel namens „Intro“ oder „Credits“ werden immer genutzt.",
       "introdbOn": "Verwendet auch TheIntroDB, eingestellt unter <metadata>Einstellungen → Metadaten</metadata>.",
-      "introdbOff": "Kann auch TheIntroDB verwenden: unter <metadata>Einstellungen → Metadaten</metadata> einschalten.",
+      "introdbOff": "Du kannst auch TheIntroDB verwenden — schalte es unter <metadata>Einstellungen → Metadaten</metadata> ein.",
       "introdbIdle": "TheIntroDB, eingeschaltet unter <metadata>Einstellungen → Metadaten</metadata>, braucht dies eingeschaltet.",
       "noChromaprint": "Diesem FFmpeg fehlt Chromaprint, daher können nur Kapitel Intros und Abspann markieren.",
       "noChromaprintIntroDb": "Diesem FFmpeg fehlt Chromaprint, daher können nur Kapitel und TheIntroDB Intros und Abspann markieren.",

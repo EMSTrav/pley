@@ -273,7 +273,7 @@ describe("ServerSettings", () => {
     mockApi({ "GET /api/settings": () => SETTINGS });
     renderWithProviders(<ServerSettings />);
     const detect = await screen.findByRole("switch", { name: "Detect intros and credits" });
-    expect(screen.getByText(/^Can also use TheIntroDB/)).toBeInTheDocument();
+    expect(screen.getByText(/^You can also use TheIntroDB/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Settings → Metadata" })).toHaveAttribute("href", "/settings/metadata");
     // Off, with TheIntroDB off too, there is nothing to say.
     await user.click(detect);

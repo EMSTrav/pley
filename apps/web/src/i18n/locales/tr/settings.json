@@ -50,7 +50,7 @@
       "markers": "Girişleri ve jenerikleri algıla",
       "markersHint": "Girişi atla ve Jeneriği atla seçeneklerini sunmak için bölümlerin seslerini arka planda karşılaştırır. Adı Intro veya Credits olan kısımlar her zaman kullanılır.",
       "introdbOn": "TheIntroDB’yi de kullanır; ayarı <metadata>Ayarlar → Meta veriler</metadata> bölümünde.",
-      "introdbOff": "TheIntroDB’yi de kullanabilir: <metadata>Ayarlar → Meta veriler</metadata> bölümünden açın.",
+      "introdbOff": "TheIntroDB’yi de kullanabilirsiniz — <metadata>Ayarlar → Meta veriler</metadata> bölümünden açın.",
       "introdbIdle": "<metadata>Ayarlar → Meta veriler</metadata> bölümünde açık olan TheIntroDB için bunun açık olması gerekir.",
       "noChromaprint": "Bu FFmpeg’de Chromaprint yok; bu yüzden girişleri ve jenerikleri yalnızca kısımlar işaretleyebilir.",
       "noChromaprintIntroDb": "Bu FFmpeg’de Chromaprint yok; bu yüzden girişleri ve jenerikleri yalnızca kısımlar ve TheIntroDB işaretleyebilir.",

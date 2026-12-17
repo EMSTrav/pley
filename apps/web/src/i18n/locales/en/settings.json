@@ -50,7 +50,7 @@
       "markers": "Detect intros and credits",
       "markersHint": "Compare the audio of episodes in the background to offer Skip Intro and Skip Credits. Chapters named Intro or Credits are always used.",
       "introdbOn": "Also uses TheIntroDB, set in <metadata>Settings → Metadata</metadata>.",
-      "introdbOff": "Can also use TheIntroDB: turn it on in <metadata>Settings → Metadata</metadata>.",
+      "introdbOff": "You can also use TheIntroDB — turn it on in <metadata>Settings → Metadata</metadata>.",
       "introdbIdle": "TheIntroDB, on in <metadata>Settings → Metadata</metadata>, needs this turned on.",
       "noChromaprint": "This FFmpeg lacks Chromaprint, so only chapters can mark intros and credits.",
       "noChromaprintIntroDb": "This FFmpeg lacks Chromaprint, so only chapters and TheIntroDB can mark intros and credits.",

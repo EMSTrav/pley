@@ -50,7 +50,7 @@
       "markers": "Détecter les intros et les génériques",
       "markersHint": "Comparer l’audio des épisodes en arrière-plan pour proposer Passer l’intro et Passer le générique. Les chapitres nommés Intro ou Credits sont toujours utilisés.",
       "introdbOn": "Utilise aussi TheIntroDB, réglé dans <metadata>Paramètres → Métadonnées</metadata>.",
-      "introdbOff": "Peut aussi utiliser TheIntroDB : activez-le dans <metadata>Paramètres → Métadonnées</metadata>.",
+      "introdbOff": "Vous pouvez aussi utiliser TheIntroDB — activez-le dans <metadata>Paramètres → Métadonnées</metadata>.",
       "introdbIdle": "TheIntroDB, activé dans <metadata>Paramètres → Métadonnées</metadata>, a besoin que ceci soit activé.",
       "noChromaprint": "Ce FFmpeg n’a pas Chromaprint : seuls les chapitres peuvent marquer les intros et les génériques.",
       "noChromaprintIntroDb": "Ce FFmpeg n’a pas Chromaprint : seuls les chapitres et TheIntroDB peuvent marquer les intros et les génériques.",

@@ -50,7 +50,7 @@
       "markers": "Wykrywaj czołówki i napisy końcowe",
       "markersHint": "Porównuj w tle dźwięk odcinków, aby oferować „Pomiń czołówkę” i „Pomiń napisy końcowe”. Rozdziały o nazwie Intro lub Credits są używane zawsze.",
       "introdbOn": "Używa też TheIntroDB, ustawionej w sekcji <metadata>Ustawienia → Metadane</metadata>.",
-      "introdbOff": "Może też używać TheIntroDB: włącz ją w sekcji <metadata>Ustawienia → Metadane</metadata>.",
+      "introdbOff": "Możesz też używać TheIntroDB — włącz ją w sekcji <metadata>Ustawienia → Metadane</metadata>.",
       "introdbIdle": "TheIntroDB, włączona w sekcji <metadata>Ustawienia → Metadane</metadata>, wymaga włączenia tej opcji.",
       "noChromaprint": "Ten FFmpeg nie ma Chromaprint, więc czołówki i napisy końcowe mogą oznaczać tylko rozdziały.",
       "noChromaprintIntroDb": "Ten FFmpeg nie ma Chromaprint, więc czołówki i napisy końcowe mogą oznaczać tylko rozdziały i TheIntroDB.",

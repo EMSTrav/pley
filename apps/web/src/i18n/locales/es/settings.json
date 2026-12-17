@@ -50,7 +50,7 @@
       "markers": "Detectar intros y créditos",
       "markersHint": "Compara el audio de los episodios en segundo plano para ofrecer Saltar intro y Saltar créditos. Los capítulos llamados Intro o Credits se usan siempre.",
       "introdbOn": "También usa TheIntroDB, configurado en <metadata>Ajustes → Metadatos</metadata>.",
-      "introdbOff": "También puede usar TheIntroDB: actívalo en <metadata>Ajustes → Metadatos</metadata>.",
+      "introdbOff": "También puedes usar TheIntroDB — actívalo en <metadata>Ajustes → Metadatos</metadata>.",
       "introdbIdle": "TheIntroDB, activado en <metadata>Ajustes → Metadatos</metadata>, necesita que esto esté activado.",
       "noChromaprint": "Este FFmpeg no tiene Chromaprint, así que solo los capítulos pueden marcar las intros y los créditos.",
       "noChromaprintIntroDb": "Este FFmpeg no tiene Chromaprint, así que solo los capítulos y TheIntroDB pueden marcar las intros y los créditos.",

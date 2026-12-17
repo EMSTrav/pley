@@ -50,7 +50,7 @@
       "markers": "检测片头和片尾",
       "markersHint": "在后台比较各集的音频，以提供“跳过片头”和“跳过片尾”。名为 Intro 或 Credits 的章节始终使用。",
       "introdbOn": "也会使用 TheIntroDB（在 <metadata>设置 → 元数据</metadata> 中设置）。",
-      "introdbOff": "还可以使用 TheIntroDB：请在 <metadata>设置 → 元数据</metadata> 中开启。",
+      "introdbOff": "你也可以使用 TheIntroDB——请在 <metadata>设置 → 元数据</metadata> 中开启。",
       "introdbIdle": "已在 <metadata>设置 → 元数据</metadata> 中开启的 TheIntroDB 需要开启此项。",
       "noChromaprint": "此 FFmpeg 缺少 Chromaprint，因此只有章节可以标记片头和片尾。",
       "noChromaprintIntroDb": "此 FFmpeg 缺少 Chromaprint，因此只有章节和 TheIntroDB 可以标记片头和片尾。",
