@@ -56,6 +56,13 @@ are only read, never moved or changed.
 - **On demand**: `POST /api/system/backups`. `GET /api/system/backups` lists
   them, with the result of the database check that runs at every start.
 
+Daily and on-demand backups leave search's indexes empty: they are made
+from the library and its people alone, and are an eighth of a large
+library's database. Leaving them out takes a second or so longer for a
+large library, and Pley fills them again the first time it opens a
+restored backup, in a few seconds. A copy made before an upgrade keeps
+them, for the version that made it.
+
 Never copy `pley.db` while Pley runs: recent changes live in `pley.db-wal`,
 so the copy would be stale or inconsistent. Use a backup.
 

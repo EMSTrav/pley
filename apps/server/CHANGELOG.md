@@ -18,6 +18,11 @@ describes how they are made.
   "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
   "ＳＰＥＣ".
 
+### Changed
+
+- Backups are about an eighth smaller: they leave out search's indexes,
+  which Pley makes again the first time it opens a restored backup.
+
 ### Fixed
 
 - Search finds Korean, Japanese, Greek and Russian titles typed as they

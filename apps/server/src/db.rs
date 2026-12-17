@@ -49,6 +49,7 @@ impl Db {
             .await?;
         backup_before_upgrade(&write, path).await?;
         MIGRATOR.run(&write).await?;
+        rebuild_search_indexes(&write).await?;
 
         let readers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(4, 16) as u32;
         let read = SqlitePoolOptions::new()
@@ -68,6 +69,41 @@ impl Db {
         self.read.close().await;
         self.write.close().await;
     }
+}
+
+/// The full-text indexes: made from `items` and `people` alone, so backups
+/// leave them empty (see `backup.rs`).
+pub(crate) const SEARCH_INDEXES: [&str; 3] = ["items_fts", "people_fts", "items_summary_fts"];
+
+/// Fills each of [`SEARCH_INDEXES`] that is empty while what it indexes
+/// isn't: a restored backup's. A few seconds for a large library, once.
+pub(crate) async fn rebuild_search_indexes(write: &SqlitePool) -> anyhow::Result<()> {
+    // What each index holds, as its migration fills it (0001, 0013 and 0073).
+    let sources = [
+        ("items_fts", "SELECT 1 FROM items", "INSERT INTO items_fts(items_fts) VALUES ('rebuild')"),
+        ("people_fts", "SELECT 1 FROM people", "INSERT INTO people_fts(people_fts) VALUES ('rebuild')"),
+        (
+            "items_summary_fts",
+            "SELECT 1 FROM items WHERE kind IN ('movie', 'show') AND (tagline IS NOT NULL OR summary IS NOT NULL)",
+            "INSERT INTO items_summary_fts(rowid, title, original_title, tagline, summary)
+                 SELECT id, title, original_title, tagline, summary FROM items_summary_words
+                 WHERE kind IN ('movie', 'show') AND (tagline IS NOT NULL OR summary IS NOT NULL)",
+        ),
+    ];
+    for (index, source, rebuild) in sources {
+        // Each segment of an index has a line in its _idx table: none, no words.
+        let empty: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT NOT EXISTS (SELECT 1 FROM {index}_idx) AND EXISTS ({source})"
+        )))
+        .fetch_one(write)
+        .await?;
+        if empty {
+            let started = std::time::Instant::now();
+            sqlx::query(sqlx::AssertSqlSafe(rebuild)).execute(write).await?;
+            tracing::info!("search index {index} rebuilt in {} ms", started.elapsed().as_millis());
+        }
+    }
+    Ok(())
 }
 
 /// Copies an existing database to `backups/` before migrations change it:
