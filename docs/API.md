@@ -3271,7 +3271,8 @@ Markers come from four sources, in the order they are asked:
    One request a file, and the answer is kept for 30 days
    (`introdb_lookups`), so analyzing a season again asks nothing; an answer
    of none is asked again on a scan after that, as the community may have
-   added the episode; offline, or while TheIntroDB says to wait, the
+   added the episode, and so is an episode whose show is matched again or
+   gets its ids only later; offline, or while TheIntroDB says to wait, the
    episodes keep what the chapters and the fingerprints find, and are
    analyzed again after a later scan. Turning `introdb` on looks at every
    library again, so episodes analyzed without it are asked too. A `429`

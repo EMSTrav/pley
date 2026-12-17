@@ -359,6 +359,42 @@ async fn an_answer_of_none_is_asked_again_a_month_later() {
     assert_eq!(stand.requests.lock().len(), 2);
 }
 
+#[tokio::test]
+async fn a_show_given_its_ids_later_or_matched_again_is_asked_again() {
+    let (app, stand, admin) = world(true).await;
+    app.media_file("tv/Show (2020)/Season 01/Show - S01E01.mkv", 1024);
+    let tv = app.library(&admin, "TV", "shows", "tv").await;
+    let show = app.ids(tv, &admin).await["Show"];
+    let seasons = app.children(show, &admin).await;
+    let episode = app.children(seasons["Season 1"], &admin).await["Episode 1"];
+    app.post(&format!("/api/items/{episode}/analyze"), &admin, json!({})).await;
+    wait_analyzed(&app, 1).await;
+    assert!(stand.requests.lock().is_empty(), "a show without ids isn't asked");
+
+    // Its ids come later, as from a metadata source: the next look asks.
+    let set_tvdb = |id: i64| {
+        sqlx::query("UPDATE items SET tvdb_id = ? WHERE id = ?").bind(id).bind(show).execute(&app.state.db.write)
+    };
+    set_tvdb(TVDB_ID).await.unwrap();
+    app.state.markers.enqueue_all().await;
+    let found = markers(&app, &admin, episode, 2).await;
+    assert_eq!(summary(&found[0]).3, "introdb");
+    assert_eq!(stand.requests.lock().len(), 1);
+
+    // Fix Match makes it another show, whose episode the kept answer isn't.
+    set_tvdb(TVDB_ID + 1).await.unwrap();
+    app.state.markers.enqueue_all().await;
+    for _ in 0..1000 {
+        if stand.requests.lock().len() >= 2 && app.state.markers.status().is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let asked = stand.requests.lock().clone();
+    assert_eq!(asked.len(), 2, "asked again, once");
+    assert!(asked[1].starts_with(&format!("/v4/media?tvdb_id={}&", TVDB_ID + 1)), "{}", asked[1]);
+}
+
 /// Wait until the background worker recorded `count` analyses.
 async fn wait_analyzed(app: &TestApp, count: i64) {
     for _ in 0..1000 {

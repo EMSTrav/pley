@@ -4,6 +4,10 @@
 -- the answer instead of asking again. Kept a month, then asked again.
 CREATE TABLE introdb_lookups (
     file_id          INTEGER PRIMARY KEY REFERENCES media_files(id) ON DELETE CASCADE,
+    -- The episode it was asked for: the show's ids, the episode's numbers and
+    -- the file's length. An answer for another (a show matched again) isn't
+    -- reused.
+    episode          TEXT    NOT NULL,
     fetched_at       INTEGER NOT NULL,
     -- 'found': it has segments; 'none': it knows the episode and has none;
     -- 'unknown': it doesn't know it (404), which another id might.
@@ -15,7 +19,9 @@ CREATE TABLE introdb_lookups (
     credits_end_ms   INTEGER
 );
 
--- Whether TheIntroDB has nothing more to give a file: asked, not needed, or
--- nothing to ask it with. 0 for files analyzed before, or while it was off or
--- couldn't be reached, which are analyzed again once it can be asked.
-ALTER TABLE marker_analysis ADD COLUMN introdb INTEGER NOT NULL DEFAULT 0;
+-- The episode (as above) for which TheIntroDB has nothing more to give a file:
+-- asked, not needed, or nothing to ask it with. NULL for files analyzed
+-- before, or while it was off or couldn't be reached. Those, and files whose
+-- show was matched again or given its ids since, are analyzed again once it
+-- can be asked.
+ALTER TABLE marker_analysis ADD COLUMN introdb TEXT;

@@ -82,13 +82,27 @@ const INTRODB_INTRO_MIN_MS: i64 = 5_000;
 const INTRODB_INTRO_MAX_MS: i64 = 5 * 60_000;
 /// The shortest credits it takes.
 const INTRODB_CREDITS_MIN_MS: i64 = 5_000;
-/// Whether TheIntroDB still owes a file something, in a query over `f` (the
-/// file), `a` (its analysis), `sh` (its show) and `l` (TheIntroDB's kept
-/// answer), with two values: whether it can be asked now, and the oldest
-/// answer of none still trusted. A file it never answered, or answered none
-/// for a month ago, while the show has an id to ask with.
-const INTRODB_OWED: &str = "(? AND (sh.tvdb_id > 0 OR sh.tmdb_id > 0 OR sh.imdb_id LIKE 'tt%')
-        AND (a.introdb = 0 OR (l.status IN ('none', 'unknown') AND l.fetched_at < ?)))";
+/// The episode as TheIntroDB is asked for it, in a query over `f` (the file),
+/// `e` (its episode), `s` (the season) and `sh` (the show): the show's ids, the
+/// episode's numbers and the file's length. A show matched again, or given its
+/// ids only later, makes it another episode, to ask about again.
+macro_rules! introdb_episode {
+    () => {
+        "printf('%s/%s/%s/%s/%s/%s', sh.tvdb_id, sh.tmdb_id, sh.imdb_id, s.idx, e.idx, f.duration_ms)"
+    };
+}
+/// Whether TheIntroDB still owes a file something, in a query over
+/// [`introdb_episode!`]'s tables, `a` (the file's analysis) and `l`
+/// (TheIntroDB's kept answer), with two values: whether it can be asked now,
+/// and the oldest answer of none still trusted. A file it has given all it
+/// can for another episode or none, or answered none for a month ago, while
+/// the show has an id to ask with.
+const INTRODB_OWED: &str = concat!(
+    "(? AND (sh.tvdb_id > 0 OR sh.tmdb_id > 0 OR sh.imdb_id LIKE 'tt%')
+        AND (a.introdb IS NOT ",
+    introdb_episode!(),
+    " OR (l.status IN ('none', 'unknown') AND l.fetched_at < ?)))"
+);
 /// Episodes each episode is compared with (the nearest ones in the season).
 const NEIGHBORS: usize = 8;
 /// Episodes of the show's other seasons compared with one its own season
@@ -253,6 +267,9 @@ struct EpisodeFile {
     /// needed (chapters gave both markers), or nothing to ask it with. A file
     /// it still owes is analyzed again once it can be asked.
     introdb_done: bool,
+    /// The episode as TheIntroDB is asked for it ([`introdb_episode!`]),
+    /// recorded with its answer and once it has nothing more to give.
+    introdb_episode: String,
     /// Its answer from TheIntroDB is none, and old enough to ask again.
     introdb_stale: bool,
     current: bool,
@@ -282,9 +299,12 @@ struct EpisodeFileRow {
     season_number: Option<i64>,
     #[sqlx(default)]
     episode_number: Option<i64>,
-    /// [`EpisodeFile::introdb_done`] as last recorded.
+    /// The episode [`EpisodeFile::introdb_done`] was last recorded for.
     #[sqlx(default)]
-    introdb_done: Option<bool>,
+    introdb_done: Option<String>,
+    /// The episode as it is asked for now.
+    #[sqlx(default)]
+    introdb_episode: Option<String>,
     /// TheIntroDB's kept answer: what it was, and when.
     #[sqlx(default)]
     introdb_status: Option<String>,
@@ -314,8 +334,10 @@ impl EpisodeFileRow {
         let introdb_stale = !address.is_empty()
             && matches!(self.introdb_status.as_deref(), Some("none" | "unknown"))
             && introdb.zip(self.introdb_fetched_at).is_some_and(|(trusted, fetched)| fetched < trusted);
-        let introdb_owed =
-            introdb.is_some() && !address.is_empty() && (self.introdb_done != Some(true) || introdb_stale);
+        let episode = self.introdb_episode.unwrap_or_default();
+        let introdb_owed = introdb.is_some()
+            && !address.is_empty()
+            && (self.introdb_done.as_deref() != Some(episode.as_str()) || introdb_stale);
         let current = self.version.is_some_and(|v| v >= ALGORITHM_VERSION)
             && self.analyzed_size == Some(self.size)
             && self.analyzed_mtime == Some(self.mtime)
@@ -331,6 +353,7 @@ impl EpisodeFileRow {
             chapters: info.map(|i| i.chapters).unwrap_or_default(),
             subtitles,
             introdb_done: address.is_empty(),
+            introdb_episode: episode,
             introdb_stale,
             address,
             current,
@@ -359,19 +382,25 @@ fn dialogue_subtitles(streams: &[MediaStream]) -> Option<CuesSource> {
     text.or_else(picture).map(|(index, text)| CuesSource { stream: Some(index), text })
 }
 
-const EPISODE_FILES: &str = "SELECT f.id AS file_id, f.path, f.size, f.mtime, f.duration_ms,
+const EPISODE_FILES: &str = concat!(
+    "SELECT f.id AS file_id, f.path, f.size, f.mtime, f.duration_ms,
         f.media_info, a.version, a.size AS analyzed_size, a.mtime AS analyzed_mtime, a.fingerprinted,
-        a.introdb AS introdb_done, sh.tvdb_id AS show_tvdb_id, sh.tmdb_id AS show_tmdb_id, sh.imdb_id AS show_imdb_id,
+        a.introdb AS introdb_done, ",
+    introdb_episode!(),
+    " AS introdb_episode, sh.tvdb_id AS show_tvdb_id, sh.tmdb_id AS show_tmdb_id, sh.imdb_id AS show_imdb_id,
         s.idx AS season_number, e.idx AS episode_number, l.status AS introdb_status, l.fetched_at AS introdb_fetched_at
      FROM items e JOIN media_files f ON f.item_id = e.id
      LEFT JOIN items s ON s.id = e.parent_id
      LEFT JOIN items sh ON sh.id = e.grandparent_id
      LEFT JOIN marker_analysis a ON a.file_id = f.id
-     LEFT JOIN introdb_lookups l ON l.file_id = f.id";
+     LEFT JOIN introdb_lookups l ON l.file_id = f.id"
+);
 
 /// What TheIntroDB answered for a file, as it is kept.
 #[derive(sqlx::FromRow)]
 struct KeptAnswer {
+    /// The episode it answered for ([`introdb_episode!`]).
+    episode: String,
     fetched_at: i64,
     status: String,
     intro_start_ms: Option<i64>,
@@ -497,6 +526,7 @@ impl MarkerService {
             "SELECT DISTINCT e.parent_id FROM items e
              JOIN media_files f ON f.item_id = e.id
              LEFT JOIN marker_analysis a ON a.file_id = f.id
+             LEFT JOIN items s ON s.id = e.parent_id
              LEFT JOIN items sh ON sh.id = e.grandparent_id
              LEFT JOIN introdb_lookups l ON l.file_id = f.id
              WHERE f.id IN ({}) AND e.kind = 'episode' AND e.parent_id IS NOT NULL AND f.duration_ms > 0
@@ -691,6 +721,7 @@ impl MarkerService {
                     "SELECT DISTINCT e.parent_id FROM items e
                      JOIN media_files f ON f.item_id = e.id
                      LEFT JOIN marker_analysis a ON a.file_id = f.id
+                     LEFT JOIN items s ON s.id = e.parent_id
                      LEFT JOIN items sh ON sh.id = e.grandparent_id
                      LEFT JOIN introdb_lookups l ON l.file_id = f.id
                      WHERE e.library_id = ? AND e.kind = 'episode' AND e.parent_id IS NOT NULL AND f.duration_ms > 0
@@ -898,11 +929,12 @@ impl MarkerService {
         }
     }
 
-    /// TheIntroDB's answer for a file: the one kept while it is fresh, else a
-    /// new request, which is kept unless it couldn't be made.
+    /// TheIntroDB's answer for a file: the one kept while it is fresh, and for
+    /// the same episode, else a new request, which is kept unless it couldn't
+    /// be made.
     async fn introdb_answer(&self, file: &EpisodeFile) -> Lookup {
         let kept = sqlx::query_as::<_, KeptAnswer>(
-            "SELECT fetched_at, status, intro_start_ms, intro_end_ms, credits_start_ms, credits_end_ms
+            "SELECT episode, fetched_at, status, intro_start_ms, intro_end_ms, credits_start_ms, credits_end_ms
              FROM introdb_lookups WHERE file_id = ?",
         )
         .bind(file.file_id)
@@ -910,6 +942,7 @@ impl MarkerService {
         .await;
         if let Ok(Some(kept)) = kept
             && now() - kept.fetched_at < INTRODB_TTL_SECS
+            && kept.episode == file.introdb_episode
         {
             return kept.lookup();
         }
@@ -922,7 +955,7 @@ impl MarkerService {
             // asks again.
             Lookup::Unavailable => return lookup,
         };
-        self.keep_answer(file.file_id, status, answer).await;
+        self.keep_answer(file, status, answer).await;
         lookup
     }
 
@@ -937,17 +970,20 @@ impl MarkerService {
 
     /// Record what TheIntroDB answered, so the next analysis of the season
     /// reads it instead of asking again.
-    async fn keep_answer(&self, file_id: i64, status: &str, answer: Option<&Answer>) {
+    async fn keep_answer(&self, file: &EpisodeFile, status: &str, answer: Option<&Answer>) {
+        let file_id = file.file_id;
         let intro = answer.and_then(|answer| answer.intro);
         let credits = answer.and_then(|answer| answer.credits);
         let written = sqlx::query(
-            "INSERT INTO introdb_lookups (file_id, fetched_at, status, intro_start_ms, intro_end_ms,
+            "INSERT INTO introdb_lookups (file_id, episode, fetched_at, status, intro_start_ms, intro_end_ms,
                  credits_start_ms, credits_end_ms)
-             SELECT id, ?, ?, ?, ?, ?, ? FROM media_files WHERE id = ?
-             ON CONFLICT(file_id) DO UPDATE SET fetched_at = excluded.fetched_at, status = excluded.status,
+             SELECT id, ?, ?, ?, ?, ?, ?, ? FROM media_files WHERE id = ?
+             ON CONFLICT(file_id) DO UPDATE SET episode = excluded.episode, fetched_at = excluded.fetched_at,
+                 status = excluded.status,
                  intro_start_ms = excluded.intro_start_ms, intro_end_ms = excluded.intro_end_ms,
                  credits_start_ms = excluded.credits_start_ms, credits_end_ms = excluded.credits_end_ms",
         )
+        .bind(&file.introdb_episode)
         .bind(now())
         .bind(status)
         .bind(intro.map(|segment| segment.start_ms))
@@ -1234,7 +1270,7 @@ impl MarkerService {
             .bind(file.size)
             .bind(file.mtime)
             .bind(fingerprinted)
-            .bind(file.introdb_done)
+            .bind(file.introdb_done.then_some(file.introdb_episode.as_str()))
             .bind(now)
             .bind(file.file_id)
             .execute(&mut *tx)
