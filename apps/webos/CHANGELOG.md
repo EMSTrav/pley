@@ -8,15 +8,16 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-17
+
 ### Changed
 
-- When TMDB refuses the server's key, the message points to Settings →
-  Metadata on the web.
+- An error about TMDB's key points to Settings → Metadata on the web.
 
 ### Fixed
 
-- Skip Intro and Skip Credits go as soon as they're pressed, and the time no
-  longer jumps back for a moment after a seek.
+- Skip Intro and Skip Credits act as soon as they're pressed, and the time
+  no longer jumps back after a seek.
 
 ## [0.1.24] - 2026-12-12
 
@@ -672,7 +673,8 @@ On webOS 11:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-12...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-17...HEAD
+[0.1.25]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-09

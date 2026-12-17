@@ -8,10 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-17
+
 ### Changed
 
-- When TMDB refuses the server's key, the message points to Settings →
-  Metadata on the web.
+- An error about TMDB's key points to Settings → Metadata on the web.
 
 ## [0.1.28] - 2026-12-12
 
@@ -1164,7 +1165,8 @@ On Android TV:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-12...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-17...HEAD
+[0.1.29]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-09

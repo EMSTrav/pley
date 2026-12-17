@@ -9,23 +9,22 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-17
+
 ### Added
 
-- Skip Intro and Skip Credits can come from TheIntroDB's community
-  timestamps for episodes Pley can't find them in by itself, such as a
-  season holding one episode. It's off until turned on in Settings →
-  Metadata.
+- Skip Intro and Skip Credits can come from TheIntroDB for episodes Pley
+  can't detect them in itself. Turn it on in Settings → Metadata.
 
 ### Changed
 
-- Where titles' details and subtitles come from has a page of its own,
-  Settings → Metadata, in sections for movies and TV shows, music,
-  audiobooks, intros and credits, and subtitles.
+- Metadata and subtitle sources have a page of their own, Settings →
+  Metadata.
 
 ### Fixed
 
-- Episodes TMDB hasn't translated into the metadata language yet show
-  their English title and summary, rather than "Épisode 3" and no summary.
+- Episodes TMDB hasn't translated yet show their English title and
+  summary.
 
 ## [0.1.28] - 2026-12-16
 
@@ -1636,7 +1635,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-17...HEAD
+[0.1.29]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-13
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
