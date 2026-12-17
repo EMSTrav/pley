@@ -56,5 +56,8 @@
       "qualityProfile": "Ayarlar → İstekler bölümünden {{service}} için kalite profilini seçin",
       "rootFolder": "Ayarlar → İstekler bölümünden {{service}} için kök klasörü seçin"
     }
+  },
+  "mixes": {
+    "title": "Karışım: {{artists}}"
   }
 }

@@ -56,5 +56,8 @@
       "qualityProfile": "wähle das Qualitätsprofil von {{service}} unter Einstellungen → Anfragen",
       "rootFolder": "wähle den Stammordner von {{service}} unter Einstellungen → Anfragen"
     }
+  },
+  "mixes": {
+    "title": "{{artists}} Mix"
   }
 }

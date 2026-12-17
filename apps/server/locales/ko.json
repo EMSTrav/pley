@@ -56,5 +56,8 @@
       "qualityProfile": "설정 → 요청에서 {{service}}의 품질 프로필을 선택하세요",
       "rootFolder": "설정 → 요청에서 {{service}}의 루트 폴더를 선택하세요"
     }
+  },
+  "mixes": {
+    "title": "{{artists}} 믹스"
   }
 }

@@ -56,5 +56,8 @@
       "qualityProfile": "設定 → リクエストで{{service}}の品質プロファイルを選択してください",
       "rootFolder": "設定 → リクエストで{{service}}のルートフォルダーを選択してください"
     }
+  },
+  "mixes": {
+    "title": "{{artists}}ミックス"
   }
 }
