@@ -5328,7 +5328,7 @@ interface SystemInfo {
     tonemapping: string[];          // available tone mappers, by the setting's names: ["libplacebo", "opencl",
                                     // "zscale"] ("zscale": the CPU's, tonemap_lut, tonemapx or zimg's)
     dolby_vision: boolean;          // Dolby Vision profile 5 can be tone-mapped correctly
-    chromaprint: boolean;           // audio fingerprints find intros and credits; without, only chapters
+    chromaprint: boolean;           // audio fingerprints find intros and credits; without, only chapters and TheIntroDB
     throttling: boolean;            // FFmpeg can throttle transcodes (6.1 and newer)
     rockchip_chip_unknown: boolean; // Rockchip's MPP can't read the device tree it tells the chip by (a
                                     // container that hides it): H.264 only, no HEVC, VP9 or AV1

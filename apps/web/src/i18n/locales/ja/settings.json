@@ -49,7 +49,11 @@
       "strmProbeToggle": ".strmファイルのメディア情報を事前に取得",
       "markers": "オープニングとクレジットを検出",
       "markersHint": "バックグラウンドでエピソードの音声を比較し、「オープニングをスキップ」と「クレジットをスキップ」を表示します。IntroやCreditsという名前のチャプターは常に使われます。",
+      "introdbOn": "TheIntroDBも使います（<metadata>設定 → メタデータ</metadata>で設定）。",
+      "introdbOff": "TheIntroDBも使えます。<metadata>設定 → メタデータ</metadata>でオンにしてください。",
+      "introdbIdle": "<metadata>設定 → メタデータ</metadata>でオンにしたTheIntroDBには、これをオンにする必要があります。",
       "noChromaprint": "このFFmpegにはChromaprintがないため、オープニングとクレジットはチャプターでのみ指定できます。",
+      "noChromaprintIntroDb": "このFFmpegにはChromaprintがないため、オープニングとクレジットはチャプターとTheIntroDBでのみ指定できます。",
       "seekPreviews": "シークプレビュー",
       "seekPreviewsHint": "映画やエピソードを初めて開いたときに、シークバーの上に表示するサムネイルをバックグラウンドで作成します。",
       "wholeLibraries": "ライブラリ全体のプレビュー",
@@ -103,7 +107,7 @@
       "video": "映画とテレビ番組",
       "music": "音楽",
       "audiobooks": "オーディオブック",
-      "intros": "オープニングとクレジット"
+      "intros": "TheIntroDBによるオープニングとクレジット"
     },
     "tmdbKey": "TMDB APIキー",
     "tmdbKeyHint": "映画、コレクション、マッチの修正にはTMDBを使います。無料のキーは <a>themoviedb.org/settings/api</a> で取得できます。キーがない場合、映画はファイル名とローカルのアートワーク、またはNFOファイルの内容のままになります。",
@@ -137,11 +141,11 @@
     "languageHint": "TMDBとTheTVDB用です。TVmazeは英語です。",
     "attribution": "この製品はTMDB APIを使用していますが、TMDBによる承認または認定を受けたものではありません。テレビ番組のメタデータは <tvdb>TheTVDB</tvdb> から取得しています。TVmazeのテレビ番組データは <license>CC BY-SA</license> でライセンスされています。MusicBrainzの音楽データとOpen Libraryのオーディオブックデータはパブリックドメインです。Audnexusのオーディオブックデータとカバー、fanart.tv のアーティストの写真は、それぞれの所有者に帰属します。",
     "introdb": {
-      "label": "TheIntroDBに問い合わせる",
-      "hint": "TheIntroDBは、オープニングとクレジットの時間を集めたコミュニティのデータベースです。1話だけのシーズンなど、Pleyの検出でどちらも見つからないエピソードについて問い合わせます。リクエストに含まれるのは番組とエピソードだけで、何を見ているかは含まれません。",
-      "key": "TheIntroDB APIキー",
-      "keyHint": "任意です。読み取りにキーは不要です。キーがあると、Pleyは10秒あたり30回ではなく120回、1日あたり5,000回ではなく100,000回まで問い合わせられます。",
-      "noKey": "APIキーが設定されていません。キーがなくても読み取れますが、TheIntroDBの低い上限が適用されます。",
+      "label": "TheIntroDBを使う",
+      "hint": "Pleyが自分で指定できないエピソードに、コミュニティが登録した時間を使います。送信するのは番組とエピソードだけです。",
+      "key": "APIキー",
+      "keyHint": "任意です。1日の上限が5,000回から100,000回に上がります。",
+      "noKey": "キーが未設定のため、低い上限が適用されます。",
       "needsDetection": "<server>設定 → サーバー</server>の「オープニングとクレジットを検出」が必要です。"
     },
     "subtitles": {

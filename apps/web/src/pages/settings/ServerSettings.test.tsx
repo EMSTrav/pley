@@ -242,8 +242,12 @@ describe("ServerSettings", () => {
   });
 
   it("grays out intro detection when the transcoder's FFmpeg has no Chromaprint, and says why", async () => {
+    // A server before TheIntroDB: without Chromaprint, detection has nothing to ask.
+    const before: Partial<Settings> = { ...SETTINGS };
+    delete before.introdb;
+    delete before.introdb_api_key;
     mockApi({
-      "GET /api/settings": () => SETTINGS,
+      "GET /api/settings": () => before,
       "GET /api/system": () => ({ os: "windows", transcoder: { available: true, managed: true, encoders: ["libx264"], accels: [], chromaprint: false } }),
     });
     renderWithProviders(<ServerSettings />);
@@ -251,7 +255,43 @@ describe("ServerSettings", () => {
     // The current value stays, grayed out with the reason.
     expect(detect).toBeDisabled();
     expect(detect).toBeChecked();
-    expect(screen.getByText(/lacks Chromaprint/)).toBeInTheDocument();
+    expect(screen.getByText(/lacks Chromaprint, so only chapters can/)).toBeInTheDocument();
+  });
+
+  it("keeps intro detection usable without Chromaprint where TheIntroDB can be asked", async () => {
+    mockApi({
+      "GET /api/settings": () => ({ ...SETTINGS, introdb: true }),
+      "GET /api/system": () => ({ os: "windows", transcoder: { available: true, managed: true, encoders: ["libx264"], accels: [], chromaprint: false } }),
+    });
+    renderWithProviders(<ServerSettings />);
+    expect(await screen.findByRole("switch", { name: "Detect intros and credits" })).toBeEnabled();
+    expect(screen.getByText(/lacks Chromaprint, so only chapters and TheIntroDB can/)).toBeInTheDocument();
+  });
+
+  it("says whether intro detection asks TheIntroDB, and links to the Metadata page", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /api/settings": () => SETTINGS });
+    renderWithProviders(<ServerSettings />);
+    const detect = await screen.findByRole("switch", { name: "Detect intros and credits" });
+    expect(screen.getByText(/^Can also use TheIntroDB/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Settings → Metadata" })).toHaveAttribute("href", "/settings/metadata");
+    // Off, with TheIntroDB off too, there is nothing to say.
+    await user.click(detect);
+    expect(screen.queryByText(/TheIntroDB/)).not.toBeInTheDocument();
+  });
+
+  it("says when TheIntroDB is on but intro detection, which asks it, is off", async () => {
+    mockApi({ "GET /api/settings": () => ({ ...SETTINGS, detect_markers: false, introdb: true }) });
+    renderWithProviders(<ServerSettings />);
+    await screen.findByRole("switch", { name: "Detect intros and credits" });
+    expect(screen.getByText(/needs this turned on\.$/)).toBeInTheDocument();
+  });
+
+  it("says intro detection asks TheIntroDB when it's on", async () => {
+    mockApi({ "GET /api/settings": () => ({ ...SETTINGS, introdb: true }) });
+    renderWithProviders(<ServerSettings />);
+    await screen.findByRole("switch", { name: "Detect intros and credits" });
+    expect(screen.getByText(/^Also uses TheIntroDB/)).toBeInTheDocument();
   });
 
   it("shows when library work runs automatically, as learned, and sets hours of its own", async () => {

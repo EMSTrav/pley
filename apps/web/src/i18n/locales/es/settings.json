@@ -49,7 +49,11 @@
       "strmProbeToggle": "Precargar la información multimedia de los archivos .strm",
       "markers": "Detectar intros y créditos",
       "markersHint": "Compara el audio de los episodios en segundo plano para ofrecer Saltar intro y Saltar créditos. Los capítulos llamados Intro o Credits se usan siempre.",
+      "introdbOn": "También usa TheIntroDB, configurado en <metadata>Ajustes → Metadatos</metadata>.",
+      "introdbOff": "También puede usar TheIntroDB: actívalo en <metadata>Ajustes → Metadatos</metadata>.",
+      "introdbIdle": "TheIntroDB, activado en <metadata>Ajustes → Metadatos</metadata>, necesita que esto esté activado.",
       "noChromaprint": "Este FFmpeg no tiene Chromaprint, así que solo los capítulos pueden marcar las intros y los créditos.",
+      "noChromaprintIntroDb": "Este FFmpeg no tiene Chromaprint, así que solo los capítulos y TheIntroDB pueden marcar las intros y los créditos.",
       "seekPreviews": "Vistas previas de búsqueda",
       "seekPreviewsHint": "Crea en segundo plano las miniaturas que se muestran sobre la barra de reproducción la primera vez que se abre una película o un episodio.",
       "wholeLibraries": "Vistas previas de bibliotecas enteras",
@@ -105,7 +109,7 @@
       "video": "Películas y series",
       "music": "Música",
       "audiobooks": "Audiolibros",
-      "intros": "Intros y créditos"
+      "intros": "Intros y créditos con TheIntroDB"
     },
     "tmdbKey": "Clave de API de TMDB",
     "tmdbKeyHint": "Las películas, las colecciones y «Corregir coincidencia» usan TMDB. Clave gratuita en <a>themoviedb.org/settings/api</a>. Sin ella, las películas conservan el nombre de su archivo y sus ilustraciones locales, o lo que dicen sus archivos NFO.",
@@ -139,11 +143,11 @@
     "languageHint": "Para TMDB y TheTVDB. TVmaze está en inglés.",
     "attribution": "Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica. Metadatos de TV de <tvdb>TheTVDB</tvdb>. Los datos de TV de TVmaze tienen licencia <license>CC BY-SA</license>; los datos de música de MusicBrainz y los de audiolibros de Open Library son de dominio público; los datos y las portadas de audiolibros de Audnexus y las imágenes de artistas de fanart.tv pertenecen a sus titulares.",
     "introdb": {
-      "label": "Consultar TheIntroDB",
-      "hint": "TheIntroDB es una base de datos comunitaria de tiempos de intros y créditos. Pley la consulta para los episodios en los que su propia detección no encuentra ni uno ni otro, como una temporada de un solo episodio. Las peticiones nombran la serie y el episodio, nunca lo que ves.",
-      "key": "Clave de API de TheIntroDB",
-      "keyHint": "Opcional. Leer no necesita ninguna; con una clave, Pley puede consultar 120 veces cada 10 segundos en vez de 30, y 100 000 veces al día en vez de 5000.",
-      "noKey": "No hay ninguna clave de API. La lectura funciona sin ella, con los límites más bajos de TheIntroDB.",
+      "label": "Usar TheIntroDB",
+      "hint": "Tiempos aportados por la comunidad para los episodios que Pley no puede marcar por sí mismo. Solo se envían la serie y el episodio.",
+      "key": "Clave de API",
+      "keyHint": "Opcional. Sube el límite de 5000 a 100 000 consultas al día.",
+      "noKey": "No hay clave, así que se aplica el límite más bajo.",
       "needsDetection": "Necesita Detectar intros y créditos, en <server>Ajustes → Servidor</server>."
     },
     "subtitles": {

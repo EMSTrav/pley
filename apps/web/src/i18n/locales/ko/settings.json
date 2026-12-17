@@ -49,7 +49,11 @@
       "strmProbeToggle": ".strm 파일의 미디어 정보 미리 불러오기",
       "markers": "오프닝 및 크레딧 감지",
       "markersHint": "백그라운드에서 에피소드의 오디오를 비교해 오프닝 건너뛰기와 크레딧 건너뛰기를 제공합니다. 이름이 Intro나 Credits인 챕터는 항상 사용합니다.",
+      "introdbOn": "TheIntroDB도 사용합니다(<metadata>설정 → 메타데이터</metadata>에서 설정).",
+      "introdbOff": "TheIntroDB도 사용할 수 있습니다. <metadata>설정 → 메타데이터</metadata>에서 켜세요.",
+      "introdbIdle": "<metadata>설정 → 메타데이터</metadata>에서 켠 TheIntroDB를 쓰려면 이 항목을 켜야 합니다.",
       "noChromaprint": "이 FFmpeg에는 Chromaprint가 없으므로 챕터로만 오프닝과 크레딧을 표시할 수 있습니다.",
+      "noChromaprintIntroDb": "이 FFmpeg에는 Chromaprint가 없으므로 챕터와 TheIntroDB로만 오프닝과 크레딧을 표시할 수 있습니다.",
       "seekPreviews": "탐색 미리보기",
       "seekPreviewsHint": "영화나 에피소드를 처음 열 때 탐색 막대 위에 표시할 썸네일을 백그라운드에서 만듭니다.",
       "wholeLibraries": "라이브러리 전체 미리보기",
@@ -103,7 +107,7 @@
       "video": "영화 및 TV 프로그램",
       "music": "음악",
       "audiobooks": "오디오북",
-      "intros": "오프닝 및 크레딧"
+      "intros": "TheIntroDB로 오프닝 및 크레딧 가져오기"
     },
     "tmdbKey": "TMDB API 키",
     "tmdbKeyHint": "영화, 컬렉션, 일치 항목 수정은 TMDB를 사용합니다. 무료 키는 <a>themoviedb.org/settings/api</a>에서 받으세요. 키가 없으면 영화는 파일 이름과 로컬 아트워크 또는 NFO 파일의 정보를 그대로 씁니다.",
@@ -137,11 +141,11 @@
     "languageHint": "TMDB와 TheTVDB에 적용됩니다. TVmaze는 영어로 제공됩니다.",
     "attribution": "이 제품은 TMDB API를 사용하지만 TMDB의 보증이나 인증을 받지 않았습니다. TV 메타데이터는 <tvdb>TheTVDB</tvdb>에서 가져옵니다. TVmaze의 TV 데이터는 <license>CC BY-SA</license> 라이선스를 따르며, MusicBrainz의 음악 데이터와 Open Library의 오디오북 데이터는 퍼블릭 도메인입니다. Audnexus의 오디오북 데이터와 커버, fanart.tv의 아티스트 사진은 각 소유자에게 권리가 있습니다.",
     "introdb": {
-      "label": "TheIntroDB에 묻기",
-      "hint": "TheIntroDB는 오프닝과 크레딧 시간을 모은 커뮤니티 데이터베이스입니다. 에피소드가 하나뿐인 시즌처럼 Pley의 자체 감지로 둘 다 찾지 못한 에피소드를 묻습니다. 요청에는 프로그램과 에피소드만 담기며, 무엇을 보는지는 절대 담기지 않습니다.",
-      "key": "TheIntroDB API 키",
-      "keyHint": "선택 사항입니다. 읽기에는 키가 필요 없고, 키가 있으면 Pley가 10초에 30번 대신 120번, 하루에 5,000번 대신 100,000번까지 물을 수 있습니다.",
-      "noKey": "API 키가 설정되지 않았습니다. 키 없이도 읽을 수 있지만 TheIntroDB의 낮은 한도가 적용됩니다.",
+      "label": "TheIntroDB 사용",
+      "hint": "Pley가 직접 표시하지 못하는 에피소드에 커뮤니티가 등록한 시간을 씁니다. 프로그램과 에피소드 정보만 보냅니다.",
+      "key": "API 키",
+      "keyHint": "선택 사항입니다. 하루 한도를 5,000번에서 100,000번으로 올립니다.",
+      "noKey": "키가 설정되지 않아 낮은 한도가 적용됩니다.",
       "needsDetection": "<server>설정 → 서버</server>의 오프닝 및 크레딧 감지가 필요합니다."
     },
     "subtitles": {

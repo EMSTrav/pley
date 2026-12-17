@@ -49,7 +49,11 @@
       "strmProbeToggle": "預先載入 .strm 檔案的媒體資訊",
       "markers": "偵測片頭和片尾",
       "markersHint": "在背景比較各集的音訊，以提供「跳過片頭」和「跳過片尾」。名為 Intro 或 Credits 的章節始終使用。",
+      "introdbOn": "也會使用 TheIntroDB（在 <metadata>設定 → 中介資料</metadata> 中設定）。",
+      "introdbOff": "還可以使用 TheIntroDB：請在 <metadata>設定 → 中介資料</metadata> 中開啟。",
+      "introdbIdle": "已在 <metadata>設定 → 中介資料</metadata> 中開啟的 TheIntroDB 需要開啟此項。",
       "noChromaprint": "此 FFmpeg 缺少 Chromaprint，因此只有章節可以標記片頭和片尾。",
+      "noChromaprintIntroDb": "此 FFmpeg 缺少 Chromaprint，因此只有章節和 TheIntroDB 可以標記片頭和片尾。",
       "seekPreviews": "拖曳預覽",
       "seekPreviewsHint": "首次開啟電影或單集時，在背景產生進度條上方顯示的縮圖。",
       "wholeLibraries": "為整個媒體庫產生預覽",
@@ -103,7 +107,7 @@
       "video": "電影與影集",
       "music": "音樂",
       "audiobooks": "有聲書",
-      "intros": "片頭和片尾"
+      "intros": "透過 TheIntroDB 取得片頭和片尾"
     },
     "tmdbKey": "TMDB API 金鑰",
     "tmdbKeyHint": "電影、合集和「修正比對」使用 TMDB。可在 <a>themoviedb.org/settings/api</a> 免費取得金鑰。沒有金鑰時，電影會保留檔名和本機封面，或使用其 NFO 檔案中的資訊。",
@@ -137,11 +141,11 @@
     "languageHint": "適用於 TMDB 和 TheTVDB。TVmaze 僅提供英文。",
     "attribution": "本產品使用 TMDB API，但未獲得 TMDB 的認可或認證。影集中介資料來自 <tvdb>TheTVDB</tvdb>。TVmaze 的影集資料採用 <license>CC BY-SA</license> 許可；MusicBrainz 的音樂資料和 Open Library 的有聲書資料屬於公有領域；Audnexus 的有聲書資料和封面以及 fanart.tv 的藝人圖片歸其所有者所有。",
     "introdb": {
-      "label": "向 TheIntroDB 查詢",
-      "hint": "TheIntroDB 是社群維護的片頭與片尾時間資料庫。Pley 自己找不到片頭或片尾的集數（例如只有一集的季度）會向它查詢。請求只包含影集與集數，不包含你看了什麼。",
-      "key": "TheIntroDB API 金鑰",
-      "keyHint": "選填。讀取不需要金鑰；填寫後 Pley 每 10 秒可查詢 120 次（而非 30 次），每天 100,000 次（而非 5,000 次）。",
-      "noKey": "未設定 API 金鑰。沒有金鑰也能讀取，但適用 TheIntroDB 較低的限額。",
+      "label": "使用 TheIntroDB",
+      "hint": "社群提供的時間點，用於 Pley 無法自行標記的集數。只會傳送節目和單集資訊。",
+      "key": "API 金鑰",
+      "keyHint": "選填。把每天的查詢上限從 5,000 次提高到 100,000 次。",
+      "noKey": "未設定金鑰，適用較低的上限。",
       "needsDetection": "需要開啟 <server>設定 → 伺服器</server> 中的「偵測片頭和片尾」。"
     },
     "subtitles": {

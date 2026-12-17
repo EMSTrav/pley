@@ -49,7 +49,11 @@
       "strmProbeToggle": "Medieninfos aus .strm-Dateien vorab laden",
       "markers": "Intros und Abspann erkennen",
       "markersHint": "Vergleicht im Hintergrund den Ton der Folgen, um „Intro überspringen“ und „Abspann überspringen“ anzubieten. Kapitel namens „Intro“ oder „Credits“ werden immer genutzt.",
+      "introdbOn": "Verwendet auch TheIntroDB, eingestellt unter <metadata>Einstellungen → Metadaten</metadata>.",
+      "introdbOff": "Kann auch TheIntroDB verwenden: unter <metadata>Einstellungen → Metadaten</metadata> einschalten.",
+      "introdbIdle": "TheIntroDB, eingeschaltet unter <metadata>Einstellungen → Metadaten</metadata>, braucht dies eingeschaltet.",
       "noChromaprint": "Diesem FFmpeg fehlt Chromaprint, daher können nur Kapitel Intros und Abspann markieren.",
+      "noChromaprintIntroDb": "Diesem FFmpeg fehlt Chromaprint, daher können nur Kapitel und TheIntroDB Intros und Abspann markieren.",
       "seekPreviews": "Spulvorschau",
       "seekPreviewsHint": "Erstellt die Vorschaubilder über der Zeitleiste im Hintergrund, wenn ein Film oder eine Folge zum ersten Mal geöffnet wird.",
       "wholeLibraries": "Vorschauen für ganze Mediatheken",
@@ -104,7 +108,7 @@
       "video": "Filme und Serien",
       "music": "Musik",
       "audiobooks": "Hörbücher",
-      "intros": "Intros und Abspann"
+      "intros": "Intros und Abspann über TheIntroDB"
     },
     "tmdbKey": "TMDB-API-Schlüssel",
     "tmdbKeyHint": "Filme, Sammlungen und „Zuordnung korrigieren“ nutzen TMDB. Einen kostenlosen Schlüssel bekommst du unter <a>themoviedb.org/settings/api</a>. Ohne Schlüssel behalten Filme ihre Dateinamen und ihr lokales Bildmaterial oder das, was in ihren NFO-Dateien steht.",
@@ -138,11 +142,11 @@
     "languageHint": "Für TMDB und TheTVDB. TVmaze ist auf Englisch.",
     "attribution": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert. TV-Metadaten von <tvdb>TheTVDB</tvdb>. TV-Daten von TVmaze stehen unter der Lizenz <license>CC BY-SA</license>; Musikdaten von MusicBrainz und Hörbuchdaten von Open Library sind gemeinfrei; Hörbuchdaten und Cover von Audnexus sowie Künstlerbilder von fanart.tv gehören ihren Eigentümern.",
     "introdb": {
-      "label": "TheIntroDB fragen",
-      "hint": "TheIntroDB ist eine Community-Datenbank mit Zeiten von Intros und Abspann. Pley fragt sie nach Folgen, in denen die eigene Erkennung keins von beiden findet, etwa in einer Staffel mit nur einer Folge. Anfragen nennen die Serie und die Folge, nie, was du ansiehst.",
-      "key": "TheIntroDB-API-Schlüssel",
-      "keyHint": "Optional. Zum Lesen braucht es keinen; mit einem Schlüssel darf Pley 120-mal in 10 Sekunden fragen statt 30-mal, und 100.000-mal am Tag statt 5.000-mal.",
-      "noKey": "Kein API-Schlüssel festgelegt. Lesen klappt auch ohne, mit den niedrigeren Grenzen von TheIntroDB.",
+      "label": "TheIntroDB verwenden",
+      "hint": "Von der Community eingetragene Zeiten für Folgen, die Pley nicht selbst markieren kann. Gesendet werden nur Serie und Folge.",
+      "key": "API-Schlüssel",
+      "keyHint": "Optional. Hebt die Grenze von 5.000 auf 100.000 Abfragen am Tag.",
+      "noKey": "Kein Schlüssel festgelegt, daher gilt die niedrigere Grenze.",
       "needsDetection": "Braucht „Intros und Abspann erkennen“ unter <server>Einstellungen → Server</server>."
     },
     "subtitles": {

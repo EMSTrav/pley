@@ -117,13 +117,30 @@ export function ServerSettings() {
                 <Toggle checked={form.watch_libraries} onChange={(v) => set("watch_libraries", v)} label={t("server.scanning.watchToggle")} />
               </Row>
               <Row label={t("server.scanning.markers")} hint={t("server.scanning.markersHint")}>
+                {/* Without Chromaprint the switch still matters where TheIntroDB can be asked: detection is what asks it. */}
                 <Toggle
                   checked={form.detect_markers}
-                  disabled={noChromaprint}
+                  disabled={noChromaprint && form.introdb === undefined}
                   onChange={(v) => set("detect_markers", v)}
                   label={t("server.scanning.markers")}
                 />
-                {noChromaprint ? <Note>{t("server.scanning.noChromaprint")}</Note> : null}
+                {noChromaprint ? (
+                  <Note>{t(form.introdb ? "server.scanning.noChromaprintIntroDb" : "server.scanning.noChromaprint")}</Note>
+                ) : form.introdb !== undefined && (form.detect_markers || form.introdb) ? (
+                  <Note notice={!form.detect_markers}>
+                    <Trans
+                      t={t}
+                      i18nKey={
+                        !form.detect_markers
+                          ? "server.scanning.introdbIdle"
+                          : form.introdb
+                            ? "server.scanning.introdbOn"
+                            : "server.scanning.introdbOff"
+                      }
+                      components={{ metadata: <RouterLink to="/settings/metadata" className="text-accent hover:underline" /> }}
+                    />
+                  </Note>
+                ) : null}
               </Row>
               <Row label={t("server.scanning.seekPreviews")} hint={t("server.scanning.seekPreviewsHint")}>
                 <Toggle checked={form.seek_previews} onChange={(v) => set("seek_previews", v)} label={t("server.scanning.seekPreviews")} />
