@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Search puts the group with the title you typed first, before titles found
+  by their summary.
+
 ## [0.1.28] - 2026-12-12
 
 ### Added

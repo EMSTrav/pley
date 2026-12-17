@@ -21,6 +21,8 @@ describes how they are made.
 
 - Backups are about an eighth smaller: they leave out search's indexes,
   which Pley makes again the first time it opens a restored backup.
+- Search puts the group with the title you typed first, before titles
+  found by their summary.
 
 ### Fixed
 
