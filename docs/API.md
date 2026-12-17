@@ -2015,7 +2015,7 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
 |---|---|---|---|
 | GET | `/api/hubs/home` | `library` | `{ hubs: Hub[] }` |
 | DELETE | `/api/continue-watching/{id}` | `play` | `204`: takes a title out of the user's Continue Watching |
-| GET | `/api/search?q=&limit=` | `library` | `{ items: ItemSummary[], people: PersonSummary[], channels: LiveChannel[] }`: `items`, `people` and `channels` each up to `limit` (default 40, 1 to 200): titles, people, and Live TV channels by name, number or what's on, for those Live TV is open to. The apps ask for 200 |
+| GET | `/api/search?q=&limit=` | `library` | `{ items: ItemSummary[], people: PersonSummary[], channels: LiveChannel[] }`: `items`, `people` and `channels` each up to `limit` (default 40, 1 to 200): titles (by their name, or by their tagline and summary), people, and Live TV channels by name, number or what's on, for those Live TV is open to. The apps ask for 200 |
 
 - **Home** hubs, empty ones left out: `continue_watching` (in progress and
   next up), then `continue_listening` (audiobooks part way through; for
@@ -2029,7 +2029,13 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   and punctuation aside; a title's sort title counts, so "office" is the
   whole of "The Office"), then names that begin with it, then a word of the
   name onwards, then the rest. Items have words in their title or original
-  title starting with each word of `q`; a year ending `q` ("alien 1979")
+  title starting with each word of `q`, written as the full-text indexes
+  keep words: the accents of Latin letters aside ("amelie" finds
+  "Amélie"), but not those of other letters, which the indexes keep
+  ("чёрный", "αθήνα", "ゴジラ"; Korean syllables stay whole), and letters
+  written two ways either way ("coeur" and "cœur", "strasse" and "Straße",
+  "kadin" and "kadın"; œ, æ, ß, ł, ø, đ and ı), as compatibility forms
+  ("spec" finds "ＳＰＥＣ"); a year ending `q` ("alien 1979")
   keeps the titles of that year (or one either side), unless none has the
   other words, when it is a word of the title ("blade runner 2049"). When
   more match than `limit`, the closest are kept, movies, shows, artists and
@@ -2037,6 +2043,38 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   equals, and they come by kind: movies, shows, seasons, episodes, artists,
   albums, tracks, audiobooks. An audiobook's parts are never found: they
   are its files, and one of a book in one file has the book's title.
+  In the room those leave under `limit`, `items` also has the movies and
+  shows whose tagline, summary and title have each word of `q` between
+  them ("matrix neo"), whole or as its plural or singular ("keeper" finds
+  "keepers") unless that is another word, in far more summaries ("news"
+  doesn't find "new"), never by its beginning: a word no summary has whole
+  is taken as half typed, and finds none ("lighth"). First come those with
+  the words side by side (a common word at either end aside) or in their title
+  with the rest side by side in the summary, then titles found only by
+  reading a word of `q` as another ("heist" read as "hoist": a word whole
+  in a summary was meant as typed), each group by kind. Summaries with the
+  words apart come only when nothing else is found. Among them, those
+  with the most of the words in their title come first, then the best
+  rated; a rating on fewer than 10 votes (TMDB's count) counts as middling,
+  as no rating does, and one from TVmaze or an NFO file as it is. A year
+  ending `q` narrows them when it narrows the titles, and is a word when it
+  is one of the titles'; when no title has the words either way, it
+  narrows them, or else is a word. They are only looked for when `q` has a
+  word that tells summaries apart: of four letters or more (three, once
+  there are 20 summaries), or two in Chinese, Japanese or Korean, not a
+  number, and in no more than one summary in a hundred (or 100, whichever
+  is more), nor in half of them, counted over every library whoever asks.
+  A common word alone ("love", "family") finds none, and common words
+  together are looked for only when as few summaries have them all.
+  Episodes' summaries aren't searched. In Chinese, Japanese and Korean, a
+  word is found where a run of letters begins, as the summaries' index
+  keeps such a run whole, and a word in other letters beside one by its
+  beginning ("CIA" in "CIA는"). A summary written in compatibility forms
+  ("第２次") is found by a search written so. The apps that group `items`
+  by kind put the groups in the order of their first title, so the group
+  with the title typed comes first. The Plex- and Jellyfin-compatible
+  searches find them too, narrowed to the kinds and libraries they ask for
+  before `limit` is applied.
   People have words starting with each word of `q`, the most credited
   first among equals. Channels match by name (its words in any order: "f1
   sports" finds "UK| SPORTS F1"; a quality such as "hd" that no channel

@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Search puts the row with the title you typed first, before titles found
+  by their summary.
+
 ## [0.1.25] - 2026-12-17
 
 ### Changed

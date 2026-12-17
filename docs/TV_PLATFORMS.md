@@ -430,7 +430,11 @@ also what waits for them, in red while some failed.
   TV's keyboard), Mark as added by hand, Delete, Try again, Request
   again. Approve is plain: the settings' profile and folder, the seasons
   asked.
-- **Search:** under the libraries' results, Discover for a profile that
+- **Search:** the libraries' results come in a row per kind (Movies,
+  Shows, Episodes…), in the order the server first lists each, so the row
+  with the title typed leads those found by their summary; then Live TV
+  and People. `packages/tv/test/fixtures/search-groups.json` pins that
+  order for both Samsung apps. Under them, Discover for a profile that
   may ask: up to 20 movies and shows the libraries lack, read from at
   most 3 of TMDB's pages, asked beside the libraries so they never wait
   for it. A title opens its page, where it is requested. See all opens
@@ -957,8 +961,9 @@ and the side panels; library pages (the chips and panels, the filters by
 resolution and dynamic range among them, the grid with the A to Z jump,
 Recommended, and Collections grouped by category with the Category chip,
 as [Collections](#collections) describes) and the Libraries page;
-search (the field and the TV's keyboard, results in rows, each with all
-the server finds, up to 200, Live TV's channels in a row before People
+search (the field and the TV's keyboard, results in rows in the order
+the server first lists each kind, each with all the server finds, up to
+200, Live TV's channels in a row before People
 that play the one chosen, recent searches); people's pages (the photo, the name and a row per role); the
 rail's Collections, a collection's page with Play and Shuffle, and the
 merged page of a Home row of several libraries' collections; the

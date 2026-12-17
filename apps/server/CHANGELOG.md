@@ -9,6 +9,26 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Search also finds movies and shows by the words of their tagline and
+  summary, after the titles you typed.
+- Search finds words however their letters are written: "coeur" finds
+  "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
+  "ＳＰＥＣ".
+
+### Changed
+
+- Backups are about an eighth smaller: they leave out search's indexes,
+  which Pley makes again the first time it opens a restored backup.
+- Search puts the group with the title you typed first, before titles
+  found by their summary.
+
+### Fixed
+
+- Search finds Korean, Japanese, Greek and Russian titles typed as they
+  are written, whole or in part ("기생" finds "기생충").
+
 ## [0.1.29] - 2026-12-17
 
 ### Added
