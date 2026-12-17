@@ -94,58 +94,6 @@ describe("ServerSettings", () => {
     await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ country: "NZ" }));
   });
 
-  it("turns reading NFO files off", async () => {
-    const user = userEvent.setup();
-    const requests = mockApi({
-      "GET /api/settings": () => ({ ...SETTINGS, read_nfo: true }),
-      "GET /api/system": () => ({}),
-      "PUT /api/settings": (req) => ({ ...SETTINGS, read_nfo: true, ...(req.body as Partial<Settings>) }),
-    });
-    renderWithProviders(<ServerSettings />);
-    const toggle = await screen.findByRole("switch", { name: "Read NFO files" });
-    expect(toggle).toBeChecked();
-
-    await user.click(toggle);
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ read_nfo: false }));
-    expect(screen.getByRole("switch", { name: "Read NFO files" })).not.toBeChecked();
-  });
-
-  it("saves a fanart.tv key for artists' pictures and tests it as typed, on a server that has it", async () => {
-    const user = userEvent.setup();
-    const requests = mockApi({
-      "GET /api/settings": () => SETTINGS,
-      "GET /api/system": () => ({}),
-      "POST /api/settings/test": (): ServiceTestResult => ({ ok: true, message: "fanart.tv accepted the key.", refused: false, ms: 80 }),
-      "PUT /api/settings": (req) => ({ ...SETTINGS, ...(req.body as Partial<Settings>) }),
-    });
-    renderWithProviders(<ServerSettings />);
-    const key = await screen.findByLabelText("fanart.tv API key");
-    await user.type(key, "my-key");
-    await user.click(screen.getByRole("button", { name: "Test the fanart.tv key" }));
-    expect(await screen.findByText("fanart.tv accepted the key.")).toBeInTheDocument();
-    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ service: "fanart", api_key: "my-key" });
-
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ fanart_api_key: "my-key" }));
-  });
-
-  it("has no fanart.tv key on a server before artists' pictures", async () => {
-    const before: Partial<Settings> = { ...SETTINGS };
-    delete before.fanart_api_key;
-    mockApi({ "GET /api/settings": () => before, "GET /api/system": () => ({}) });
-    renderWithProviders(<ServerSettings />);
-    expect(await screen.findByLabelText("Server name")).toHaveValue("Den");
-    expect(screen.queryByLabelText("fanart.tv API key")).not.toBeInTheDocument();
-  });
-
-  it("has no NFO switch for a server that doesn't read NFO files", async () => {
-    mockApi({ "GET /api/settings": () => SETTINGS, "GET /api/system": () => ({}) });
-    renderWithProviders(<ServerSettings />);
-    expect(await screen.findByLabelText("Server name")).toHaveValue("Den");
-    expect(screen.queryByRole("switch", { name: "Read NFO files" })).not.toBeInTheDocument();
-  });
-
   it("turns .strm files on, and has no switch for a server before them", async () => {
     const user = userEvent.setup();
     const requests = mockApi({
@@ -357,45 +305,21 @@ describe("ServerSettings", () => {
     expect(screen.getByText("Needs Detect intros and credits, or Previews for whole libraries.")).toBeInTheDocument();
   });
 
-  it("sets up subtitle search, sending the password only when it changes", async () => {
-    const user = userEvent.setup();
-    const requests = mockApi({
-      "GET /api/settings": () => ({ ...SETTINGS, opensubtitles_api_key: "key", opensubtitles_username: "ana", opensubtitles_password_set: true }),
-      "GET /api/system": () => ({}),
-      "PUT /api/settings": (req) => ({ ...SETTINGS, ...(req.body as Partial<Settings>), opensubtitles_password: undefined, opensubtitles_password_set: true }),
-      "POST /api/settings/test": (): ServiceTestResult => ({ ok: true, message: "OpenSubtitles accepted the key and signed the account in.", refused: false, ms: 240 }),
-    });
-    renderWithProviders(<ServerSettings />);
-    const password = await screen.findByLabelText("OpenSubtitles password");
-    expect(password).toHaveValue("");
-    expect(password).toHaveAttribute("placeholder", "Saved");
-    expect(screen.getByLabelText("OpenSubtitles username")).toHaveValue("ana");
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-
-    // The saved password is tested when none is typed.
-    await user.click(screen.getByRole("button", { name: "Test OpenSubtitles" }));
-    expect(await screen.findByText("OpenSubtitles accepted the key and signed the account in.")).toBeInTheDocument();
-    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ service: "opensubtitles", api_key: "key", username: "ana" });
-
-    await user.type(password, "s3cret");
-    await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Settings saved")).toBeInTheDocument();
-    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ opensubtitles_password: "s3cret" }));
-    expect(screen.getByLabelText("OpenSubtitles password")).toHaveValue("");
-
-    // Another account: its password is asked for again.
-    const username = screen.getByLabelText("OpenSubtitles username");
-    await user.clear(username);
-    await user.type(username, "bo");
-    expect(screen.getByLabelText("OpenSubtitles password")).toHaveAttribute("placeholder", "Password");
-  });
-
   it("leaves the transcoder to its own page", async () => {
     mockApi({ "GET /api/settings": () => SETTINGS, "GET /api/system": () => ({}) });
     renderWithProviders(<ServerSettings />);
     expect(await screen.findByLabelText("Server name")).toBeInTheDocument();
     expect(screen.queryByLabelText("Hardware acceleration")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Throttle transcodes" })).not.toBeInTheDocument();
+  });
+
+  it("leaves metadata to its own page", async () => {
+    mockApi({ "GET /api/settings": () => SETTINGS, "GET /api/system": () => ({}) });
+    renderWithProviders(<ServerSettings />);
+    expect(await screen.findByLabelText("Server name")).toBeInTheDocument();
+    expect(screen.queryByLabelText("TMDB API key")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Music metadata from MusicBrainz" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("OpenSubtitles API key")).not.toBeInTheDocument();
   });
 });
 

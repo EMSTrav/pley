@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- When TMDB refuses the server's key, the message points to Settings →
+  Metadata on the web.
+
 ### Fixed
 
 - Skip Intro and Skip Credits go as soon as they're pressed, and the time no

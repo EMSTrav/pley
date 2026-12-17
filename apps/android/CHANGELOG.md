@@ -8,6 +8,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- When TMDB refuses the server's key, the message points to Settings →
+  Metadata on the web.
+
 ## [0.1.28] - 2026-12-12
 
 ### Added

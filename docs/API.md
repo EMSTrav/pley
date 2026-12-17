@@ -1910,7 +1910,7 @@ user's watch state and their access are unchanged.
   applying and `nfo_fields` is empty, until Fix Match is undone or the
   file names that entry.
 - **Audiobooks' `matches` and `match`** need Open Library and Audnexus on
-  (Settings → Server; else `400`). `matches` searches Open Library by
+  (Settings → Metadata; else `400`). `matches` searches Open Library by
   `title` (the book's own when left out) and `author` (with its own title,
   the book's first writer when `author` is left out; empty asks for no
   writer), with the book's own recording first when it
@@ -2007,7 +2007,7 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
 | `404` | a title the user can't see |
 | `409` | the title has 1000 added tracks |
 | `429` | adding a result when the day's OpenSubtitles downloads are used up (with OpenSubtitles' words: when the quota renews) |
-| `503` | search or adding a result. `{ code: "unavailable", message, setup: false }` when the server has no OpenSubtitles API key: clients say "Subtitle search isn't set up on this server" (and point administrators to Settings → Server). `setup: true` when OpenSubtitles rejects the key or account, or can't be reached |
+| `503` | search or adding a result. `{ code: "unavailable", message, setup: false }` when the server has no OpenSubtitles API key: clients say "Subtitle search isn't set up on this server" (and point administrators to Settings → Metadata). `setup: true` when OpenSubtitles rejects the key or account, or can't be reached |
 
 ## Home & search
 
@@ -3511,7 +3511,7 @@ An app's token without the route's scope is refused before all of it
 | Status | `code` | When |
 |---|---|---|
 | `503` | `unavailable` (`setup: false`) | requests are off |
-| `503` | `tmdb_key` (`setup: true`, `retry: false`) | TMDB refuses the server's key: an administrator fixes it in Settings → Server, trying again won't help |
+| `503` | `tmdb_key` (`setup: true`, `retry: false`) | TMDB refuses the server's key: an administrator fixes it in Settings → Metadata, trying again won't help |
 | `503` | `tmdb_down` (`setup: true`) | TMDB isn't answering: try again |
 | `403` | `no_access` | the account may not ask |
 | `403` | `forbidden` | a managers' route, for anyone else |
