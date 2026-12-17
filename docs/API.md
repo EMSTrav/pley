@@ -3258,21 +3258,25 @@ Markers come from four sources, in the order they are asked:
    (*Fan Club Credits*, *Dubbing Credits*) are part of them.
 2. **TheIntroDB** (`source: "introdb"`), a community database of intro and
    credits times (<https://theintrodb.org>), asked by the show's TVDB, TMDB
-   or IMDb id and the episode's numbers (`introdb`, off until an administrator turns it on; a show
-   without such an id isn't asked). It finds what the chapters don't name,
-   which a season holding one episode or a show whose intro changes every
-   week needs, and it is asked before any fingerprint work: a season it
-   answers for is never fingerprinted. Its times are the episode's rather
-   than the file's, so a different cut's may be a little off, and a segment
-   too short for what it says, or outside the file, is dropped. Credits it
-   gives without an end run to the end of the file. One request a file, and
-   the answer is kept for 30 days (`introdb_lookups`), so analyzing a
-   season again asks nothing; offline, or while TheIntroDB says to wait,
-   the episodes keep what the chapters and the fingerprints find.
-   `introdb_api_key` is optional: reading needs no key, and one raises what
-   may be asked from 30 requests in 10 seconds and 5,000 a day to 120 and
-   100,000, which a large library's first scan needs. A key added while
-   requests wait out a limit starts over at the higher one.
+   or IMDb id and the episode's numbers (`introdb`, off until an
+   administrator turns it on; a show without such an id isn't asked). It
+   finds what the chapters don't name, which a season holding one episode or
+   a show whose intro changes every week needs, and it is asked before any
+   fingerprint work: a season it answers for is never fingerprinted. Its
+   times are the episode's rather than the file's, so a different cut's may
+   be a little off, and a segment too short for what it says, or outside the
+   file, is dropped. Credits it gives without an end run to the end of the
+   file. One request a file, and the answer is kept for 30 days
+   (`introdb_lookups`), so analyzing a season again asks nothing; offline,
+   or while TheIntroDB says to wait, the episodes keep what the chapters and
+   the fingerprints find, and are analyzed again after a later scan. Turning
+   `introdb` on looks at every library again, so episodes analyzed without
+   it are asked too. A `429` holds requests back for its `Retry-After` or
+   `X-RateLimit-Reset`, and until `X-UsageLimit-Reset` only once the day's
+   lookups are used up. `introdb_api_key` is optional: reading needs no key,
+   and one raises what may be asked from 30 requests in 10 seconds and 5,000
+   a day to 120 and 100,000, which a large library's first scan needs. A key
+   added while requests wait out a limit starts over at the higher one.
 3. **Audio fingerprints** of episodes (`source: "fingerprint"`), for what
    neither answered, from Chromaprint fingerprints of the first half (at
    most 10 minutes) and the last 35 % (at most 8 minutes) of each episode.

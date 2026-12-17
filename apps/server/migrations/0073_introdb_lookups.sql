@@ -14,3 +14,8 @@ CREATE TABLE introdb_lookups (
     -- NULL: the credits run to the end of the file.
     credits_end_ms   INTEGER
 );
+
+-- Whether TheIntroDB has nothing more to give a file: asked, not needed, or
+-- nothing to ask it with. 0 for files analyzed before, or while it was off or
+-- couldn't be reached, which are analyzed again once it can be asked.
+ALTER TABLE marker_analysis ADD COLUMN introdb INTEGER NOT NULL DEFAULT 0;

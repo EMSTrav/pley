@@ -70,7 +70,7 @@ use crate::util::now;
 use matcher::{MatchParams, consensus, shared_run};
 
 /// Bump when detection improves so every file is analyzed again.
-pub const ALGORITHM_VERSION: i64 = 4;
+pub const ALGORITHM_VERSION: i64 = 3;
 /// How long TheIntroDB's answer for a file is used before it is asked again:
 /// its timestamps are the episode's, which don't change with the file.
 const INTRODB_TTL_SECS: i64 = 30 * 24 * 60 * 60;
@@ -234,6 +234,10 @@ struct EpisodeFile {
     subtitles: Option<CuesSource>,
     /// What TheIntroDB knows the episode as; nothing without an id.
     address: Address,
+    /// Whether TheIntroDB has nothing more to give the file: asked, not
+    /// needed (chapters gave both markers), or nothing to ask it with. A file
+    /// it still owes is analyzed again once it can be asked.
+    introdb_done: bool,
     current: bool,
 }
 
@@ -261,20 +265,21 @@ struct EpisodeFileRow {
     season_number: Option<i64>,
     #[sqlx(default)]
     episode_number: Option<i64>,
+    /// [`EpisodeFile::introdb_done`] as last recorded.
+    #[sqlx(default)]
+    introdb_done: Option<bool>,
 }
 
 impl EpisodeFileRow {
-    fn into_file(self, chromaprint: bool) -> Option<EpisodeFile> {
+    /// `introdb`: whether TheIntroDB can be asked now, which makes a file it
+    /// still owes not current.
+    fn into_file(self, chromaprint: bool, introdb: bool) -> Option<EpisodeFile> {
         // A `.strm` file's media is read only to play it ([`crate::strm`]).
         if crate::library::walk::is_strm(std::path::Path::new(&self.path)) {
             return None;
         }
         let duration_ms = self.duration_ms.filter(|d| *d > 0)?;
         let info: Option<MediaInfo> = self.media_info.as_deref().and_then(|j| serde_json::from_str(j).ok());
-        let current = self.version.is_some_and(|v| v >= ALGORITHM_VERSION)
-            && self.analyzed_size == Some(self.size)
-            && self.analyzed_mtime == Some(self.mtime)
-            && (self.fingerprinted == Some(true) || !chromaprint);
         let subtitles = dialogue_subtitles(info.as_ref().map_or(&[][..], |i| &i.streams));
         let address = Address {
             tvdb_id: self.show_tvdb_id,
@@ -283,6 +288,12 @@ impl EpisodeFileRow {
             season: self.season_number,
             episode: self.episode_number,
         };
+        let introdb_owed = introdb && self.introdb_done != Some(true) && !address.is_empty();
+        let current = self.version.is_some_and(|v| v >= ALGORITHM_VERSION)
+            && self.analyzed_size == Some(self.size)
+            && self.analyzed_mtime == Some(self.mtime)
+            && (self.fingerprinted == Some(true) || !chromaprint)
+            && !introdb_owed;
         Some(EpisodeFile {
             file_id: self.file_id,
             path: self.path,
@@ -292,6 +303,7 @@ impl EpisodeFileRow {
             audio_index: info.as_ref().and_then(|i| i.default_audio()).map(|a| a.index),
             chapters: info.map(|i| i.chapters).unwrap_or_default(),
             subtitles,
+            introdb_done: address.is_empty(),
             address,
             current,
         })
@@ -321,7 +333,7 @@ fn dialogue_subtitles(streams: &[MediaStream]) -> Option<CuesSource> {
 
 const EPISODE_FILES: &str = "SELECT f.id AS file_id, f.path, f.size, f.mtime, f.duration_ms,
         f.media_info, a.version, a.size AS analyzed_size, a.mtime AS analyzed_mtime, a.fingerprinted,
-        sh.tvdb_id AS show_tvdb_id, sh.tmdb_id AS show_tmdb_id, sh.imdb_id AS show_imdb_id,
+        a.introdb AS introdb_done, sh.tvdb_id AS show_tvdb_id, sh.tmdb_id AS show_tmdb_id, sh.imdb_id AS show_imdb_id,
         s.idx AS season_number, e.idx AS episode_number
      FROM items e JOIN media_files f ON f.item_id = e.id
      LEFT JOIN items s ON s.id = e.parent_id
@@ -340,16 +352,19 @@ struct KeptAnswer {
 }
 
 impl KeptAnswer {
-    /// The answer it holds, if it has one.
-    fn answer(&self) -> Option<Answer> {
-        if self.status != "found" {
-            return None;
+    /// What was answered, as a lookup.
+    fn lookup(&self) -> Lookup {
+        match self.status.as_str() {
+            "found" => {
+                let answer = Answer {
+                    intro: self.intro_start_ms.map(|start_ms| Segment { start_ms, end_ms: self.intro_end_ms }),
+                    credits: self.credits_start_ms.map(|start_ms| Segment { start_ms, end_ms: self.credits_end_ms }),
+                };
+                if answer.is_empty() { Lookup::None } else { Lookup::Found(answer) }
+            }
+            "unknown" => Lookup::Unknown,
+            _ => Lookup::None,
         }
-        let answer = Answer {
-            intro: self.intro_start_ms.map(|start_ms| Segment { start_ms, end_ms: self.intro_end_ms }),
-            credits: self.credits_start_ms.map(|start_ms| Segment { start_ms, end_ms: self.credits_end_ms }),
-        };
-        (!answer.is_empty()).then_some(answer)
     }
 }
 
@@ -530,7 +545,9 @@ impl MarkerService {
         self.queue.lock().iter().filter(|job| matches!(job, Job::Season { .. })).count()
     }
 
-    async fn enqueue_all(&self) {
+    /// Look at every movie and show library for what isn't analyzed, or
+    /// still waits for TheIntroDB.
+    pub async fn enqueue_all(&self) {
         let libraries: Vec<i64> = sqlx::query_scalar("SELECT id FROM libraries WHERE kind IN ('shows', 'movies')")
             .fetch_all(&self.db.read)
             .await
@@ -637,14 +654,18 @@ impl MarkerService {
                     "SELECT DISTINCT e.parent_id FROM items e
                      JOIN media_files f ON f.item_id = e.id
                      LEFT JOIN marker_analysis a ON a.file_id = f.id
+                     LEFT JOIN items sh ON sh.id = e.grandparent_id
                      WHERE e.library_id = ? AND e.kind = 'episode' AND e.parent_id IS NOT NULL AND f.duration_ms > 0
                        AND f.link_size IS NULL
                        AND (a.file_id IS NULL OR a.version < ? OR a.size != f.size OR a.mtime != f.mtime
-                            OR (a.fingerprinted = 0 AND ?))",
+                            OR (a.fingerprinted = 0 AND ?)
+                            OR (a.introdb = 0 AND ?
+                                AND (sh.tvdb_id > 0 OR sh.tmdb_id > 0 OR sh.imdb_id LIKE 'tt%')))",
                 )
                 .bind(library_id)
                 .bind(ALGORITHM_VERSION)
                 .bind(chromaprint)
+                .bind(self.introdb_ready())
                 .fetch_all(&self.db.read)
                 .await?;
                 for id in seasons {
@@ -684,7 +705,7 @@ impl MarkerService {
         .await?;
         let found: Vec<(EpisodeFile, Vec<Found>)> = rows
             .into_iter()
-            .filter_map(|r| r.into_file(false))
+            .filter_map(|r| r.into_file(false, false))
             .map(|f| {
                 let markers = chapter_markers(&f.chapters, f.duration_ms);
                 (f, markers)
@@ -785,22 +806,45 @@ impl MarkerService {
         Ok(())
     }
 
+    /// Whether TheIntroDB is asked now: turned on, reachable in this build,
+    /// and not asking Pley to wait.
+    fn introdb_ready(&self) -> bool {
+        self.settings.get().introdb && self.introdb.asks() && !self.introdb.paused()
+    }
+
     /// Ask TheIntroDB for what the season's chapters left it without (see
     /// [`crate::introdb`]), before any fingerprint work: one request an
     /// episode at most, and none for an episode whose answer is still kept.
+    /// Once it can't be asked (offline, asked to wait, shutting down), the
+    /// rest of the season isn't asked either: those files stay owed and are
+    /// analyzed again after a later scan.
     async fn introdb_fill(&self, found: &mut [(EpisodeFile, Vec<Found>)]) {
-        if !self.settings.get().introdb || !self.introdb.asks() {
-            return;
-        }
+        let mut ready = self.introdb_ready();
         for (file, markers) in found.iter_mut() {
             let wanted: Vec<MarkerKind> = [MarkerKind::Intro, MarkerKind::Credits]
                 .into_iter()
                 .filter(|kind| !markers.iter().any(|m| m.kind == *kind))
                 .collect();
             if wanted.is_empty() || file.address.is_empty() {
+                file.introdb_done = true;
                 continue;
             }
-            let Some(answer) = self.introdb_answer(file).await else { continue };
+            if !ready || self.stopping.is_cancelled() {
+                ready = false;
+                continue;
+            }
+            let answer = match self.introdb_answer(file).await {
+                Lookup::Found(answer) => answer,
+                Lookup::None | Lookup::Unknown => {
+                    file.introdb_done = true;
+                    continue;
+                }
+                Lookup::Unavailable => {
+                    ready = false;
+                    continue;
+                }
+            };
+            file.introdb_done = true;
             for kind in wanted {
                 let segment = match kind {
                     MarkerKind::Intro => answer.intro,
@@ -812,9 +856,8 @@ impl MarkerService {
     }
 
     /// TheIntroDB's answer for a file: the one kept while it is fresh, else a
-    /// new request. `None` when it has nothing, doesn't know the episode, or
-    /// can't be asked.
-    async fn introdb_answer(&self, file: &EpisodeFile) -> Option<Answer> {
+    /// new request, which is kept unless it couldn't be made.
+    async fn introdb_answer(&self, file: &EpisodeFile) -> Lookup {
         let kept = sqlx::query_as::<_, KeptAnswer>(
             "SELECT fetched_at, status, intro_start_ms, intro_end_ms, credits_start_ms, credits_end_ms
              FROM introdb_lookups WHERE file_id = ?",
@@ -825,18 +868,19 @@ impl MarkerService {
         if let Ok(Some(kept)) = kept
             && now() - kept.fetched_at < INTRODB_TTL_SECS
         {
-            return kept.answer();
+            return kept.lookup();
         }
-        let (status, answer) = match self.introdb.ask(&file.address).await {
+        let lookup = self.introdb.ask(&file.address).await;
+        let (status, answer) = match &lookup {
             Lookup::Found(answer) => ("found", Some(answer)),
             Lookup::None => ("none", None),
             Lookup::Unknown => ("unknown", None),
             // Offline, or asked to wait: nothing is kept, so the next analysis
             // asks again.
-            Lookup::Unavailable => return None,
+            Lookup::Unavailable => return lookup,
         };
-        self.keep_answer(file.file_id, status, answer.as_ref()).await;
-        answer
+        self.keep_answer(file.file_id, status, answer).await;
+        lookup
     }
 
     /// Record what TheIntroDB answered, so the next analysis of the season
@@ -952,7 +996,8 @@ impl MarkerService {
         .bind(id)
         .fetch_all(&self.db.read)
         .await?;
-        Ok(rows.into_iter().filter_map(|r| r.into_file(chromaprint)).collect())
+        let introdb = self.introdb_ready();
+        Ok(rows.into_iter().filter_map(|r| r.into_file(chromaprint, introdb)).collect())
     }
 
     /// Fingerprints of `needed` (pool index, window), from the cache or the
@@ -1127,15 +1172,17 @@ impl MarkerService {
                 .await?;
             }
             sqlx::query(
-                "INSERT INTO marker_analysis (file_id, version, size, mtime, fingerprinted, analyzed_at)
-                 SELECT id, ?, ?, ?, ?, ? FROM media_files WHERE id = ?
+                "INSERT INTO marker_analysis (file_id, version, size, mtime, fingerprinted, introdb, analyzed_at)
+                 SELECT id, ?, ?, ?, ?, ?, ? FROM media_files WHERE id = ?
                  ON CONFLICT(file_id) DO UPDATE SET version = excluded.version, size = excluded.size,
-                    mtime = excluded.mtime, fingerprinted = excluded.fingerprinted, analyzed_at = excluded.analyzed_at",
+                    mtime = excluded.mtime, fingerprinted = excluded.fingerprinted, introdb = excluded.introdb,
+                    analyzed_at = excluded.analyzed_at",
             )
             .bind(ALGORITHM_VERSION)
             .bind(file.size)
             .bind(file.mtime)
             .bind(fingerprinted)
+            .bind(file.introdb_done)
             .bind(now)
             .bind(file.file_id)
             .execute(&mut *tx)
@@ -1458,8 +1505,6 @@ fn credits_from_frames(frames: &[FrameStats], duration_ms: i64) -> Option<Found>
     Some(Found { kind: MarkerKind::Credits, start_ms: frames[first].ms, end_ms: end, source: "frames" })
 }
 
-/// Markers from chapter titles ("Opening", "OP", "Intro", "Ending", "ED",
-/// "End Credits", …).
 /// A marker from one of TheIntroDB's segments, when the file can hold it: long
 /// enough for what it is, and inside the file. Credits that reach the end of
 /// the file bring Up Next, as Pley's own found ones do.
@@ -1481,6 +1526,8 @@ fn introdb_marker(kind: MarkerKind, segment: Option<Segment>, duration_ms: i64) 
     Some(Found { kind, start_ms, end_ms, source: "introdb" })
 }
 
+/// Markers from chapter titles ("Opening", "OP", "Intro", "Ending", "ED",
+/// "End Credits", …).
 fn chapter_markers(chapters: &[Chapter], duration_ms: i64) -> Vec<Found> {
     let mut out: Vec<Found> = Vec::new();
     let mut next = 0;

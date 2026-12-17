@@ -86,6 +86,8 @@ struct IntroDbStand {
     authorization: Arc<Mutex<Vec<String>>>,
     /// Whether the database knows the episode (a `404` when it doesn't).
     known: Arc<AtomicBool>,
+    /// Whether it fails every request (a `503`), as when it is down.
+    down: Arc<AtomicBool>,
 }
 
 /// What `/v4/media` answers: the segments above, or a `404` for an episode
@@ -100,6 +102,9 @@ async fn media(
     let authorization =
         headers.get(axum::http::header::AUTHORIZATION).and_then(|v| v.to_str().ok()).unwrap_or_default();
     stand.authorization.lock().push(authorization.to_owned());
+    if stand.down.load(Ordering::SeqCst) {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
     if !stand.known.load(Ordering::SeqCst) {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -137,7 +142,8 @@ async fn world_with(chromaprint: bool, known: bool) -> (TestApp, IntroDbStand, A
     app.state.transcoder.start();
     assert!(app.state.transcoder.wait_ready(Duration::from_secs(10)).await);
     let admin = app.setup_admin().await;
-    app.put("/api/settings", &admin, json!({"seek_previews": false})).await;
+    // TheIntroDB is off until an administrator turns it on.
+    app.put("/api/settings", &admin, json!({"seek_previews": false, "introdb": true})).await;
     app.state.markers.start();
     (app, stand, fingerprints, admin)
 }
@@ -292,6 +298,40 @@ async fn turned_off_nothing_is_asked() {
     let item = app.get(&format!("/api/items/{episode}"), &admin).await;
     assert_eq!(item.body["markers"], json!([]));
     assert!(stand.requests.lock().is_empty(), "TheIntroDB is never asked");
+}
+
+#[tokio::test]
+async fn turned_on_later_the_episodes_analyzed_without_it_are_asked() {
+    let (app, stand, admin) = world(true).await;
+    app.put("/api/settings", &admin, json!({"introdb": false})).await;
+    let (_, episode) = only_episode(&app, &admin).await;
+    app.post(&format!("/api/items/{episode}/analyze"), &admin, json!({})).await;
+    wait_analyzed(&app, 1).await;
+    assert!(stand.requests.lock().is_empty());
+
+    // Turning it on looks at the libraries again: the episode it owes is
+    // asked, though its file hasn't changed.
+    app.put("/api/settings", &admin, json!({"introdb": true})).await;
+    let found = markers(&app, &admin, episode, 2).await;
+    assert_eq!(summary(&found[0]).3, "introdb");
+    assert_eq!(stand.requests.lock().len(), 1);
+}
+
+#[tokio::test]
+async fn an_episode_it_couldnt_answer_for_is_asked_after_the_next_scan() {
+    let (app, stand, admin) = world(true).await;
+    stand.down.store(true, Ordering::SeqCst);
+    let (_, episode) = only_episode(&app, &admin).await;
+    app.post(&format!("/api/items/{episode}/analyze"), &admin, json!({})).await;
+    wait_analyzed(&app, 1).await;
+    let item = app.get(&format!("/api/items/{episode}"), &admin).await;
+    assert_eq!(item.body["markers"], json!([]), "nothing while it fails");
+
+    // Back up: the next look at the library asks for it.
+    stand.down.store(false, Ordering::SeqCst);
+    app.state.markers.enqueue_all().await;
+    let found = markers(&app, &admin, episode, 2).await;
+    assert_eq!(summary(&found[0]).3, "introdb");
 }
 
 /// Wait until the background worker recorded `count` analyses.

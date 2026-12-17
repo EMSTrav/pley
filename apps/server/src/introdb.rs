@@ -162,6 +162,13 @@ impl IntroDb {
         self.base.is_some()
     }
 
+    /// Whether it asked Pley to wait, and that wait isn't over: for the
+    /// limits of a key when one is set, else of no key.
+    pub fn paused(&self) -> bool {
+        let signed_in = !(self.key)().is_empty();
+        self.paused.lock().is_some_and(|(until, paused_keyed)| paused_keyed == signed_in && Instant::now() < until)
+    }
+
     /// Ask for one media's segments, by each of its ids until one is answered
     /// with more than "not known".
     pub async fn ask(&self, address: &Address) -> Lookup {
@@ -184,7 +191,7 @@ impl IntroDb {
         // A rate limit holds every request back: another id would not be
         // answered either. One asked of the anonymous limits doesn't hold
         // back a key that was added since.
-        if self.paused.lock().is_some_and(|(until, paused_keyed)| paused_keyed == signed_in && Instant::now() < until) {
+        if self.paused() {
             return Lookup::Unavailable;
         }
         match signed_in {
@@ -231,26 +238,36 @@ impl IntroDb {
         }
     }
 
-    /// Hold requests back for as long as the answer says: a burst's seconds
-    /// (`X-RateLimit-Reset`), or an exhausted day's, whose reset is until
-    /// midnight (`X-UsageLimit-Reset`, up to a day).
+    /// Hold requests back for as long as the answer says: see [`wait`].
     fn pause(&self, headers: &reqwest::header::HeaderMap, signed_in: bool) {
-        let seconds = |name: &str| {
-            headers
-                .get(name)
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| value.trim().parse::<u64>().ok())
-                .filter(|seconds| *seconds > 0)
-        };
-        let wait = seconds("x-usagelimit-reset")
-            .or_else(|| seconds("retry-after"))
-            .or_else(|| seconds("x-ratelimit-reset"))
-            .map(Duration::from_secs)
-            .unwrap_or(PAUSE)
-            .min(Duration::from_secs(24 * 60 * 60));
+        let wait = wait(headers, crate::util::now());
         tracing::info!("TheIntroDB asks for {wait:?} before the next request");
         *self.paused.lock() = Some((Instant::now() + wait, signed_in));
     }
+}
+
+/// How long a `429` holds requests back. The day's reset
+/// (`X-UsageLimit-Reset`, until midnight) only once the day's lookups are used
+/// up (`X-UsageLimit-Remaining: 0`), since the usage headers may come with
+/// every answer; else `Retry-After`, then the burst's reset
+/// (`X-RateLimit-Reset`). A reset given as a Unix time rather than seconds is
+/// read as one, and no wait is longer than a day.
+fn wait(headers: &reqwest::header::HeaderMap, now: i64) -> Duration {
+    let number = |name: &str| {
+        headers.get(name).and_then(|value| value.to_str().ok()).and_then(|value| value.trim().parse::<i64>().ok())
+    };
+    // Seconds from now, whichever way the header counts them.
+    let seconds =
+        |name: &str| number(name).map(|n| if n > 1_000_000_000 { n - now } else { n }).filter(|seconds| *seconds > 0);
+    let day_used_up = number("x-usagelimit-remaining") == Some(0);
+    day_used_up
+        .then(|| seconds("x-usagelimit-reset"))
+        .flatten()
+        .or_else(|| seconds("retry-after"))
+        .or_else(|| seconds("x-ratelimit-reset"))
+        .map(|seconds| Duration::from_secs(seconds as u64))
+        .unwrap_or(PAUSE)
+        .min(Duration::from_secs(24 * 60 * 60))
 }
 
 /// The segment to use of `segments`: the one TheIntroDB is most sure of.
@@ -403,6 +420,33 @@ mod tests {
         .unwrap();
         assert_eq!(best(&broken, true), None);
         assert_eq!(best(&broken, false), Some(Segment { start_ms: 5000, end_ms: None }));
+    }
+
+    #[test]
+    fn a_burst_waits_seconds_and_only_a_used_up_day_waits_for_midnight() {
+        let headers = |pairs: &[(&'static str, &str)]| {
+            let mut map = reqwest::header::HeaderMap::new();
+            for (name, value) in pairs {
+                map.insert(*name, value.parse().unwrap());
+            }
+            map
+        };
+        let now = 1_800_000_000;
+        // The day's headers come with a burst's 429: the burst's reset counts.
+        let burst =
+            headers(&[("x-ratelimit-reset", "7"), ("x-usagelimit-remaining", "4200"), ("x-usagelimit-reset", "50000")]);
+        assert_eq!(wait(&burst, now), Duration::from_secs(7));
+        // The day used up: until its reset.
+        let day =
+            headers(&[("x-ratelimit-reset", "7"), ("x-usagelimit-remaining", "0"), ("x-usagelimit-reset", "50000")]);
+        assert_eq!(wait(&day, now), Duration::from_secs(50_000));
+        // Retry-After before the burst's reset; a Unix time is read as one.
+        assert_eq!(wait(&headers(&[("retry-after", "12"), ("x-ratelimit-reset", "7")]), now), Duration::from_secs(12));
+        assert_eq!(wait(&headers(&[("x-ratelimit-reset", "1800000009")]), now), Duration::from_secs(9));
+        // Nothing said, or nonsense: a minute; never more than a day.
+        assert_eq!(wait(&headers(&[]), now), PAUSE);
+        assert_eq!(wait(&headers(&[("retry-after", "soon")]), now), PAUSE);
+        assert_eq!(wait(&headers(&[("retry-after", "999999")]), now), Duration::from_secs(24 * 60 * 60));
     }
 
     #[test]
