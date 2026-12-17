@@ -625,6 +625,21 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
     let episodes = pley::search::items_kept(&app.state.db, admin, "heist", 5, &|r| r.kind == "episode").await;
     assert_eq!(names(episodes.unwrap()), ["Hoist Night"]);
 
+    // A singular in too many summaries, while the plural typed isn't, is another word: "news" doesn't find "new".
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 110)
+         INSERT INTO items (library_id, kind, key, title, sort_title, summary, added_at, updated_at)
+         SELECT ?, 'movie', 'movie:dawn:' || i, 'Dawn ' || i, 'Dawn ' || i, 'A new day begins.', 0, 0 FROM n
+         UNION ALL SELECT ?, 'movie', 'movie:anchor', 'Anchor', 'Anchor', 'She reads the evening news.', 0, 0",
+    )
+    .bind(movies)
+    .bind(movies)
+    .execute(&app.state.db.write)
+    .await
+    .unwrap();
+    let news = pley::search::items(&app.state.db, admin, "news", 20).await.unwrap();
+    assert_eq!(names(news), ["Anchor"]);
+
     // Titles that fill the list leave no room for summaries.
     sqlx::query(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 320)

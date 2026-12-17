@@ -454,9 +454,9 @@ async fn matching_items(db: &Db, user_id: i64, reading: &Reading, year: Option<i
 /// first, with how closely each fits (see [`rank_summaries`]), but for
 /// those the search finds with the words as typed in their title
 /// (`titles`). A word is found whole, or as its plural or singular
-/// ("dinosaur" finds "dinosaurs"), never by its beginning: a word half
-/// typed would find words it isn't ("inters" in "interstellar" and
-/// "intersection").
+/// ("dinosaur" finds "dinosaurs") unless that is another, common word
+/// ("news" isn't "new"), never by its beginning: a word half typed would
+/// find words it isn't ("inters" in "interstellar" and "intersection").
 ///
 /// Only for a search with a word of [`SUMMARY_WORD`] letters or more (two in
 /// Chinese, Japanese and Korean, whose words are short), not a number, in
@@ -482,7 +482,21 @@ async fn matching_summaries(
         Some(summaries) => summaries,
         None => sqlx::query_scalar("SELECT COUNT(*) FROM items_summary_fts_docsize").fetch_one(&mut *conn).await?,
     };
-    let terms = summary_terms(words, written);
+    // A plural or singular in too many summaries, while the word typed isn't, is another word ("new" for
+    // "news", "doe" for "does"): the word is found only as typed.
+    let mut others = Vec::new();
+    for word in words {
+        let more: Vec<String> = forms(word).into_iter().skip(1).collect();
+        if more.is_empty() || is_common(&mut conn, &quoted(word, false), summaries).await? {
+            continue;
+        }
+        for form in more {
+            if is_common(&mut conn, &quoted(&form, false), summaries).await? {
+                others.push(form);
+            }
+        }
+    }
+    let terms = summary_terms(words, written, &others);
     // A word in no summary as typed is taken as half typed ("inters"), not looked for as its plural or singular.
     for (word, term) in words.iter().zip(&terms) {
         if *term != quoted(word, false) && !term.contains('*') && !is_in_any(&mut conn, &quoted(word, false)).await? {
@@ -526,7 +540,7 @@ async fn matching_summaries(
     }
     let q = q.bind(titled).bind(some_in_title).bind(side_by_side).bind(limit.clamp(0, CANDIDATES));
     let found = unless_unreadable(q.fetch_all(&mut *conn).await)?;
-    let mut ranked = rank_summaries(found, words, &in_title);
+    let mut ranked = rank_summaries(found, words, &in_title, &others);
     // Words apart in a summary seldom say what it's about ("time" and "travel"): only when nothing closer is found.
     if !titles.rows.is_empty() || ranked.iter().any(|r| r.1 == Fit::Close) {
         ranked.retain(|r| r.1 == Fit::Close);
@@ -596,11 +610,12 @@ fn most_summaries(summaries: i64) -> i64 {
 }
 
 /// Each of `words` as `items_summary_fts` matches it: whole, or as its
-/// plural or singular (see [`forms`]). Words with Chinese, Japanese or
-/// Korean in them, and words beside them (see [`beside_cjk`]), are found by
-/// their beginning instead: the tokenizer keeps a run of them as one word,
-/// so a word of them is found where a run begins.
-fn summary_terms(words: &[String], written: &[Option<String>]) -> Vec<String> {
+/// plural or singular (see [`forms`]) but for those in `others`. Words with
+/// Chinese, Japanese or Korean in them, and words beside them (see
+/// [`beside_cjk`]), are found by their beginning instead: the tokenizer
+/// keeps a run of them as one word, so a word of them is found where a run
+/// begins.
+fn summary_terms(words: &[String], written: &[Option<String>], others: &[String]) -> Vec<String> {
     let beside: Vec<&str> = beside_cjk(words).collect();
     let written = written.iter().chain(std::iter::repeat(&None));
     words
@@ -610,7 +625,7 @@ fn summary_terms(words: &[String], written: &[Option<String>]) -> Vec<String> {
             let mut terms: Vec<String> = if w.chars().any(is_cjk) || beside.contains(&w.as_str()) {
                 vec![quoted(w, true)]
             } else {
-                forms(w).iter().map(|f| quoted(f, false)).collect()
+                forms(w).iter().filter(|f| !others.contains(f)).map(|f| quoted(f, false)).collect()
             };
             // Written in compatibility forms ("第２次"): found as written too.
             if let Some(written) = written {
@@ -675,11 +690,13 @@ enum Fit {
 /// title the closer ("matrix neo" finds The Matrix before a film about it);
 /// then the rest, scattered. `in_title` are the words counted in a title
 /// (those that tell summaries apart): "the" in one says little, nor is it
-/// needed side by side with the others at either end of the search.
-fn rank_summaries(found: Vec<Described>, words: &[String], in_title: &[&str]) -> Vec<(i64, Fit)> {
+/// needed side by side with the others at either end of the search. Words
+/// fit as their plural or singular too, but for those in `others`.
+fn rank_summaries(found: Vec<Described>, words: &[String], in_title: &[&str], others: &[String]) -> Vec<(i64, Fit)> {
     let cjk = words.iter().any(|w| w.chars().any(is_cjk));
     let words: Vec<String> = words.iter().flat_map(|w| index_words(w)).collect();
-    let forms: Vec<Vec<String>> = words.iter().map(|w| forms(w)).collect();
+    let forms: Vec<Vec<String>> =
+        words.iter().map(|w| forms(w).into_iter().filter(|f| f == w || !others.contains(f)).collect()).collect();
     // Beside Chinese, Japanese and Korean a word may begin a run of them, as it was found.
     let fits = |token: &str, n: usize| {
         if cjk { token.starts_with(words[n].as_str()) } else { forms[n].iter().any(|f| f == token) }
@@ -939,7 +956,7 @@ mod tests {
     fn summaries_with_the_words_side_by_side_or_in_their_title_come_first() {
         let found = |id, title: &str, summary: &str| (id, title.to_owned(), None, None, Some(summary.to_owned()));
         let words = |q: &str| Query::parse(q).words;
-        let ranked = |found, q: &str, in_title: &[&str]| rank_summaries(found, &words(q), in_title);
+        let ranked = |found, q: &str, in_title: &[&str]| rank_summaries(found, &words(q), in_title, &[]);
         // As found, the best rated first.
         let white = vec![
             found(1, "The Woman in White", "Walter Hartright meets a woman."),
@@ -989,9 +1006,11 @@ mod tests {
     #[test]
     fn summaries_find_words_whole_or_as_plurals_and_chinese_where_a_run_begins() {
         let words = |q: &str| Query::parse(q).words;
-        let fts = |q: &str| summary_terms(&words(q), &Query::parse(q).written).join(" AND ");
+        let fts = |q: &str| summary_terms(&words(q), &Query::parse(q).written, &[]).join(" AND ");
         assert_eq!(fts("a star is born"), r#""a" AND ("star" OR "stars") AND "is" AND ("born" OR "borns")"#);
         assert_eq!(fts("dinosaurs"), r#"("dinosaurs" OR "dinosaur")"#);
+        let news = summary_terms(&words("news"), &[None], &["new".into()]);
+        assert_eq!(news, [r#""news""#], "but for another word");
         assert_eq!(fts("city boxes"), r#"("city" OR "cities") AND ("boxes" OR "box")"#);
         assert_eq!(forms("movies"), ["movies", "movy", "movie"]);
         assert_eq!(forms("day"), ["day", "days"]);

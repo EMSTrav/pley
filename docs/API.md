@@ -2046,9 +2046,10 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   In the room those leave under `limit`, `items` also has the movies and
   shows whose tagline, summary and title have each word of `q` between
   them ("matrix neo"), whole or as its plural or singular ("keeper" finds
-  "keepers"), never by its beginning: a word no summary has whole is taken
-  as half typed, and finds none ("lighth"). First come those with the
-  words side by side (a common word at either end aside) or in their title
+  "keepers") unless that is another word, in far more summaries ("news"
+  doesn't find "new"), never by its beginning: a word no summary has whole
+  is taken as half typed, and finds none ("lighth"). First come those with
+  the words side by side (a common word at either end aside) or in their title
   with the rest side by side in the summary, then titles found only by
   reading a word of `q` as another ("heist" read as "hoist": a word whole
   in a summary was meant as typed), each group by kind. Summaries with the
