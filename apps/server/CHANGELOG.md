@@ -35,6 +35,8 @@ describes how they are made.
 
 - Search finds Korean, Japanese, Greek and Russian titles typed as they
   are written, whole or in part ("기생" finds "기생충").
+- Episodes TMDB hasn't translated into the metadata language yet show
+  their English title and summary, rather than "Épisode 3" and no summary.
 
 ## [0.1.28] - 2026-12-16
 
