@@ -1,4 +1,5 @@
 import PleyModel
+import PleyPlayerViews
 import PleyScreens
 import SwiftUI
 
@@ -8,6 +9,8 @@ import SwiftUI
 struct LibrariesAdminView: View {
     @ObservedObject private var app: AppModel
     @StateObject private var model: LibrariesAdminModel
+    /// The theme, for the swipe action's fill.
+    @Environment(\.palette) private var palette
 
     init(app: AppModel) {
         self.app = app
@@ -24,72 +27,76 @@ struct LibrariesAdminView: View {
                     list(libraries)
                 }
             }
-        }
-        .navigationTitle(LibraryAdmin.title)
-        .toolbar {
-            #if os(iOS)
-            ToolbarItem(placement: .topBarTrailing) { EditButton() }
-            #endif
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button(LibraryAdmin.add, systemImage: "plus") { app.shell.open(.adminLibrary(nil)) }
-                        .accessibilityIdentifier("libraries.add")
-                    Button(LibraryAdmin.scanAll, systemImage: "arrow.clockwise") { Task { await model.scanAll() } }
-                        .disabled(model.busy > 0)
-                        .accessibilityIdentifier("libraries.scanAll")
-                } label: {
-                    Image(systemName: "ellipsis.circle").accessibilityLabel(LibraryAdmin.title)
+            .toolbar {
+                #if os(iOS)
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                #endif
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(LibraryAdmin.add, systemImage: "plus") { app.shell.open(.adminLibrary(nil)) }
+                            .accessibilityIdentifier("libraries.add")
+                        Button(LibraryAdmin.scanAll, systemImage: "arrow.clockwise") { Task { await model.scanAll() } }
+                            .disabled(model.busy > 0)
+                            .accessibilityIdentifier("libraries.scanAll")
+                    } label: {
+                        Image(systemName: "ellipsis.circle").accessibilityLabel(LibraryAdmin.title)
+                    }
                 }
             }
         }
+        .navigationTitle(LibraryAdmin.title)
         .task { await model.open() }
         .task { await model.watchScans() }
     }
 
     private func list(_ libraries: [Library]) -> some View {
         List {
-            Section {
-                ForEach(libraries) { library in
-                    NavigationLink(value: Screen.adminLibrary(library.id)) {
-                        LibraryAdminRow(library: library,
-                                        scan: LibraryAdmin.scan(of: library.id, in: model.scans.value ?? []),
-                                        scanning: model.scanning.contains(library.id))
-                    }
-                    .swipeActions {
-                        Button(LibraryAdmin.scan, systemImage: "arrow.clockwise") {
+            Group {
+                Section {
+                    ForEach(libraries) { library in
+                        NavigationLink(value: Screen.adminLibrary(library.id)) {
+                            LibraryAdminRow(library: library,
+                                            scan: LibraryAdmin.scan(of: library.id, in: model.scans.value ?? []),
+                                            scanning: model.scanning.contains(library.id))
+                        }
+                        .swipeActions {
+                            Button(LibraryAdmin.scan, systemImage: "arrow.clockwise") {
+                                Task { await model.scan(library, force: false) }
+                            }
+                            .tint(palette.whiteWordsFill)
+                        }
+                        .contextMenu {
+                            Button(LibraryAdmin.scan, systemImage: "arrow.clockwise") {
+                                Task { await model.scan(library, force: false) }
+                            }
+                            Button(LibraryAdmin.forceRescan, systemImage: "arrow.triangle.2.circlepath") {
+                                Task { await model.scan(library, force: true) }
+                            }
+                        }
+                        .accessibilityAction(named: LibraryAdmin.scanLibrary(library.name)) {
                             Task { await model.scan(library, force: false) }
                         }
-                        .tint(.accentColor)
-                    }
-                    .contextMenu {
-                        Button(LibraryAdmin.scan, systemImage: "arrow.clockwise") {
-                            Task { await model.scan(library, force: false) }
+                        .accessibilityAction(named: LibraryAdmin.moveUp(library.name)) {
+                            Task { await model.move(library.id, by: -1) }
                         }
-                        Button(LibraryAdmin.forceRescan, systemImage: "arrow.triangle.2.circlepath") {
-                            Task { await model.scan(library, force: true) }
+                        .accessibilityAction(named: LibraryAdmin.moveDown(library.name)) {
+                            Task { await model.move(library.id, by: 1) }
                         }
+                        .accessibilityIdentifier("libraries.row.\(library.id)")
                     }
-                    .accessibilityAction(named: LibraryAdmin.scanLibrary(library.name)) {
-                        Task { await model.scan(library, force: false) }
+                    .onMove { from, to in
+                        guard let start = from.first else { return }
+                        Task { await model.move(from: start, to: to > start ? to - 1 : to) }
                     }
-                    .accessibilityAction(named: LibraryAdmin.moveUp(library.name)) {
-                        Task { await model.move(library.id, by: -1) }
-                    }
-                    .accessibilityAction(named: LibraryAdmin.moveDown(library.name)) {
-                        Task { await model.move(library.id, by: 1) }
-                    }
-                    .accessibilityIdentifier("libraries.row.\(library.id)")
+                } header: {
+                    Text(LibraryAdmin.description)
+                } footer: {
+                    Text(LibraryAdmin.sharedOrder)
                 }
-                .onMove { from, to in
-                    guard let start = from.first else { return }
-                    Task { await model.move(from: start, to: to > start ? to - 1 : to) }
-                }
-            } header: {
-                Text(LibraryAdmin.description)
-            } footer: {
-                Text(LibraryAdmin.sharedOrder)
             }
+            .themedRows()
         }
+        .themedList()
         .refreshable { await model.open() }
     }
 }
@@ -105,7 +112,7 @@ private struct LibraryAdminRow: View {
             Text(library.name).font(.body.weight(.medium))
             Text([LibraryAdmin.kindName(library.kind), LibraryAdmin.count(library), scanned]
                 .joined(separator: " · "))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).mutedText()
             if scanning { ScanProgress(scan: scan) }
         }
         .padding(.vertical, 2)
@@ -130,7 +137,7 @@ private struct ScanProgress: View {
                     Text(LibraryAdmin.progress(scan.processed, scan.total)).monospacedDigit()
                 }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).mutedText()
             if let scan, scan.total > 0 {
                 ProgressView(value: Double(min(scan.processed, scan.total)), total: Double(scan.total))
             } else {
@@ -162,20 +169,20 @@ struct LibraryAdminView: View {
             AdminLoaded(load: model.library, retry: model.open) { library in
                 if let form = model.form { page(form, library) } else { ProgressView() }
             }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(model.isNew ? LibraryAdmin.add : LibraryAdmin.saveChanges) {
+                        if model.asksFirst { confirmOff = true } else { Task { await model.save() } }
+                    }
+                    .disabled(model.busy > 0 || model.form == nil || !model.changed)
+                    .accessibilityIdentifier("library.save")
+                }
+            }
         }
         .navigationTitle(model.isNew ? LibraryAdmin.add : (model.library.value??.name).map(LibraryAdmin.editTitle) ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(model.isNew ? LibraryAdmin.add : LibraryAdmin.saveChanges) {
-                    if model.asksFirst { confirmOff = true } else { Task { await model.save() } }
-                }
-                .disabled(model.busy > 0 || model.form == nil || !model.changed)
-                .accessibilityIdentifier("library.save")
-            }
-        }
         .task { await model.open() }
         .task { await model.watchScans() }
         .onValueChange(of: model.finished) { finished in if finished { app.shell.back() } }
@@ -184,6 +191,7 @@ struct LibraryAdminView: View {
                               start: model.form?.paths.last) { path in
                 model.addPath(path)
             }
+            .sheetThemed()
         }
         .confirmationDialog(LibraryAdmin.tmdbCollectionsOffTitle, isPresented: $confirmOff, titleVisibility: .visible) {
             Button(LibraryAdmin.tmdbCollectionsOffConfirm, role: .destructive) { Task { await model.save() } }
@@ -203,78 +211,83 @@ struct LibraryAdminView: View {
 
     @ViewBuilder private func page(_ shown: LibraryForm, _ library: Library?) -> some View {
         Form {
-            Section {
-                if model.isNew {
-                    Picker(LibraryAdmin.type, selection: form.kind) {
-                        ForEach(LibraryAdmin.kinds, id: \.self) { kind in
-                            Text(LibraryAdmin.kindName(kind)).tag(kind)
-                        }
-                    }
-                    .accessibilityIdentifier("library.kind")
-                }
-                TextField(LibraryAdmin.name, text: form.name, prompt: Text(LibraryAdmin.kindName(shown.kind)))
-                    .accessibilityIdentifier("library.name")
-            }
-            Section {
-                ForEach(shown.paths, id: \.self) { path in
-                    Text(path).textSelection(.enabled)
-                        .swipeActions {
-                            Button(LibraryAdmin.removePath(path), systemImage: "minus.circle", role: .destructive) {
-                                model.removePath(path)
+            Group {
+                Section {
+                    if model.isNew {
+                        Picker(LibraryAdmin.type, selection: form.kind) {
+                            ForEach(LibraryAdmin.kinds, id: \.self) { kind in
+                                Text(LibraryAdmin.kindName(kind)).tag(kind)
                             }
                         }
-                        .accessibilityAction(named: LibraryAdmin.removePath(path)) { model.removePath(path) }
-                }
-                Button(LibraryAdmin.browse) { picking = true }
-                    .accessibilityIdentifier("library.browse")
-                HStack {
-                    TextField(LibraryAdmin.folderPath, text: $typed, prompt: Text(LibraryAdmin.typePath))
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .onSubmit(addTyped)
-                        .accessibilityIdentifier("library.path")
-                    Button(LibraryAdmin.addPath, action: addTyped)
-                        .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                if shown.noFolder {
-                    Text(LibraryAdmin.atLeastOneFolder).foregroundStyle(.red)
-                        .accessibilityIdentifier("library.noFolder")
-                }
-            } header: {
-                Text(LibraryAdmin.folders)
-            } footer: {
-                Text(LibraryAdmin.layout(LibraryAdmin.layoutExample(shown.kind)))
-            }
-            if shown.kind == .movies {
-                Section {
-                    Toggle(LibraryAdmin.tmdbCollections, isOn: form.tmdbCollections)
-                        .accessibilityIdentifier("library.tmdbCollections")
-                } footer: {
-                    Text(LibraryAdmin.tmdbCollectionsHint)
-                }
-            }
-            if let library {
-                Section {
-                    if model.scanning {
-                        ScanProgress(scan: model.scan)
+                        .accessibilityIdentifier("library.kind")
                     }
-                    Button(LibraryAdmin.scan) { Task { await model.scanNow(force: false) } }
-                        .disabled(model.busy > 0)
-                        .accessibilityIdentifier("library.scan")
-                    Button(LibraryAdmin.forceRescan) { Task { await model.scanNow(force: true) } }
-                        .disabled(model.busy > 0)
-                } footer: {
-                    Text(library.scannedAt.map { LibraryAdmin.scanned(Words.relative($0)) } ?? LibraryAdmin.neverScanned)
+                    TextField(LibraryAdmin.name, text: form.name, prompt: Text(LibraryAdmin.kindName(shown.kind)))
+                        .accessibilityIdentifier("library.name")
                 }
                 Section {
-                    Button(LibraryAdmin.deleteLibrary, role: .destructive) { confirmDelete = true }
-                        .disabled(model.busy > 0)
-                        .accessibilityIdentifier("library.delete")
+                    ForEach(shown.paths, id: \.self) { path in
+                        Text(path).textSelection(.enabled)
+                            .swipeActions {
+                                Button(LibraryAdmin.removePath(path), systemImage: "minus.circle", role: .destructive) {
+                                    model.removePath(path)
+                                }
+                            }
+                            .accessibilityAction(named: LibraryAdmin.removePath(path)) { model.removePath(path) }
+                    }
+                    Button(LibraryAdmin.browse) { picking = true }
+                        .accessibilityIdentifier("library.browse")
+                    HStack {
+                        TextField(LibraryAdmin.folderPath, text: $typed, prompt: Text(LibraryAdmin.typePath))
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .onSubmit(addTyped)
+                            .accessibilityIdentifier("library.path")
+                        Button(LibraryAdmin.addPath, action: addTyped)
+                            .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if shown.noFolder {
+                        Text(LibraryAdmin.atLeastOneFolder).dangerText()
+                            .accessibilityIdentifier("library.noFolder")
+                    }
+                } header: {
+                    Text(LibraryAdmin.folders)
+                } footer: {
+                    Text(LibraryAdmin.layout(LibraryAdmin.layoutExample(shown.kind)))
+                }
+                if shown.kind == .movies {
+                    Section {
+                        Toggle(LibraryAdmin.tmdbCollections, isOn: form.tmdbCollections)
+                            .accessibilityIdentifier("library.tmdbCollections")
+                    } footer: {
+                        Text(LibraryAdmin.tmdbCollectionsHint)
+                    }
+                }
+                if let library {
+                    Section {
+                        if model.scanning {
+                            ScanProgress(scan: model.scan)
+                        }
+                        Button(LibraryAdmin.scan) { Task { await model.scanNow(force: false) } }
+                            .disabled(model.busy > 0)
+                            .accessibilityIdentifier("library.scan")
+                        Button(LibraryAdmin.forceRescan) { Task { await model.scanNow(force: true) } }
+                            .disabled(model.busy > 0)
+                    } footer: {
+                        Text(library.scannedAt.map { LibraryAdmin.scanned(Words.relative($0)) }
+                             ?? LibraryAdmin.neverScanned)
+                    }
+                    Section {
+                        Button(LibraryAdmin.deleteLibrary, role: .destructive) { confirmDelete = true }
+                            .disabled(model.busy > 0)
+                            .accessibilityIdentifier("library.delete")
+                    }
                 }
             }
+            .themedRows()
         }
+        .themedList()
     }
 
     private func addTyped() {
@@ -301,44 +314,48 @@ struct FolderPickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    HStack {
-                        TextField(LibraryAdmin.folderPath, text: $typed, prompt: Text(FolderBrowser.placeholder))
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                            .onSubmit { browser.go(typed) }
-                        Button(FolderBrowser.go) { browser.go(typed) }
-                    }
-                }
-                Section {
-                    if !browser.atRoots {
-                        Button(FolderBrowser.upOneLevel, systemImage: "arrow.up") { browser.up() }
-                        Button(FolderBrowser.backToTop, systemImage: "arrow.up.to.line") { browser.go(nil) }
-                    }
-                    switch browser.listing {
-                    case .loading:
-                        ProgressView()
-                    case .failed(let why, _):
-                        Text(why).foregroundStyle(.secondary)
-                    case .ready(let listing):
-                        if listing.entries.isEmpty {
-                            Text(FolderBrowser.empty).foregroundStyle(.secondary)
+                Group {
+                    Section {
+                        HStack {
+                            TextField(LibraryAdmin.folderPath, text: $typed, prompt: Text(FolderBrowser.placeholder))
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                #endif
+                                .onSubmit { browser.go(typed) }
+                            Button(FolderBrowser.go) { browser.go(typed) }
                         }
-                        ForEach(listing.entries) { entry in
-                            Button {
-                                browser.go(entry.path)
-                            } label: {
-                                Label(entry.name, systemImage: "folder")
+                    }
+                    Section {
+                        if !browser.atRoots {
+                            Button(FolderBrowser.upOneLevel, systemImage: "arrow.up") { browser.up() }
+                            Button(FolderBrowser.backToTop, systemImage: "arrow.up.to.line") { browser.go(nil) }
+                        }
+                        switch browser.listing {
+                        case .loading:
+                            ProgressView()
+                        case .failed(let why, _):
+                            Text(why).mutedText()
+                        case .ready(let listing):
+                            if listing.entries.isEmpty {
+                                Text(FolderBrowser.empty).mutedText()
                             }
-                            .accessibilityIdentifier("folders.entry.\(entry.name)")
+                            ForEach(listing.entries) { entry in
+                                Button {
+                                    browser.go(entry.path)
+                                } label: {
+                                    Label(entry.name, systemImage: "folder")
+                                }
+                                .accessibilityIdentifier("folders.entry.\(entry.name)")
+                            }
                         }
+                    } header: {
+                        if let path = browser.path { Text(path).textCase(nil) }
                     }
-                } header: {
-                    if let path = browser.path { Text(path).textCase(nil) }
                 }
+                .themedRows()
             }
+            .themedList()
             .navigationTitle(FolderBrowser.title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

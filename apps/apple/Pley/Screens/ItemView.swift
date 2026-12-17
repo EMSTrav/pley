@@ -7,7 +7,7 @@ import SwiftUI
 
 /// A title's page (docs/APPLE.md, Item pages): the backdrop and poster,
 /// the title and where it sits (show, season), the line of facts, Play or
-/// Resume, From start, Play on…, Shuffle (a show or a season), Watched, My
+/// Resume, From start, Play on…, Watched, Shuffle (a show or a season), My
 /// List, the trailer and More; the stage
 /// of a request for it and Request more seasons; the profile's rating;
 /// the version, audio and subtitle pickers; the summary; a show's seasons
@@ -20,7 +20,8 @@ import SwiftUI
 /// title (an artist, an album, a track, an extra) shows the page it
 /// belongs on instead.
 struct ItemView: View {
-    /// The theme, whose background the backdrop fades into.
+    /// The theme, whose background the backdrop fades into, and in whose
+    /// `accent-fg` Play's progress is drawn.
     @Environment(\.palette) private var palette
     @ObservedObject private var app: AppModel
     @StateObject private var model: ItemModel
@@ -167,7 +168,7 @@ struct ItemView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("item.title")
             if let episode = page.context?.episodeLongLabel {
-                Text(episode).font(.subheadline).foregroundStyle(.secondary)
+                Text(episode).font(.subheadline).mutedText()
             }
             meta(page)
         }
@@ -185,7 +186,7 @@ struct ItemView: View {
                 }
             }
             if let season = context.seasonTitle {
-                Text(verbatim: "·").foregroundStyle(.secondary).accessibilityHidden(true).flowSeparator()
+                Text(verbatim: "·").mutedText().accessibilityHidden(true).flowSeparator()
                 if let id = context.seasonId {
                     Button(season) { app.shell.open(.item(id)) }
                         .accessibilityHint("Opens the season")
@@ -228,7 +229,7 @@ struct ItemView: View {
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .mutedText()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(parts.map(\.spoken).joined(separator: ", "))
             .accessibilityIdentifier("item.meta")
@@ -260,7 +261,7 @@ struct ItemView: View {
                 pickers(page, tracks)
             }
             if let notice = model.notice {
-                Text(notice).font(.footnote).foregroundStyle(.red)
+                Text(notice).font(.footnote).dangerText()
             }
             if let tagline = page.tagline {
                 Text(tagline).font(.headline).italic()
@@ -271,13 +272,13 @@ struct ItemView: View {
             if !page.genres.isEmpty {
                 Text(page.genres.joined(separator: ", "))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .mutedText()
                     .accessibilityLabel("Genres: \(page.genres.joined(separator: ", "))")
             }
             if !page.partOf.isEmpty {
                 FlowLayout(spacing: 6) {
                     Text("Part of")
-                        .foregroundStyle(.secondary)
+                        .mutedText()
                     ForEach(page.partOf, id: \.id) { collection in
                         Button(collection.title) { app.shell.open(.collection(collection.id)) }
                             .buttonStyle(.borderless)
@@ -298,7 +299,7 @@ struct ItemView: View {
     @ViewBuilder private func primary(_ page: ItemPage) -> some View {
         let action = page.primary
         if action.kind == .unavailable || model.request() == nil {
-            Text("Nothing to play here yet.").foregroundStyle(.secondary)
+            Text("Nothing to play here yet.").mutedText()
         } else {
             // Play and From start share the row, their words on one line; at
             // accessibility sizes, or when they don't fit across, one above
@@ -328,7 +329,7 @@ struct ItemView: View {
                 if action.kind == .resume {
                     HStack(spacing: 6) {
                         ProgressView(value: action.progress)
-                            .tint(.white)
+                            .tint(palette[.accentFg])
                             .frame(minWidth: 40)
                             .accessibilityHidden(true)
                         if !action.timeLeft.isEmpty {
@@ -344,7 +345,7 @@ struct ItemView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.themedProminent)
         .accessibilityValue(action.timeLeft)
         .accessibilityIdentifier("item.play")
         .onHover { if $0 { model.prefetch() } }
@@ -365,17 +366,8 @@ struct ItemView: View {
     private func buttons(_ page: ItemPage) -> some View {
         FlowLayout(spacing: 10) {
             if let target = model.castTarget {
-                PlayOnMenu(remote: app.remote, target: target)
+                PlayOnMenu(remote: app.remote, target: target, shuffle: model.canShuffle)
                     .menuStyle(.button)
-            }
-            // A show's or a season's episodes in a random order, each once.
-            if model.canShuffle {
-                Button {
-                    Task { play(await model.shuffleRequest()) }
-                } label: {
-                    Label("Shuffle", systemImage: "shuffle")
-                }
-                .accessibilityIdentifier("item.shuffle")
             }
             if page.markable {
                 Button {
@@ -386,6 +378,16 @@ struct ItemView: View {
                 .accessibilityValue(page.watched ? Text("Watched") : Text("Not watched"))
                 .accessibilityAddTraits(page.watched ? .isSelected : [])
                 .accessibilityIdentifier("item.watched")
+            }
+            // A show's or a season's episodes in a random order, each once:
+            // after Watched, as on the web and Android.
+            if model.canShuffle {
+                Button {
+                    Task { play(await model.shuffleRequest()) }
+                } label: {
+                    Label("Shuffle", systemImage: "shuffle")
+                }
+                .accessibilityIdentifier("item.shuffle")
             }
             if let listed = page.myList {
                 Button {
@@ -520,7 +522,7 @@ struct ItemView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(lines, id: \.role) { line in
                     FlowLayout(spacing: 4, lineSpacing: 2) {
-                        Text("\(line.label):").foregroundStyle(.secondary)
+                        Text("\(line.label):").mutedText()
                         ForEach(Array(line.people.enumerated()), id: \.element.id) { index, person in
                             Button(person.name + (index < line.people.count - 1 || line.more > 0 ? "," : "")) {
                                 app.shell.open(.person(person.id))
@@ -530,7 +532,7 @@ struct ItemView: View {
                             .accessibilityHint("Opens their page")
                         }
                         if line.more > 0 {
-                            Text("and \(line.more) more").foregroundStyle(.secondary)
+                            Text("and \(line.more) more").mutedText()
                         }
                     }
                     .font(.subheadline)
@@ -597,7 +599,7 @@ struct ItemView: View {
                     .accessibilityHint("Opens the season")
                     .accessibilityIdentifier("item.seasonPage")
                 } else if let tab = section.selectedTab, section.seasons.count <= 1 {
-                    Text(tab.title).foregroundStyle(.secondary)
+                    Text(tab.title).mutedText()
                 }
                 if model.canDownloadSeason {
                     Button {
@@ -610,7 +612,7 @@ struct ItemView: View {
             }
             if let episodes = section.episodes {
                 if episodes.isEmpty {
-                    Text("No episodes yet.").foregroundStyle(.secondary)
+                    Text("No episodes yet.").mutedText()
                 } else {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(episodes) { episode in
@@ -683,7 +685,7 @@ struct ItemView: View {
                                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                                     .font(.subheadline.weight(.semibold))
                                 if !stream.details.isEmpty {
-                                    Text(stream.details).font(.caption).foregroundStyle(.secondary)
+                                    Text(stream.details).font(.caption).mutedText()
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -733,6 +735,8 @@ private struct EpisodeRow: View {
     let open: () -> Void
     let play: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The theme, whose `accent-fg` its words on the accent are drawn in.
+    @Environment(\.palette) private var palette
 
     init(app: AppModel, episode: EpisodeLine, wide: Bool, open: @escaping () -> Void, play: @escaping () -> Void) {
         self.app = app
@@ -761,7 +765,7 @@ private struct EpisodeRow: View {
                         if watched {
                             Image(systemName: "checkmark.circle.fill")
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.accentColor)
+                                .foregroundStyle(palette[.accentFg], Color.accentColor)
                                 .padding(6)
                         }
                     }
@@ -778,11 +782,11 @@ private struct EpisodeRow: View {
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(episode.title).font(.headline)
-                    Text(episode.line).font(.subheadline).foregroundStyle(.secondary)
+                    Text(episode.line).font(.subheadline).mutedText()
                     if let summary = episode.summary {
                         Text(summary)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .mutedText()
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     }
                 }
@@ -821,7 +825,7 @@ private struct CastCircle: View {
                 if let character = person.character, !character.isEmpty {
                     Text(character)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .mutedText()
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                 }
@@ -853,4 +857,3 @@ private struct WidthKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
-

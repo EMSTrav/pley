@@ -74,6 +74,7 @@ public enum LibraryAdmin {
         switch kind {
         case .shows: localized("TV Shows")
         case .music: localized("Music")
+        case .audiobooks: localized("Audiobooks")
         default: localized("Movies")
         }
     }
@@ -83,16 +84,18 @@ public enum LibraryAdmin {
         switch kind {
         case .shows: "Show Name/Season 01/Show Name - S01E01.mkv"
         case .music: "Artist/Album/01 - Track.flac"
+        case .audiobooks: "Author/Book Title/01 - Chapter.mp3"
         default: "Movie Name (Year)/Movie Name (Year).mkv"
         }
     }
 
-    /// "412 movies", "38 shows", "120 artists".
+    /// "412 movies", "38 shows", "120 artists", "56 books".
     public static func count(_ library: Library) -> String {
         let n = library.itemCount
         return switch library.kind {
         case .shows: localized("\(n) shows")
         case .music: localized("\(n) artists")
+        case .audiobooks: localized("\(n) books")
         default: localized("\(n) movies")
         }
     }
@@ -103,7 +106,7 @@ public enum LibraryAdmin {
     }
 
     /// The kinds a new library can be, in the web's order.
-    public static let kinds: [LibraryKind] = [.movies, .shows, .music]
+    public static let kinds: [LibraryKind] = [.movies, .shows, .music, .audiobooks]
 }
 
 /// Settings → Libraries: the libraries in the order everyone sees them in,
@@ -116,7 +119,6 @@ public final class LibrariesAdminModel: AdminModel {
     @Published public internal(set) var scans: AdminLoad<[ScanStatus]> = .loading
     /// Moves made and not saved yet: only the last one's answer is shown.
     private var moving = 0
-    private var shown = false
 
     public func open() async {
         await readLibraries()
@@ -174,8 +176,6 @@ public final class LibrariesAdminModel: AdminModel {
     /// again each time it shows after the first, then the scans every few
     /// seconds while one is under way.
     public func watchScans() async {
-        if shown { await readAgain() }
-        shown = true
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(LibraryAdmin.scanPollMs))
             if !lost, !scanning.isEmpty { await poll() }
@@ -330,8 +330,19 @@ public final class LibraryAdminModel: AdminModel {
     public func watchScans() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(LibraryAdmin.scanPollMs))
-            if !lost, scanning { await open() }
+            if !lost, scanning { await poll() }
         }
+    }
+
+    /// Reads the library and its scan again, as the list's `poll` does: a
+    /// read that fails keeps what shows, without a toast every few seconds
+    /// while the server can't be reached.
+    func poll() async {
+        guard let id = libraryId, let api = try? await api(), let fresh = try? await api.managedLibrary(id),
+              let scans = try? await api.activity().scans
+        else { return }
+        library = .ready(fresh)
+        scan = LibraryAdmin.scan(of: id, in: scans)
     }
 }
 

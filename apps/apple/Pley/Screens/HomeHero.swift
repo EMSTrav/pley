@@ -19,7 +19,9 @@ struct HomeHero: View {
     /// The title showing: kept by Home, so it stays while the banner is scrolled away.
     @Binding var index: Int
     @ObservedObject private var actions: ItemActionsModel
-    @State private var touching = false
+    /// While a finger is on the banner. A gesture's state goes back by
+    /// itself however the gesture ends, cancelled by a scroll included.
+    @GestureState private var touching = false
     private let layout = WideLayout()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The theme, whose background the picture fades into.
@@ -94,7 +96,7 @@ struct HomeHero: View {
                 if !title.info.meta.isEmpty {
                     Text(title.info.meta.joined(separator: " · "))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .mutedText()
                         .lineLimit(1)
                 }
             }
@@ -134,7 +136,7 @@ struct HomeHero: View {
                     .frame(maxWidth: layout.wide ? nil : .infinity, minHeight: 34)
                     .padding(.horizontal, layout.wide ? 24 : 0)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.themedProminent)
             .accessibilityIdentifier("home.hero.play")
             Button {
                 run(listAction, on: title.item)
@@ -184,9 +186,8 @@ struct HomeHero: View {
     /// A swipe sideways turns to the title before or after; the banner waits while touched.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20)
-            .onChanged { _ in touching = true }
+            .updating($touching) { _, state, _ in state = true }
             .onEnded { value in
-                touching = false
                 let across = value.translation.width
                 guard abs(across) > abs(value.translation.height), abs(across) > 48 else { return }
                 turn(by: across < 0 ? 1 : -1)

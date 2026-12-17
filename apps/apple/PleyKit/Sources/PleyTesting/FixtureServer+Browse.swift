@@ -45,6 +45,9 @@ extension FixtureServer {
         /// The profile's ratings, by item; a `nil` value: taken away.
         var ratings: [Int: Double?] = [:]
         var ratingRefusal: Int?
+        var childrenRefusal: Int?
+        /// How many parts each generated audiobook has.
+        var bookParts = 0
         /// The items read ahead, in order.
         var prefetches: [Int] = []
         /// Whether a music library lists its albums (`kind=album`); a server
@@ -60,6 +63,11 @@ extension FixtureServer {
         state.withLock {
             $0.browse.libraries.append(FixtureLibrary(id: id, name: name, kind: kind, count: count, generated: true))
         }
+    }
+
+    /// Takes library `id` away, as a profile that may not see it.
+    public func removeLibrary(id: Int) {
+        state.withLock { $0.browse.libraries.removeAll { $0.id == id } }
     }
 
     /// Whether a music library lists its albums when asked (`kind=album`),
@@ -105,6 +113,17 @@ extension FixtureServer {
     /// `PUT /api/items/{id}/rating` answers this status from now on (`nil`: normally).
     public func refuseRating(status: Int?) {
         state.withLock { $0.browse.ratingRefusal = status }
+    }
+
+    /// `GET /api/items/{id}/children` answers this status from now on (`nil`: normally).
+    public func refuseChildren(status: Int?) {
+        state.withLock { $0.browse.childrenRefusal = status }
+    }
+
+    /// Every generated audiobook has `count` parts from now on, numbered
+    /// from the book's id times 10 (book 700001's are 7000010 and up).
+    public func setBookParts(_ count: Int) {
+        state.withLock { $0.browse.bookParts = count }
     }
 
     /// The rating item `id` has now; `nil` when never rated, `.some(nil)` when taken away.
@@ -278,7 +297,16 @@ extension FixtureServer {
         case ("GET", 4, "items") where parts[3] == "children":
             guard let id = Int(parts[2]), !playsVideo(s, id) else { return nil }
             return withToken(&s, request, scope: "library") { s, _ in
-                guard let items = children(id) else { return notFound(request.path) }
+                if let status = s.browse.childrenRefusal {
+                    return json(status, ["code": "refused", "message": "not now"])
+                }
+                // A generated audiobook has `bookParts` parts.
+                let book = s.browse.libraries.contains { $0.generated && $0.kind == "audiobooks" && id / 100_000 == $0.id }
+                let bookParts = (0..<s.browse.bookParts).map { n -> [String: Any] in
+                    ["id": id * 10 + n, "library_id": id / 100_000, "kind": "part", "title": "Part \(n + 1)", "index": n + 1,
+                     "user_state": ["position_ms": 0, "watched": false, "play_count": 0]]
+                }
+                guard let items = children(id) ?? (book ? bookParts : nil) else { return notFound(request.path) }
                 return json(200, ["items": items.map { patched(s, $0) }])
             }
         case ("GET", 4, "items") where parts[3] == "related":
@@ -363,12 +391,18 @@ extension FixtureServer {
     private static func items(_ s: inout State, _ library: FixtureLibrary, _ request: Request) -> Answer {
         let offset = max(Int(request.query["offset"] ?? "") ?? 0, 0)
         let limit = min(max(Int(request.query["limit"] ?? "") ?? 50, 1), 500)
+        // A server that doesn't list albums answers `kind=album` with the artists.
         let albums = library.kind == "music" && request.query["kind"] == "album" && s.browse.listsAlbums
-        let tag = "\"v\(s.browse.version)-\(library.id)-\(offset)-\(request.query["sort"] ?? "title")\(albums ? "-albums" : "")\""
+        let view = ["kind", "sort", "resolution", "dynamic_range"].map { request.query[$0] ?? "" }.joined(separator: "-")
+        let tag = "\"v\(s.browse.version)-\(library.id)-\(offset)-\(view)\(albums ? "-albums" : "")\""
         if request.headers["if-none-match"] == tag { return Answer(status: 304, headers: ["ETag": tag], body: Data()) }
         var items: [[String: Any]]
-        let total: Int
-        if library.generated {
+        var total: Int
+        if library.kind == "music", !library.generated {
+            // A music library's artists, or its albums: the fixtures' one of each.
+            total = 1
+            items = offset == 0 ? [albums ? album : artist] : []
+        } else if library.generated {
             total = library.count
             items = (offset..<min(offset + limit, library.count)).map { generated(library, $0, albums: albums) }
         } else if offset == 0 {
@@ -385,9 +419,31 @@ extension FixtureServer {
         if let watched = request.query["watched"] {
             items = items.filter { (($0["user_state"] as? [String: Any])?["watched"] as? Bool ?? false) == (watched == "true") }
         }
+        // The first page filtered by its files, as the server does (the total is then the page's).
+        let resolution = request.query["resolution"], range = request.query["dynamic_range"]
+        if resolution != nil || range != nil {
+            items = items.filter { matches($0["media"] as? [String: Any], resolution: resolution, range: range) }
+            total = items.count
+        }
         var answer = json(200, ["total": total, "items": items])
         answer.headers["ETag"] = tag
         return answer
+    }
+
+    /// Whether a title's `media` is of `resolution` and `range`, as the
+    /// server's filters read them (docs/API.md, `GET /api/libraries/{id}/items`).
+    private static func matches(_ media: [String: Any]?, resolution: String?, range: String?) -> Bool {
+        let width = media?["width"] as? Int ?? 0, height = media?["height"] as? Int ?? 0
+        let size = max(width * 9 / 16, height)
+        let found = size >= 2000 ? "4k" : size >= 1000 ? "1080" : size >= 700 ? "720" : "sd"
+        if let resolution, resolution != found { return false }
+        guard let range else { return true }
+        let own = media?["dynamic_range"] as? String ?? "sdr"
+        switch range {
+        case "hdr": return own != "sdr"
+        case "hdr10": return ["hdr10", "hdr10plus", "dolby_vision"].contains(own)
+        default: return own == range
+        }
     }
 
     /// The made-up title at `index` of a generated library: "A 0001" to
@@ -399,7 +455,8 @@ extension FixtureServer {
         let title = "\(letter) \(String(format: "%05d", index + 1))"
         var item: [String: Any] = [
             "id": library.id * 100_000 + index, "library_id": library.id,
-            "kind": library.kind == "music" ? "artist" : "movie", "title": title, "sort_title": title,
+            "kind": library.kind == "music" ? "artist" : library.kind == "audiobooks" ? "audiobook" : "movie",
+            "title": title, "sort_title": title,
             "added_at": 1_761_300_000, "user_state": ["position_ms": 0, "watched": false, "play_count": 0],
         ]
         if albums {

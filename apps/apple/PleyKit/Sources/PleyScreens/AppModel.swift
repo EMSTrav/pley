@@ -126,12 +126,20 @@ public final class AppModel: ObservableObject, SnapshotCache {
     /// views when it changes.
     @Published public private(set) var language: Language = .english
     /// The locale the language is shown in: the device's own where the
-    /// device is in that language (en-GB keeps its 24-hour clock), else
+    /// device is in that language (fr-CA keeps its dates), else
     /// the language alone.
     @Published public private(set) var locale = Locale(identifier: "en")
     /// The language picked on this device with the globe before signing
     /// in; `nil`: Automatic, the device's own.
     @Published public private(set) var pickedLanguage: Language?
+    /// How dates and times are written on this device (Settings' Date
+    /// format and Time format). The apps remake their views when it
+    /// changes, as for the language, so every date shows the new way.
+    @Published public private(set) var dateTimeFormats = DateTimeFormats()
+    /// The open server's default Date format and Time format (`GET
+    /// /api/server`), which this device's Automatic takes; the apps remake
+    /// their views when it changes too.
+    @Published public private(set) var serverFormats = DateTimeFormats()
     /// The server open, by the name it gave.
     @Published public private(set) var server: ServerEntry? {
         didSet {
@@ -139,6 +147,9 @@ public final class AppModel: ObservableObject, SnapshotCache {
             readListening()
         }
     }
+    /// Where the open server signs apps in, as the session read it: `nil`
+    /// until it has (a start without the network).
+    @Published public private(set) var serverMetadata: ServerMetadata?
     /// Why the servers or sign-in show by themselves (a sign-in that ended,
     /// the last server not answering at start); the screen clears it.
     @Published public var notice: String?
@@ -230,6 +241,8 @@ public final class AppModel: ObservableObject, SnapshotCache {
     /// The device's languages, the one it prefers first, and where the language shown goes (`ShownLanguage`).
     private let deviceLanguages: () -> [String]
     private let applyLanguage: (Language, Locale) -> Void
+    /// Where the Date format and Time format go, and the server's default with them (`DateFormats`).
+    private let applyFormats: (DateTimeFormats, DateTimeFormats) -> Void
     /// The open server's language, once `GET /api/server` answered (`known`); `code` is `nil` before one was chosen.
     private var serverLanguage: (known: Bool, code: String?) = (false, nil)
     /// The server answered the account's language with `404` or `405`: a
@@ -299,10 +312,12 @@ public final class AppModel: ObservableObject, SnapshotCache {
                     EventStream(api: $0, receiver: $1).signals()
                 },
                 deviceLanguages: @escaping () -> [String] = { ["en-US"] },
-                applyLanguage: @escaping (Language, Locale) -> Void = { _, _ in }) {
+                applyLanguage: @escaping (Language, Locale) -> Void = { _, _ in },
+                applyFormats: @escaping (DateTimeFormats, DateTimeFormats) -> Void = { _, _ in }) {
         self.session = session
         self.deviceLanguages = deviceLanguages
         self.applyLanguage = applyLanguage
+        self.applyFormats = applyFormats
         self.downloads = downloads ?? NoDownloads()
         self.snapshots = snapshots
         // The shelf reads the open server's pictures as they are.
@@ -395,6 +410,8 @@ public final class AppModel: ObservableObject, SnapshotCache {
         // The language shown last, before the server says which: nothing shows in another first.
         pickedLanguage = settings.pickedLanguage
         showLanguage(settings.lastLanguage ?? settings.pickedLanguage ?? Language.ofDevice(deviceLanguages()) ?? .english)
+        dateTimeFormats = settings.dateTimeFormats
+        applyFormats(dateTimeFormats, serverFormats)
     }
 
     /// The app as it runs: the Keychain, the system's sign-in sheet and
@@ -422,7 +439,8 @@ public final class AppModel: ObservableObject, SnapshotCache {
                         discover: { discovery.browse() }, settings: settings,
                         downloads: downloads?(settings, transport.gate), snapshots: SnapshotStore(), shelf: shelf,
                         deviceLanguages: { ShownLanguage.deviceLanguages },
-                        applyLanguage: { ShownLanguage.show($0, locale: $1) })
+                        applyLanguage: { ShownLanguage.show($0, locale: $1) },
+                        applyFormats: { DateFormats.show($0, server: $1) })
     }
 
     /// At start: opens the server used last when the app is signed in to
@@ -602,9 +620,12 @@ public final class AppModel: ObservableObject, SnapshotCache {
         downloads.forgetServer(entry.origin)
         await snapshots?.clear(origin: entry.origin)
         shelf?.forget(origin: entry.origin)
+        settings.setServerDateTimeFormats(DateTimeFormats(), origin: entry.origin)
         if server?.origin == entry.origin {
             goOnline()
             server = nil
+            serverMetadata = nil
+            showServerFormats(DateTimeFormats())
             user = nil
             requests.reset()
         }
@@ -852,7 +873,6 @@ public final class AppModel: ObservableObject, SnapshotCache {
         if tv { shell.select(.nowPlaying) }
     }
 
-    /// The books' speed on this device, kept for the next book.
     /// The listening log of the profile signed in, read again for another profile or server.
     private func readListening() {
         guard let user, let origin = server?.origin else {
@@ -871,6 +891,7 @@ public final class AppModel: ObservableObject, SnapshotCache {
         listening = log
     }
 
+    /// The books' speed on this device, kept for the next book.
     public func setBookSpeed(_ speed: Double) {
         music.setSpeed(speed)
         settings.bookSpeed = music.bookSpeed
@@ -1171,8 +1192,10 @@ public final class AppModel: ObservableObject, SnapshotCache {
         Task { [weak self] in
             guard let self, let api = await self.session.api, self.eventsRunning else { return }
             // What this device takes says whether Live TV shows: not known yet (a sign-in, another
-            // profile), it is read first, so the stream opens once, saying it.
-            if self.shell.liveTv == nil, let summary = try? await self.live.summary(), self.user != nil {
+            // profile), it is read first, so the stream opens once, saying it. A read that answered
+            // meanwhile (`loadLiveTv`'s) may be newer: it stays.
+            if self.shell.liveTv == nil, let summary = try? await self.live.summary(), self.user != nil,
+               self.shell.liveTv == nil {
                 self.shell.setLiveTv(summary)
             }
             guard self.eventsRunning else { return }
@@ -1526,11 +1549,13 @@ public final class AppModel: ObservableObject, SnapshotCache {
         guard case .some(.none) = outcome, offline, let user else { return false }
         stopReconnecting()
         offline = false
+        serverMetadata = await session.metadata
         if let api = await session.api, let fresh = try? await api.me() { self.user = fresh }
         let info = await session.serverInfo
         serverLanguage = (info != nil, info?.language)
         if info?.language != nil { languageRouteMissing = false }
         followLanguage()
+        if let server { followServerFormats(info, origin: server.origin) }
         if let server, let name = info?.name {
             self.server = ServerEntry(origin: server.origin, name: BonjourTXT.cleanName(name).isEmpty ? server.name
                                         : BonjourTXT.cleanName(name), id: server.id, saved: server.saved,
@@ -1571,15 +1596,8 @@ public final class AppModel: ObservableObject, SnapshotCache {
                                          caps: { await caps.warmUp().report }))
     }
 
-    // MARK: Language
+    // MARK: Appearance
 
-    /// The language the app should show now (docs/APPLE.md, "Languages"),
-    /// shown at once: signed in, the account's own, else this device's (the
-    /// one picked with the globe, else the first of the device's that Pley
-    /// has), else the server's, else English; without an account, this
-    /// device's, else English. While the app is starting, or signed in on a
-    /// device in a language Pley doesn't have before the server has said
-    /// its own, the language shown stays.
     /// The palette for where the app is: the profile's pick inside it, else
     /// Midnight; kept as the one shown last, for the next start.
     private func followAppearance() {
@@ -1606,6 +1624,15 @@ public final class AppModel: ObservableObject, SnapshotCache {
         settings.lastPalette = palette
     }
 
+    // MARK: Language
+
+    /// The language the app should show now (docs/APPLE.md, "Languages"),
+    /// shown at once: signed in, the account's own, else this device's (the
+    /// one picked with the globe, else the first of the device's that Pley
+    /// has), else the server's, else English; without an account, this
+    /// device's, else English. While the app is starting, or signed in on a
+    /// device in a language Pley doesn't have before the server has said
+    /// its own, the language shown stays.
     private func followLanguage() {
         let here = pickedLanguage ?? Language.ofDevice(deviceLanguages())
         let wanted: Language?
@@ -1629,6 +1656,28 @@ public final class AppModel: ObservableObject, SnapshotCache {
         self.locale = locale
         // The server writes Home's and the libraries' row titles in the language asked for.
         if user != nil { homeVersion += 1 }
+    }
+
+    /// Settings' Date format and Time format, kept on this device and shown at once.
+    public func setDateTimeFormats(_ formats: DateTimeFormats) {
+        settings.dateTimeFormats = formats
+        guard formats != dateTimeFormats else { return }
+        applyFormats(formats, serverFormats)
+        dateTimeFormats = formats
+    }
+
+    /// The default formats of the server at `origin`, shown at once: the
+    /// ones it just said (`info`), kept for the next start; before it
+    /// answers, the ones it said last.
+    private func followServerFormats(_ info: ServerInfo?, origin: String) {
+        if let info { settings.setServerDateTimeFormats(info.formats, origin: origin) }
+        showServerFormats(info?.formats ?? settings.serverDateTimeFormats(origin: origin))
+    }
+
+    private func showServerFormats(_ formats: DateTimeFormats) {
+        guard formats != serverFormats else { return }
+        applyFormats(dateTimeFormats, formats)
+        serverFormats = formats
     }
 
     /// What the account's Automatic stands for here: this device's language
@@ -1875,9 +1924,11 @@ public final class AppModel: ObservableObject, SnapshotCache {
             await images.empty()
         }
         let info = await session.serverInfo
+        serverMetadata = await session.metadata
         serverLanguage = (info != nil, info?.language)
         if info?.language != nil { languageRouteMissing = false }
         followLanguage()
+        followServerFormats(info, origin: home)
         let given = info?.name
         let shown = given.map { BonjourTXT.cleanName($0) }.flatMap { $0.isEmpty ? nil : $0 } ?? name
         server = ServerEntry(origin: home, name: shown, id: id, saved: saved, found: found)
@@ -1922,12 +1973,13 @@ public func describe(_ error: any Error) -> String {
 }
 
 /// `text` as a sentence: a capital first, a full stop last. The app's own
-/// texts come in lower case without one, as the Android app's do.
-public func asSentence(_ text: String) -> String {
+/// texts come in lower case without one, as the Android app's do. The
+/// capital is the language shown's: Turkish writes "i" as "İ". Chinese and
+/// Japanese end with "。" (`Language.fullStop`).
+public func asSentence(_ text: String, locale: Locale = ShownLanguage.locale) -> String {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let first = trimmed.first else { return trimmed }
-    let capital = first.uppercased() + trimmed.dropFirst()
-    return ".…!?".contains(capital.last!) ? capital : capital + "."
+    return Language.fullStop(String(first).uppercased(with: locale) + trimmed.dropFirst())
 }
 
 /// Where the app opens on a server it is signed in to (Android TV's start

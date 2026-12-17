@@ -7,10 +7,11 @@ import SwiftUI
 /// there), Library (every title, sorted and filtered, in a grid read 100 at a
 /// time) and Collections (not for music). Its title is a menu of the
 /// profile's other libraries, which shows one instead (`ShellModel.switchLibrary`).
-/// Sort is a menu with the order beside it; the filters are a sheet on iPhone
-/// and a menu on iPad and Mac, and Filter has a dot while one is on; More has
-/// Save as Smart Playlist. Sorted by title, a strip of letters down the side
-/// jumps through the grid. The page opens as it was left, or as See all asks.
+/// Sort is a menu with the order beside it; the filters (watched, genre,
+/// year, resolution and dynamic range) are a sheet on iPhone and a menu on
+/// iPad and Mac, and Filter has a dot while one is on; More has Save as
+/// Smart Playlist. Sorted by title, a strip of letters down the side jumps
+/// through the grid. The page opens as it was left, or as See all asks.
 /// A music library's Library tab lists Artists or Albums, and Make a Mix
 /// is in its toolbar while the server makes mixes.
 struct LibraryView: View {
@@ -28,6 +29,10 @@ struct LibraryView: View {
     var body: some View {
         content
             .navigationTitle(model.title)
+            #if os(iOS)
+            // A large title can't open its menu: inline, it has the chevron.
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbarTitleMenu { otherLibraries }
             .toolbar { toolbar }
             .sheet(isPresented: $filtering) {
@@ -45,6 +50,7 @@ struct LibraryView: View {
                         }
                 }
                 .presentationDetents([.medium, .large])
+                .sheetThemed()
             }
             .sheet(item: $mixing) { request in MakeMixSheet(app: app, request: request) }
             .task { await model.load() }
@@ -77,7 +83,7 @@ struct LibraryView: View {
                 if let notice = model.notice {
                     Text(asSentence(notice))
                         .font(.footnote)
-                        .foregroundStyle(.red)
+                        .dangerText()
                         .padding(.horizontal)
                 }
                 switch model.params.tab {
@@ -102,7 +108,7 @@ struct LibraryView: View {
                     }
                     Text(listing)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .mutedText()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Metrics.gutter(regular: layout.wide))
                         .padding(.bottom, 4)
@@ -191,15 +197,17 @@ struct LibraryView: View {
                             .accessibilityIdentifier("library.filter")
                     }
                 }
-                Menu {
-                    Button { model.saveAs() } label: {
-                        Label("Save as Smart Playlist…", systemImage: "text.badge.plus")
+                if model.savable {
+                    Menu {
+                        Button { model.saveAs() } label: {
+                            Label("Save as Smart Playlist…", systemImage: "text.badge.plus")
+                        }
+                        .accessibilityIdentifier("library.saveAs")
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
                     }
-                    .accessibilityIdentifier("library.saveAs")
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
+                    .accessibilityIdentifier("library.more")
                 }
-                .accessibilityIdentifier("library.more")
                 #if os(macOS)
                 Button {
                     Task { await model.reload() }
@@ -380,6 +388,24 @@ private struct LibraryFiltersForm: View {
                     }
                     .accessibilityIdentifier("library.filter.year")
                 }
+                if !model.resolutions.isEmpty {
+                    Picker("Resolution", selection: Binding(get: { model.params.resolution },
+                                                            set: { model.filter(resolution: $0) })) {
+                        Text("Any").tag(ResolutionFilter?.none)
+                        ForEach(model.resolutions, id: \.self) { Text(verbatim: $0.label).tag(ResolutionFilter?.some($0)) }
+                    }
+                    .accessibilityIdentifier("library.filter.resolution")
+                }
+                if !model.dynamicRanges.isEmpty {
+                    Picker("Dynamic range", selection: Binding(get: { model.params.dynamicRange },
+                                                               set: { model.filter(dynamicRange: $0) })) {
+                        Text("Any").tag(DynamicRangeFilter?.none)
+                        ForEach(model.dynamicRanges, id: \.self) {
+                            Text(verbatim: $0.label).tag(DynamicRangeFilter?.some($0))
+                        }
+                    }
+                    .accessibilityIdentifier("library.filter.dynamicRange")
+                }
                 if model.params.filtered {
                     Button("Clear Filters", role: .destructive) { model.clearFilters() }
                         .accessibilityIdentifier("library.filter.clear")
@@ -412,6 +438,22 @@ private struct LibraryFiltersMenu: View {
             Picker("Year", selection: Binding(get: { model.params.year }, set: { model.filter(year: $0) })) {
                 Text("Any").tag(Int?.none)
                 ForEach(model.filters.years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
+            }
+            .pickerStyle(.menu)
+        }
+        if !model.resolutions.isEmpty {
+            Picker("Resolution", selection: Binding(get: { model.params.resolution },
+                                                    set: { model.filter(resolution: $0) })) {
+                Text("Any").tag(ResolutionFilter?.none)
+                ForEach(model.resolutions, id: \.self) { Text(verbatim: $0.label).tag(ResolutionFilter?.some($0)) }
+            }
+            .pickerStyle(.menu)
+        }
+        if !model.dynamicRanges.isEmpty {
+            Picker("Dynamic range", selection: Binding(get: { model.params.dynamicRange },
+                                                       set: { model.filter(dynamicRange: $0) })) {
+                Text("Any").tag(DynamicRangeFilter?.none)
+                ForEach(model.dynamicRanges, id: \.self) { Text(verbatim: $0.label).tag(DynamicRangeFilter?.some($0)) }
             }
             .pickerStyle(.menu)
         }

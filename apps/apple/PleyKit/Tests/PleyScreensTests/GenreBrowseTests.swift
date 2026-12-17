@@ -43,6 +43,25 @@ import Testing
         #expect(model.libraryId == 2)
     }
 
+    @Test func aGenreNeverOpensTheNextLibraryBeforeItsGenresCome() async throws {
+        let server = try await fixture()
+        defer { server.stop() }
+        let app = try await signedIn(server)
+        let model = GenreBrowseModel(app: app)
+        await model.load()
+        // The answer waits until the checks are done, however slow the machine.
+        server.hold(path: "/api/libraries/2/filters", method: "GET")
+        let switching = Task { await model.choose(2) }
+        #expect(await eventually { !server.requests("/api/libraries/2/filters").isEmpty })
+        // Movies' genres still show, and still open Movies.
+        #expect(model.libraryName == "Movies")
+        #expect(model.screen(for: "Action") == .library(1, view: "genre=Action"))
+        server.release(path: "/api/libraries/2/filters", method: "GET")
+        await switching.value
+        #expect(model.libraryName == "TV Shows")
+        #expect(model.screen(for: "Drama") == .library(2, view: "genre=Drama"))
+    }
+
     @Test func aGenresColorIsItsOwnWhereverItShows() {
         #expect(GenreBrowseModel.tint("Drama") == GenreBrowseModel.tint("drama"))
         #expect((0..<GenreBrowseModel.tints).contains(GenreBrowseModel.tint("Science Fiction")))

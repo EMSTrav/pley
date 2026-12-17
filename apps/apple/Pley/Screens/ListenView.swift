@@ -1,19 +1,21 @@
 import PleyModel
+import PleyPlayerViews
 import PleyScreens
 import SwiftUI
 
 /// Listen, the iPhone's tab in place of Playlists (`ListenModel`): Recently
 /// Played, the playlists with New Playlist and Make a Mix first (a video
-/// playlist marked Video), Artists, and the music libraries, each part left out while it
-/// has nothing. While the profile has an audiobook library, a Music |
-/// Audiobooks switch tops it; Audiobooks is its own home
-/// (`BooksHome`). The iPad's and the
-/// Mac's sidebar keep Playlists and the music and audiobook libraries as
-/// rows of their own.
+/// playlist marked Video), Artists, and the music libraries, each part left
+/// out while it has nothing. While the profile has an audiobook library, a
+/// Music | Audiobooks switch tops it; Audiobooks is its own home
+/// (`BooksHome`). The iPad's and the Mac's sidebar keep Playlists and the
+/// music and audiobook libraries as rows of their own.
 struct ListenView: View {
     @ObservedObject private var app: AppModel
     @StateObject private var model: ListenModel
     @ObservedObject private var playlists: PlaylistsModel
+    /// Watched for its libraries: opened before they arrive, the tab reads again when they do.
+    @ObservedObject private var shell: ShellModel
     private let layout = WideLayout()
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
     @State private var mixing: MixRequest?
@@ -23,6 +25,7 @@ struct ListenView: View {
         let model = ListenModel(app: app)
         _model = StateObject(wrappedValue: model)
         _playlists = ObservedObject(wrappedValue: model.playlists)
+        _shell = ObservedObject(wrappedValue: app.shell)
     }
 
     private var tileWidth: CGFloat { 108 * min(max(typeScale, 1), Metrics.maxTileScale) }
@@ -38,9 +41,9 @@ struct ListenView: View {
                     .accessibilityIdentifier("playlists.new")
                 }
             }
-            // Read again each time it shows: plays and playlists change from other pages.
             .sheet(item: $mixing) { request in MakeMixSheet(app: app, request: request) }
-            .task(id: app.shell.libraries.map(\.id)) { await model.load() }
+            // Read again each time it shows: plays and playlists change from other pages.
+            .task(id: shell.libraries.map(\.id)) { await model.load() }
             .reloads(app) { await model.load() }
     }
 
@@ -111,7 +114,7 @@ struct ListenView: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, gutter)
             if let notice = playlists.notice {
-                Text(asSentence(notice)).font(.footnote).foregroundStyle(.red).padding(.horizontal, gutter)
+                Text(asSentence(notice)).font(.footnote).dangerText().padding(.horizontal, gutter)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: Metrics.tileSpacing) {
@@ -148,7 +151,7 @@ struct ListenView: View {
             Image(systemName: symbol).font(.title2)
             Text(title).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
         }
-        .foregroundStyle(.secondary)
+        .mutedText()
         .frame(width: tileWidth, height: tileWidth)
         .overlay {
             RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous)
@@ -176,7 +179,7 @@ struct ListenView: View {
                             .background(Color.pink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         VStack(alignment: .leading, spacing: 1) {
                             Text(library.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                            Text(Words.libraryCount(library)).font(.subheadline).foregroundStyle(.secondary)
+                            Text(Words.libraryCount(library)).font(.subheadline).mutedText()
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)

@@ -13,9 +13,10 @@ private let managing = FixtureServer.allScopes + " server"
 
 /// An administrator's app on `server`, signed in with `scope`, at Home.
 @MainActor
-private func signedIn(_ server: FixtureServer, scope: String = managing, client: AppClient = .ios) async throws
-    -> AppModel {
+private func signedIn(_ server: FixtureServer, scope: String = managing, client: AppClient = .ios,
+                      refusing: Bool = false) async throws -> AppModel {
     server.listServerScope()
+    server.refuseServerScope(refusing)
     let store = MemoryTokenStore()
     let tokens = server.issueTokens(scope: scope)
     try await store.save(StoredTokens(
@@ -45,13 +46,39 @@ private func signedIn(_ server: FixtureServer, scope: String = managing, client:
         #expect(viewer.adminAccess == .none)
     }
 
-    @Test func theMacAndAppleTVNeverManage() {
+    @Test func signingInAgainIsOfferedOnlyWhereTheServerWouldAllowIt() async throws {
+        // A server from before iPhones could manage it lists `server`
+        // without naming them, and would refuse it after the password.
+        let server = try await fixture()
+        defer { server.stop() }
+        let old = try await signedIn(server, scope: FixtureServer.allScopes, refusing: true)
+        #expect(old.serverMetadata?.scopesSupported?.contains("server") == true)
+        #expect(old.adminAccess == .none)
+        // A sign-in that has it manages, whatever the metadata says.
+        let manages = try await signedIn(server, refusing: true)
+        #expect(manages.adminAccess == .manages)
+    }
+
+    @Test func theMacAndAppleTVNeverManage() throws {
         var user = User(id: 2, username: "alex", name: "Alex")
         user.accountAdmin = true
         user.scope = managing
-        #expect(AdminAccess.of(user, client: .ios) == .manages)
-        #expect(AdminAccess.of(user, client: .macos) == .none)
-        #expect(AdminAccess.of(user, client: .tvos) == .none)
+        let origin = "http://192.168.1.20:7539"
+        let named = try ServerMetadata.parse(JSONSerialization.data(withJSONObject: [
+            "issuer": origin, "authorization_endpoint": origin + "/oauth/authorize",
+            "token_endpoint": origin + "/api/oauth/token", "revocation_endpoint": origin + "/api/oauth/revoke",
+            "code_challenge_methods_supported": ["S256"], "scopes_supported": ["library", "server"],
+            "pley_server_scope_clients": AppClient.allCases.map(\.clientID),
+        ]), origin: origin)
+        for metadata in [named, nil] {
+            #expect(AdminAccess.of(user, client: .ios, metadata: metadata) == .manages)
+            #expect(AdminAccess.of(user, client: .macos, metadata: metadata) == .none)
+            #expect(AdminAccess.of(user, client: .tvos, metadata: metadata) == .none)
+        }
+        user.scope = FixtureServer.allScopes
+        #expect(AdminAccess.of(user, client: .ios, metadata: named) == .signInAgain)
+        #expect(AdminAccess.of(user, client: .ios, metadata: nil) == .none)
+        #expect(AdminAccess.of(user, client: .macos, metadata: named) == .none)
     }
 
     @Test func signingInToManageSaysWhy() async throws {
@@ -102,6 +129,31 @@ private func signedIn(_ server: FixtureServer, scope: String = managing, client:
         await model.loadMore()
         #expect(model.plays.count == 20)
         #expect(server.requests("/api/history").last?.query["offset"] == "10")
+    }
+
+    @Test func morePlaysShownThanAPageAreReadAgainInPages() async throws {
+        let server = try await fixture()
+        defer { server.stop() }
+        server.setHistory(count: 230)
+        let app = try await signedIn(server)
+        let model = DashboardModel(app: app)
+        await model.open()
+        for _ in 0..<21 { await model.loadMore() }
+        #expect(model.plays.count == 220)
+        let before = server.requests("/api/history").count
+        await model.open()
+        // The server answers 200 at most: the rest come in a second page.
+        let asked = server.requests("/api/history").dropFirst(before).map { [$0.query["offset"], $0.query["limit"]] }
+        #expect(asked == [["0", "200"], ["200", "20"]])
+        #expect(model.plays.count == 220)
+        #expect(model.canLoadMore)
+    }
+
+    @Test func whyTheLibrariesWorkWaits() {
+        #expect(DashboardWords.libraryWork(LibraryWorkStatus(waiting: "scanning"), now: 0)
+            == "waits while new libraries are scanned or imported")
+        #expect(DashboardWords.libraryWork(LibraryWorkStatus(waiting: "playing"), now: 0) == "waits while something plays")
+        #expect(DashboardWords.libraryWork(LibraryWorkStatus(), now: 0) == nil)
     }
 
     @Test func whatPlaysIsShownMovingOnAndStoppedWithAMessage() async throws {
@@ -202,7 +254,8 @@ private func signedIn(_ server: FixtureServer, scope: String = managing, client:
         let libraries = try #require(model.libraries.value)
         #expect(libraries.map(\.name) == ["Movies", "TV Shows", "Music"])
         #expect(libraries.first?.paths == ["/mnt/media/Movies"])
-        #expect(server.requests("/api/libraries").last?.query["order"] == "shared")
+        // The app's own read of the libraries may come after it (Apple TV's rail).
+        #expect(server.requests("/api/libraries").contains { $0.query["order"] == "shared" })
 
         await model.move(from: 2, to: 0)
         #expect(model.libraries.value?.map(\.name) == ["Music", "Movies", "TV Shows"])
@@ -238,6 +291,27 @@ private func signedIn(_ server: FixtureServer, scope: String = managing, client:
         await model.save()
         #expect(model.finished)
         #expect(server.adminLibraryNames.last == "TV Shows")
+    }
+
+    @Test func anAudiobookLibraryIsAddedAsTheWebAddsIt() async throws {
+        let server = try await fixture()
+        defer { server.stop() }
+        let app = try await signedIn(server)
+        #expect(LibraryAdmin.kinds == [.movies, .shows, .music, .audiobooks])
+        #expect(LibraryAdmin.layoutExample(.audiobooks) == "Author/Book Title/01 - Chapter.mp3")
+        let model = LibraryAdminModel(app: app, libraryId: nil)
+        model.form?.kind = .audiobooks
+        model.addPath("/mnt/media/Audiobooks")
+        await model.save()
+        #expect(model.finished)
+        #expect(server.adminLibraryNames.last == "Audiobooks")
+        let list = LibrariesAdminModel(app: app)
+        await list.open()
+        let added = try #require(list.libraries.value?.last)
+        #expect(added.kind == .audiobooks && added.tmdbCollections)
+        #expect(LibraryAdmin.kindName(added.kind) == "Audiobooks")
+        #expect(LibraryAdmin.count(Library(id: 11, name: "Books", kind: .audiobooks, itemCount: 56)) == "56 books")
+        #expect(LibraryAdmin.count(Library(id: 11, name: "Books", kind: .audiobooks, itemCount: 1)) == "1 book")
     }
 
     @Test func turningCollectionsOffAsksFirstAndIsSentOnlyWhenChanged() async throws {

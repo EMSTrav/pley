@@ -284,6 +284,9 @@ public final class PlaybackController: ObservableObject {
     /// The show's episodes in its order, when the server lists them
     /// (`GET /api/items/{id}/episodes`): what Previous plays outside a queue.
     private var showOrder: [Int]?
+    /// The show or season whose shuffle was turned off: turned on again, the
+    /// same is shuffled (a season's stays the season's).
+    private var unshuffled: Int?
     private var episodesTask: Task<Void, Never>?
     /// The Up Next countdown's time left, counted on the clock while it is meant to play.
     private var countdownLeftMs: Int?
@@ -463,30 +466,36 @@ public final class PlaybackController: ObservableObject {
     /// this one, in order. It plays on either way.
     public func toggleShuffle() {
         guard !closed, !stopped, state.canShuffle, let item else { return }
-        if request.queue?.kind == .shuffle {
+        if let queue = request.queue, queue.kind == .shuffle {
+            unshuffled = queue.id
             request.queue = nil
             queueChanged(PlayerTexts.shuffleOff)
             return
         }
         guard let show = item.summary.grandparentId else { return }
+        let of = unshuffled.flatMap { $0 == item.summary.parentId ? $0 : nil } ?? show
         let api = env.api
         let itemId = item.id
         Task { [weak self] in
-            let ids = (try? await api.episodes(of: show, shuffle: true)) ?? nil
+            let ids = (try? await api.episodes(of: of, shuffle: true)) ?? nil
             guard let self, !self.closed, self.item?.id == itemId else { return }
             let others = (ids ?? []).filter { $0 != itemId }
             guard !others.isEmpty else {
                 self.state.notice = PlayerTexts.nothingToShuffle
                 return
             }
-            self.request.queue = PlayQueue(kind: .shuffle, id: show, itemIds: [itemId] + others)
+            self.request.queue = PlayQueue(kind: .shuffle, id: of, itemIds: [itemId] + others)
             self.queueChanged(PlayerTexts.shuffleOn)
         }
     }
 
-    /// The queue changed under what plays: what comes next is looked up
-    /// again, and the list, Previous and Shuffle follow.
+    /// The queue changed under what plays: what was to come next is
+    /// forgotten, and the list, Previous and Shuffle follow. With Up Next
+    /// showing, or at the end, what comes next in the new order takes the
+    /// card at once, as on the other apps; otherwise it is looked up when
+    /// its time comes.
     private func queueChanged(_ notice: String) {
+        let card = state.upNext
         hideUpNext()
         nextLookup?.cancel()
         nextLookup = nil
@@ -494,6 +503,14 @@ public final class PlaybackController: ObservableObject {
         nextAsked = false
         state.notice = notice
         followEpisodes()
+        let queue = request.queue
+        guard card != nil || ended, let item, NextUp.hasNext(item.kind, queue: queue) else { return }
+        // A card that waited (autoplay off, or canceled before the end) keeps waiting.
+        let counting = card.map { $0.secondsLeft != nil } ?? true
+        lookUpNext { [weak self] found in
+            guard let self, let found, !self.closed, !self.stopped, self.request.queue == queue else { return }
+            self.showUpNext(found, countdown: counting)
+        }
     }
 
     /// Reads item `id`, then plays it through `queue`.
@@ -859,19 +876,21 @@ public final class PlaybackController: ObservableObject {
         }
     }
 
-    /// The video plays on a TV through AirPlay rather than on this device.
+    /// The video plays, or means to, on a TV through AirPlay rather than on
+    /// this device. Paused there, it doesn't count.
     public var playsOnAirPlay: Bool {
-        !closed && (engine?.sample().external ?? false)
+        !closed && !stopped && wantPlay && !ended && engine?.playsExternally() == true
     }
 
     /// iPhone, iPad and Apple TV: the app went to the background. It
     /// pauses and reports; the session is kept. Returns once the report
-    /// went out (the app holds a background task until then). A video on a
-    /// TV through AirPlay plays on, as the TV shows it, and reports as it
-    /// plays.
+    /// went out (the app holds a background task until then). A video
+    /// playing on a TV through AirPlay plays on, as the TV shows it, and
+    /// reports as it plays; its session is checked on return all the same.
     public func appWillBackground() async {
-        guard !closed, !playsOnAirPlay else { return }
+        guard !closed else { return }
         backgroundedAt = env.clock.now()
+        guard !playsOnAirPlay else { return }
         pause()
         await env.reporter.flush(timeoutMs: Self.flushMs, clock: env.clock)
     }
@@ -2201,12 +2220,12 @@ public final class PlaybackController: ObservableObject {
         fail(Self.sentence(words), canRetry: canRetry)
     }
 
-    /// The app's lower-case texts as a sentence.
-    static func sentence(_ text: String) -> String {
+    /// The app's lower-case texts as a sentence, the capital the language
+    /// shown's: Turkish writes "i" as "İ". Chinese and Japanese end with "。".
+    static func sentence(_ text: String, locale: Locale = ShownLanguage.locale) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first else { return trimmed }
-        let capital = first.uppercased() + trimmed.dropFirst()
-        return ".…!?".contains(capital.last!) ? capital : capital + "."
+        return Language.fullStop(String(first).uppercased(with: locale) + trimmed.dropFirst())
     }
 }
 

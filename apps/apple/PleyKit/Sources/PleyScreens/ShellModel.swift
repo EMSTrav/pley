@@ -222,11 +222,12 @@ public final class ShellModel: ObservableObject {
         sections = Self.sections(tv: tv, libraries: [])
         let last = settings.lastSection.flatMap(ShellSection.init(key:))
         if let last, Self.underLibraryTab(last, tv: tv), last != .libraries { lastLibrary = last }
-        // A library's section, Live TV's and requests', wait on Home for what decides whether they show.
+        // A library's section, Live TV's and requests', and Apple TV's Libraries (on the rail only
+        // past `railLibraries`), wait on Home for what decides whether they show.
         if case .library = last {
             restoring = last
             section = .home
-        } else if last == .liveTv || last == .requests {
+        } else if last == .liveTv || last == .requests || (tv && last == .libraries) {
             restoring = last
             section = .home
         } else {
@@ -280,6 +281,14 @@ public final class ShellModel: ObservableObject {
 
     /// Whether Live TV shows: open to this profile, with channels.
     public var showsLiveTv: Bool { liveTv?.available == true }
+
+    /// Apple TV's rail entry for the section showing: its own, or for a
+    /// library past the first `railLibraries`, which has none, Libraries,
+    /// which lists it.
+    public var railEntry: ShellSection {
+        if case .library = section, !sections.contains(section), sections.contains(.libraries) { return .libraries }
+        return section
+    }
 
     /// Whether `section` is one this device can show now.
     public func shows(_ section: ShellSection) -> Bool {
@@ -451,6 +460,7 @@ public final class ShellModel: ObservableObject {
     /// or sign-in sees other things.
     public func reset() {
         restoring = nil
+        lastLibrary = nil
         paths = [:]
         libraries = []
         liveTv = nil

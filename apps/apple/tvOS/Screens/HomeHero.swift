@@ -28,6 +28,7 @@ struct HomeHero: View {
     var focus: FocusState<HomeHeroButton?>.Binding
     @ObservedObject private var actions: ItemActionsModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The theme, whose background the words' shadow is.
     @Environment(\.palette) private var palette
 
     init(app: AppModel, titles: [FeaturedTitle], index: Binding<Int>, shows: Bool,
@@ -41,6 +42,7 @@ struct HomeHero: View {
     }
 
     /// The banner's height while it shows: the first row peeks out below it.
+    /// Its words give up lines rather than push the buttons into the first row.
     static let height: CGFloat = 560
 
     private var current: FeaturedTitle { titles[min(index, titles.count - 1)] }
@@ -52,17 +54,22 @@ struct HomeHero: View {
             // then sit at the bottom of the info block's room, just above the rows.
             if shows { words(title) }
             Spacer(minLength: 0)
-            // The dashes beside the buttons, as the other TV apps have them.
+            // The dashes beside the buttons, as the other TV apps have them. The buttons
+            // and the dashes have their room first; the words take what is left.
             HStack(spacing: 48) {
                 buttons(title)
                 dashes
                     .opacity(titles.count > 1 ? 1 : 0)
             }
             .opacity(shows ? 1 : 0)
-            .padding(.bottom, 24)
+            // While the banner shows, its own padding keeps it a row's spacing above the rows.
+            .padding(.bottom, shows ? 0 : 24)
+            .layoutPriority(1)
         }
         .padding(.horizontal, Metrics.gutter)
         .padding(.top, 20)
+        // As far from the first row's heading as the rows are from each other.
+        .padding(.bottom, shows ? Metrics.rowSpacing : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(Motion.animation(.easeInOut(duration: 0.35), reduced: reduceMotion), value: index)
         .task(id: "\(index) \(shows) \(titles.map(\.id))") { await turnLater() }
@@ -92,8 +99,8 @@ struct HomeHero: View {
             }
         }
         .frame(maxWidth: 1000, alignment: .leading)
-        // Readable over the bright parts of a backdrop the scrim doesn't darken enough.
-        .shadow(color: .black.opacity(0.6), radius: 8)
+        // Readable over the parts of a backdrop the scrim doesn't fade enough.
+        .shadow(color: palette[.bg].opacity(0.6), radius: 8)
         // Another title's words fade in, at once under Reduce Motion.
         .id(title.id)
         .transition(.opacity)

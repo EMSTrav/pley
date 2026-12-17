@@ -8,12 +8,15 @@ extension SettingsSections {
     /// small preview with its name and caption, in the picker's order; then
     /// the accents, Default (the theme's own) first, each a swatch in its
     /// color over the theme picked. A pick shows at once, everywhere, and
-    /// is kept for this profile on this device.
+    /// is kept for this profile on this device. Outside a profile, which
+    /// the Mac's Settings window can be, Pley is Midnight: the picks wait
+    /// for one.
     struct Appearance: View {
         @ObservedObject var app: AppModel
 
         var body: some View {
             let palette = app.palette
+            let inProfile = app.root == .signedIn
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 12) {
@@ -25,12 +28,14 @@ extension SettingsSections {
                     }
                     .padding(.vertical, 6)
                 }
+                .edgeToEdgeRow()
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Theme")
                 .accessibilityIdentifier("settings.theme")
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Accent")
                         .font(.subheadline.weight(.semibold))
+                        .rowInset()
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 14) {
                             ForEach([nil] + PleyAccent.allCases.map(Optional.some), id: \.self) { accent in
@@ -43,16 +48,24 @@ extension SettingsSections {
                         }
                         .padding(.vertical, 4)
                     }
+                    .scrollInset()
                     Text("Affects buttons, links and other focal items.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .mutedText()
+                        .rowInset()
                 }
                 .padding(.vertical, 4)
+                .wholeRow()
             } header: {
                 Text("Appearance")
             } footer: {
-                Text("How Pley looks for you on this device. Each profile keeps its own.")
+                if inProfile {
+                    Text("How Pley looks for you on this device. Each profile keeps its own.")
+                } else {
+                    Text("Open a profile to pick how Pley looks for it.")
+                }
             }
+            .disabled(!inProfile)
         }
     }
 }
@@ -65,6 +78,8 @@ private struct ThemeCard: View {
     let accent: PleyAccent?
     let picked: Bool
     let pick: () -> Void
+    @ScaledMetric(relativeTo: .subheadline) private var width: CGFloat = 128
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let palette = Palette(theme: theme, accent: accent)
@@ -79,7 +94,7 @@ private struct ThemeCard: View {
                         if picked {
                             Image(systemName: "checkmark.circle.fill")
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.accentColor)
+                                .foregroundStyle(palette[.accentFg], palette[.accent])
                                 .font(.body)
                                 .padding(5)
                         }
@@ -88,13 +103,15 @@ private struct ThemeCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(theme.about)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
+                    .mutedText()
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
                     .multilineTextAlignment(.leading)
             }
-            .frame(width: 128, alignment: .leading)
+            // Wider with the text size, so a large size's name and words aren't cut short.
+            .frame(width: width, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -122,7 +139,7 @@ private struct ThemeCard: View {
             .background(palette[.surface], in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .padding(8)
         }
-        .frame(width: 128, height: 80)
+        .frame(width: width, height: width * 0.625)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
@@ -162,4 +179,51 @@ private struct AccentSwatch: View {
         .accessibilityLabel(name)
         .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
     }
+}
+
+/// A row whose cards scroll to the section's edges, not the row's inset,
+/// where they were cut off; its words keep the inset. From iOS 17 on
+/// iPhone and iPad: iOS 16 can't put the inset in the scroll's margins, so
+/// there the row keeps the system's.
+private struct FormInset: ViewModifier {
+    enum Part { case wholeRow, scroll, words }
+    let part: Part
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// A Form row's inset: 16 points in a compact width, 20 in a regular one.
+    private var inset: CGFloat { sizeClass == .regular ? 20 : 16 }
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 17, *) {
+            switch part {
+            case .wholeRow:
+                content
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    // The separator below starts where the words do, as the other rows'.
+                    .alignmentGuide(.listRowSeparatorLeading) { [inset] _ in inset }
+            case .scroll:
+                content.contentMargins(.horizontal, inset, for: .scrollContent)
+            case .words:
+                content.padding(.horizontal, inset)
+            }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+private extension View {
+    func edgeToEdgeRow() -> some View {
+        scrollInset().wholeRow()
+    }
+
+    func wholeRow() -> some View { modifier(FormInset(part: .wholeRow)) }
+    func scrollInset() -> some View { modifier(FormInset(part: .scroll)) }
+    func rowInset() -> some View { modifier(FormInset(part: .words)) }
 }

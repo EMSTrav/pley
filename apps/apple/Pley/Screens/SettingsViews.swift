@@ -10,8 +10,9 @@ import UIKit
 import AppKit
 #endif
 
-/// Settings on iPhone and iPad, from Me: Language, Appearance, Playback,
-/// Subtitles, Browsing, Sign-in, then Diagnostics and About. Each change is kept at once.
+/// Settings on iPhone and iPad, from Me: Language, Date format and Time
+/// format, Appearance, Playback, Subtitles, Browsing, Sign-in, then
+/// Diagnostics and About. Each change is kept at once.
 struct SettingsView: View {
     @StateObject private var model: SettingsModel
 
@@ -23,6 +24,7 @@ struct SettingsView: View {
         Form {
             Group {
                 SettingsSections.LanguageRow(app: model.app)
+                SettingsSections.DatesAndTimes(app: model.app, model: model)
                 SettingsSections.Appearance(app: model.app)
                 SettingsSections.Playback(model: model)
                 SettingsSections.Subtitles(model: model)
@@ -50,7 +52,8 @@ struct SettingsView: View {
 }
 
 #if os(macOS)
-/// The Mac's Settings window (⌘,): General (the account's language), Appearance, Playback,
+/// The Mac's Settings window (⌘,): General (the account's language, the Date format and Time format),
+/// Appearance, Playback,
 /// Subtitles, Browsing and Downloads tabs.
 struct MacSettingsView: View {
     @StateObject private var model: SettingsModel
@@ -63,9 +66,16 @@ struct MacSettingsView: View {
 
     var body: some View {
         TabView {
-            Form { Group { SettingsSections.LanguageRow(app: model.app) }.themedRows() }.themedList()
-                .formStyle(.grouped)
-                .tabItem { Label("General", systemImage: "gearshape") }
+            Form {
+                Group {
+                    SettingsSections.LanguageRow(app: model.app)
+                    SettingsSections.DatesAndTimes(app: model.app, model: model)
+                }
+                .themedRows()
+            }
+            .themedList()
+            .formStyle(.grouped)
+            .tabItem { Label("General", systemImage: "gearshape") }
             Form { Group { SettingsSections.Appearance(app: model.app) }.themedRows() }.themedList()
                 .formStyle(.grouped)
                 .tabItem { Label("Appearance", systemImage: "paintpalette") }
@@ -130,6 +140,29 @@ enum SettingsSections {
                 } else {
                     Text("What Pley is in on this device.")
                 }
+            }
+        }
+    }
+
+    /// How dates and times are written on this device, apart from the
+    /// language: each choice is today's date or the time now as it writes
+    /// them, Automatic with what it writes here.
+    struct DatesAndTimes: View {
+        @ObservedObject var app: AppModel
+        let model: SettingsModel
+
+        var body: some View {
+            Section {
+                Picker("Date format", selection: Binding(get: { app.dateTimeFormats.date },
+                                                         set: { model.setDateFormat($0) })) {
+                    ForEach(SettingsModel.dateFormats) { Text(verbatim: $0.label).tag($0.value) }
+                }
+                .accessibilityIdentifier("settings.dateFormat")
+                Picker("Time format", selection: Binding(get: { app.dateTimeFormats.time },
+                                                         set: { model.setTimeFormat($0) })) {
+                    ForEach(SettingsModel.timeFormats) { Text(verbatim: $0.label).tag($0.value) }
+                }
+                .accessibilityIdentifier("settings.timeFormat")
             }
         }
     }
@@ -356,11 +389,11 @@ struct HistoryRowView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.body.weight(.medium)).lineLimit(2)
                     if !row.subtitle.isEmpty {
-                        Text(row.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        Text(row.subtitle).font(.subheadline).mutedText().lineLimit(2)
                     }
                     Text([row.time, row.device].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .mutedText()
                         .lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -437,7 +470,7 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: "Pley").font(.title.bold())
                         Text(model.title)
-                            .foregroundStyle(.secondary)
+                            .mutedText()
                             .accessibilityIdentifier("about.version")
                     }
                     .padding(.vertical, 6)

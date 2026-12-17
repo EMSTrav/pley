@@ -1,16 +1,19 @@
 import PleyModel
+import PleyPlayerViews
 import PleyScreens
 import SwiftUI
 
 /// A library's page for the sofa: its name (a menu of the other movie and
-/// show libraries, which switches to the one chosen) and Recommended,
+/// show libraries, which switches to the one chosen, then Edit order,
+/// which opens Libraries to put them in order) and Recommended,
 /// Library and Collections (not for music) across the top. Recommended has the rows of
-/// collections administrators put there. On Library a row of Sort, the
-/// order, Filter (with Clear while filtered) and, at the far end, Save as
-/// Smart Playlist; then the grid, read 100 titles at a time, with the
-/// letters down the right of the screen when sorted by title. The top of
-/// the page scrolls away with the titles, so the grid has the screen once
-/// the focus is in it.
+/// collections administrators put there. On Library a row of Artists and
+/// Albums (in a music library), Sort, the order, Filter (watched, genre,
+/// year, resolution and dynamic range; with Clear while filtered) and, at
+/// the far end, Save as Smart Playlist; then the grid, read 100 titles at a
+/// time, with the letters down the right of the screen when sorted by
+/// title. The top of the page scrolls away with the titles, so the grid has
+/// the screen once the focus is in it.
 /// Each row is a focus section, so up and down go from one to the next.
 struct LibraryView: View {
     @ObservedObject private var app: AppModel
@@ -42,12 +45,13 @@ struct LibraryView: View {
             case .collections:
                 CollectionsGrid(app: app, model: model.collections, header: AnyView(header))
             case .library:
+                // The header and its controls keep their place, and the focus, as a sort or a
+                // filter makes the grid anew; the letters run down beside them.
                 GridPage(app: app, model: model, grid: model.grid, header: AnyView(VStack(alignment: .leading,
                                                                                           spacing: 32) {
-                    header
+                    header.padding(.trailing, model.alpha == nil ? 0 : Letters.width)
                     controls
                 }))
-                .id(model.grid.map(ObjectIdentifier.init))
             }
         }
     }
@@ -78,7 +82,7 @@ struct LibraryView: View {
             if let notice = model.notice {
                 Text(asSentence(notice))
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .dangerText()
             }
         }
         .padding(.horizontal, Metrics.gutter)
@@ -92,7 +96,9 @@ struct LibraryView: View {
     }
 
     /// The library's name; with other movie and show libraries, a menu of
-    /// them that switches to the one chosen (`ShellModel.switchLibrary`).
+    /// them that switches to the one chosen (`ShellModel.switchLibrary`),
+    /// then Edit order, as the iPhone's picker has: Libraries, where Move
+    /// puts them in order.
     @ViewBuilder private var title: some View {
         if others.isEmpty {
             Text(model.title)
@@ -106,6 +112,13 @@ struct LibraryView: View {
                         if library.id != model.libraryId { app.shell.switchLibrary(to: library.id) }
                     }
                 }
+                Divider()
+                Button {
+                    app.shell.open(.libraries)
+                } label: {
+                    Label("Edit order", systemImage: "line.3.horizontal")
+                }
+                .accessibilityIdentifier("library.switch.editOrder")
             } label: {
                 Label(model.title, systemImage: "chevron.down")
                     .font(.title2.bold())
@@ -154,9 +167,21 @@ struct LibraryView: View {
         }
     }
 
-    /// Sort, the order, Filter and Clear, and Save as Smart Playlist at the far end.
+    /// Artists and Albums in a music library, Sort, the order, Filter and
+    /// Clear, and Save as Smart Playlist at the far end.
     private var controls: some View {
         HStack(spacing: 20) {
+            // The one listed filled, as the tab showing is.
+            if model.offersShows {
+                ForEach(MusicShows.allCases, id: \.self) { shows in
+                    Button { model.show(shows) } label: {
+                        Text(shows.title)
+                    }
+                    .buttonStyle(.pleyChip(selected: model.params.shows == shows))
+                    .accessibilityAddTraits(model.params.shows == shows ? .isSelected : [])
+                    .accessibilityIdentifier("library.shows.\(shows.rawValue)")
+                }
+            }
             // tvOS gives a menu's button no accessibility label of its own,
             // whatever its label view shows: it is set here.
             Menu("Sort: \(model.params.sort.title)", systemImage: "arrow.up.arrow.down") {
@@ -204,6 +229,26 @@ struct LibraryView: View {
                         }
                         .pickerStyle(.menu)
                     }
+                    if !model.resolutions.isEmpty {
+                        Picker("Resolution", selection: Binding(get: { model.params.resolution },
+                                                                set: { model.filter(resolution: $0) })) {
+                            Text("Any").tag(ResolutionFilter?.none)
+                            ForEach(model.resolutions, id: \.self) {
+                                Text(verbatim: $0.label).tag(ResolutionFilter?.some($0))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
+                    if !model.dynamicRanges.isEmpty {
+                        Picker("Dynamic range", selection: Binding(get: { model.params.dynamicRange },
+                                                                   set: { model.filter(dynamicRange: $0) })) {
+                            Text("Any").tag(DynamicRangeFilter?.none)
+                            ForEach(model.dynamicRanges, id: \.self) {
+                                Text(verbatim: $0.label).tag(DynamicRangeFilter?.some($0))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    }
                 }
                 .menuStyle(.button)
                 .buttonStyle(.pleyChip)
@@ -218,19 +263,23 @@ struct LibraryView: View {
                 }
             }
             Spacer(minLength: 20)
-            Button {
-                model.saveAs()
-            } label: {
-                // A word of its own: the panel's full title doesn't fit beside Sort and Filter in French or Spanish.
-                let title = LocalizedStringResource("library.saveAs", defaultValue: "Save as Smart Playlist")
-                Label(localized(keyed: title), systemImage: "text.badge.plus")
+            if model.savable {
+                Button {
+                    model.saveAs()
+                } label: {
+                    // A word of its own: the panel's full title doesn't fit beside Sort and Filter in French or Spanish.
+                    let title = LocalizedStringResource("library.saveAs", defaultValue: "Save as Smart Playlist")
+                    Label(localized(keyed: title), systemImage: "text.badge.plus")
+                }
+                .buttonStyle(.pleyChip)
+                .accessibilityIdentifier("library.saveAs")
             }
-            .buttonStyle(.pleyChip)
-            .accessibilityIdentifier("library.saveAs")
         }
         .font(.callout)
         .focusSection()
-        .padding(.horizontal, Metrics.gutter)
+        .padding(.leading, Metrics.gutter)
+        // Clear of the letters, ending where the grid's last column does.
+        .padding(.trailing, Metrics.gutter + (model.alpha == nil ? 0 : Letters.width))
     }
 }
 
@@ -249,6 +298,7 @@ private struct GridPage: View {
                     header
                     if let grid {
                         GridBody(app: app, model: model, grid: grid)
+                            .id(ObjectIdentifier(grid))
                     } else {
                         StateView(kind: .loading)
                             .frame(maxWidth: .infinity, minHeight: 500)

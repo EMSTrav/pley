@@ -1,21 +1,23 @@
 import PleyData
 import PleyModel
+import PleyPlayerViews
 import PleyPlayer
 import PleyScreens
 import SwiftUI
 
 /// A title's page for the sofa (docs/APPLE.md, Item pages): the backdrop
 /// fills the screen behind the title, where it sits, its facts and summary,
-/// and a row of buttons: Play or Resume, From start, Shuffle (a show or a
-/// season), Request more seasons
-/// (a show some of whose seasons may still be asked for), Watched, My
-/// List, the trailer, the profile's rating, the version, audio and
+/// and a row of buttons: Play or Resume, From start, Request more seasons
+/// (a show some of whose seasons may still be asked for), Watched,
+/// Shuffle (a show or a season), My List, the trailer, the profile's rating, the version, audio and
 /// subtitles, and More. A movie or show someone asked for has its
 /// request's stage under its facts, with the download's bar while it
 /// comes. Below, rows: a show's seasons and episodes, extras, cast, More
 /// Like This, details and Media info. An item that isn't a title (an
 /// artist, an album, a track, an extra) shows the page it belongs on.
 struct ItemView: View {
+    /// The theme, whose background the backdrop fades into.
+    @Environment(\.palette) private var palette
     @ObservedObject private var app: AppModel
     @StateObject private var model: ItemModel
     /// A player was open: once it closes, the page reads the item again
@@ -84,17 +86,17 @@ struct ItemView: View {
 
     // MARK: Hero
 
-    /// The backdrop behind the whole page, darkened towards the text.
+    /// The backdrop behind the whole page, faded into the theme's background towards the text.
     private func backdrop(_ page: ItemPage) -> some View {
         ServerImage(app: app, paths: page.backdrops, width: 1920, symbol: nil, limit: ImageLoader.deviceBackdropLimit)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .overlay {
-                LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.35), .clear],
+                LinearGradient(colors: [palette[.bg].opacity(0.85), palette[.bg].opacity(0.35), .clear],
                                startPoint: .leading, endPoint: .trailing)
             }
             .overlay {
-                LinearGradient(colors: [.clear, .black.opacity(0.9)], startPoint: .center, endPoint: .bottom)
+                LinearGradient(colors: [.clear, palette[.bg].opacity(0.9)], startPoint: .center, endPoint: .bottom)
             }
             .ignoresSafeArea()
             .accessibilityHidden(true)
@@ -180,15 +182,6 @@ struct ItemView: View {
                         .accessibilityIdentifier("item.playFromStart")
                     }
                 }
-                // A show's or a season's episodes in a random order, each once.
-                if model.canShuffle {
-                    Button {
-                        Task { play(await model.shuffleRequest()) }
-                    } label: {
-                        Label("Shuffle", systemImage: "shuffle")
-                    }
-                    .accessibilityIdentifier("item.shuffle")
-                }
                 if let block = model.requestBlock, block.more {
                     Button {
                         app.shell.open(block.picker)
@@ -208,6 +201,18 @@ struct ItemView: View {
                     .accessibilityLabel("Watched")
                     .accessibilityValue(page.watched ? "Watched" : "Not watched")
                     .accessibilityIdentifier("item.watched")
+                }
+                // A show's or a season's episodes in a random order, each once:
+                // after Watched, as on Android TV, a symbol as its neighbors are.
+                if model.canShuffle {
+                    Button {
+                        Task { play(await model.shuffleRequest()) }
+                    } label: {
+                        Image(systemName: "shuffle")
+                    }
+                    .buttonStyle(.pleyIcon)
+                    .accessibilityLabel("Shuffle")
+                    .accessibilityIdentifier("item.shuffle")
                 }
                 if let listed = page.myList {
                     Button {
@@ -340,9 +345,7 @@ struct ItemView: View {
                     HStack(spacing: 20) {
                         ForEach(section.seasons) { tab in
                             Button(tab.title) { model.selectSeason(tab.id) }
-                                .font(.callout)
-                                .buttonStyle(.bordered)
-                                .tint(tab.id == section.selected ? .white : nil)
+                                .buttonStyle(.pleyTab(selected: tab.id == section.selected))
                                 .accessibilityAddTraits(tab.id == section.selected ? .isSelected : [])
                                 .accessibilityIdentifier("item.season.\(tab.id)")
                         }

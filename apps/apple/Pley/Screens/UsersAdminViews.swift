@@ -1,4 +1,5 @@
 import PleyModel
+import PleyPlayerViews
 import PleyScreens
 import SwiftUI
 
@@ -17,26 +18,30 @@ struct UsersAdminView: View {
         AdminGate(app: app, lost: model.lost) {
             AdminLoaded(load: model.users, retry: model.open) { users in
                 List {
-                    Section {
-                        if users.isEmpty { Text(UsersWords.empty).foregroundStyle(.secondary) }
-                        ForEach(users) { user in
-                            NavigationLink(value: Screen.adminUser(user.id)) { row(user) }
-                                .accessibilityIdentifier("users.row.\(user.id)")
+                    Group {
+                        Section {
+                            if users.isEmpty { Text(UsersWords.empty).mutedText() }
+                            ForEach(users) { user in
+                                NavigationLink(value: Screen.adminUser(user.id)) { row(user) }
+                                    .accessibilityIdentifier("users.row.\(user.id)")
+                            }
+                        } header: {
+                            Text(UsersWords.description)
                         }
-                    } header: {
-                        Text(UsersWords.description)
                     }
+                    .themedRows()
                 }
+                .themedList()
                 .refreshable { await model.open() }
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(UsersWords.add, systemImage: "person.badge.plus") { app.shell.open(.newUser) }
+                        .accessibilityIdentifier("users.add")
+                }
             }
         }
         .navigationTitle(AdminSection.users.title)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(UsersWords.add, systemImage: "person.badge.plus") { app.shell.open(.newUser) }
-                    .accessibilityIdentifier("users.add")
-            }
-        }
         .task { await model.open() }
     }
 
@@ -46,12 +51,12 @@ struct UsersAdminView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text(user.name).font(.body.weight(.medium))
-                    if user.id == model.selfId { Text(UsersWords.you).foregroundStyle(.secondary) }
+                    if user.id == model.selfId { Text(UsersWords.you).mutedText() }
                 }
                 let access = AccessChoice(user)
                 Text([AccessWords.libraries(access, model.libraries.value ?? []),
                       AccessWords.limit(access, model.ratingSystems)].compactMap { $0 }.joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).mutedText()
                 badges(user)
             }
         }
@@ -60,14 +65,14 @@ struct UsersAdminView: View {
 
     private func badges(_ user: UserAccount) -> some View {
         HStack(spacing: 4) {
-            if user.isAdmin { AdminBadge(text: UsersWords.badgeAdmin, tint: .accentColor) }
+            if user.isAdmin { AdminBadge(text: UsersWords.badgeAdmin, tint: .accent) }
             if user.managed { AdminBadge(text: UsersWords.badgeManaged) }
             if user.home { AdminBadge(text: UsersWords.badgeHome) }
-            if user.disabled { AdminBadge(text: UsersWords.badgeDisabled, tint: .red) }
+            if user.disabled { AdminBadge(text: UsersWords.badgeDisabled, tint: .danger) }
             if user.hasPin { AdminBadge(text: UsersWords.badgePin) }
             if user.twoStep { AdminBadge(text: UsersWords.badgeTwoStep) }
             if Access.mustSetUpTwoStep(user, server: model.server) {
-                AdminBadge(text: UsersWords.badgeTwoStepMissing, tint: .orange)
+                AdminBadge(text: UsersWords.badgeTwoStepMissing, tint: .warning)
             }
         }
     }
@@ -80,6 +85,9 @@ struct UserAdminView: View {
     @ObservedObject private var app: AppModel
     @StateObject private var model: UserAdminModel
     @State private var name = ""
+    /// The display name was typed in and not sent yet.
+    @State private var nameEdited = false
+    @FocusState private var naming: Bool
     @State private var password = ""
     @State private var pin = ""
     @State private var confirmDisable = false
@@ -87,6 +95,10 @@ struct UserAdminView: View {
     @State private var confirmTwoStep = false
     @State private var confirmSignOut = false
     @State private var confirmDelete = false
+    /// The access being chosen, until the server's answer shows it: "Only
+    /// some" with no library ticked yet, or a label both always and never
+    /// shown, can't be sent and stays here meanwhile.
+    @State private var access: AccessChoice?
 
     init(app: AppModel, userId: Int) {
         self.app = app
@@ -106,48 +118,62 @@ struct UserAdminView: View {
             name = model.page.value?.user.displayName ?? ""
         }
         .onValueChange(of: model.deleted) { deleted in if deleted != nil { app.shell.back() } }
+        .onDisappear(perform: saveName)
+    }
+
+    /// Sends the display name typed: on Return, as the field loses the
+    /// focus, and as the page closes, so that it is never left unsaved.
+    private func saveName() {
+        guard nameEdited else { return }
+        nameEdited = false
+        let typed = name
+        Task { await model.rename(typed) }
     }
 
     @ViewBuilder private func form(_ page: UserPage) -> some View {
         let user = page.user
         let readOnly = page.isSelf || page.otherAdmin
         Form {
-            Section {
-                HStack(spacing: 12) {
-                    AvatarView(app: app, name: user.name, path: user.avatarUrl, color: user.avatarColor, size: 48)
-                    VStack(alignment: .leading) {
-                        Text(user.name).font(.headline)
-                        Text(user.username).font(.footnote).foregroundStyle(.secondary)
+            Group {
+                Section {
+                    HStack(spacing: 12) {
+                        AvatarView(app: app, name: user.name, path: user.avatarUrl, color: user.avatarColor, size: 48)
+                        VStack(alignment: .leading) {
+                            Text(user.name).font(.headline)
+                            Text(user.username).font(.footnote).mutedText()
+                        }
+                    }
+                    if user.isAdmin {
+                        LabeledContent(UsersWords.administrator) { Image(systemName: "checkmark") }
+                    }
+                } footer: {
+                    if page.isSelf {
+                        Text(UsersWords.ownAccount)
+                    } else if page.otherAdmin {
+                        Text(UsersWords.otherAdmin)
+                    } else {
+                        Text(UsersWords.adminInWeb)
                     }
                 }
-                if user.isAdmin {
-                    LabeledContent(UsersWords.administrator) { Image(systemName: "checkmark") }
+                if !readOnly {
+                    editable(page)
+                } else if page.isSelf {
+                    accessOnly(page)
                 }
-            } footer: {
-                if page.isSelf {
-                    Text(UsersWords.ownAccount)
-                } else if page.otherAdmin {
-                    Text(UsersWords.otherAdmin)
-                } else {
-                    Text(UsersWords.adminInWeb)
+                if !page.isSelf {
+                    signIns(page)
                 }
-            }
-            if !readOnly {
-                editable(page)
-            } else if page.isSelf {
-                accessOnly(page)
-            }
-            if !page.isSelf {
-                signIns(page)
-            }
-            if !readOnly {
-                Section {
-                    Button(AdminWords.delete, role: .destructive) { confirmDelete = true }
-                        .disabled(model.busy > 0 || page.lastAdmin)
-                        .accessibilityIdentifier("user.delete")
+                if !readOnly {
+                    Section {
+                        Button(AdminWords.delete, role: .destructive) { confirmDelete = true }
+                            .disabled(model.busy > 0 || page.lastAdmin)
+                            .accessibilityIdentifier("user.delete")
+                    }
                 }
             }
+            .themedRows()
         }
+        .themedList()
         .disabled(model.busy > 0)
         .confirmationDialog(UsersWords.disableTitle(user.name), isPresented: $confirmDisable, titleVisibility: .visible) {
             Button(UsersWords.disableAction, role: .destructive) { Task { await model.setDisabled(true) } }
@@ -179,7 +205,10 @@ struct UserAdminView: View {
         let user = page.user
         Section {
             TextField(UsersWords.displayName, text: $name, prompt: Text(user.username))
-                .onSubmit { Task { await model.rename(name) } }
+                .focused($naming)
+                .onSubmit(saveName)
+                .onValueChange(of: name) { _ in if naming { nameEdited = true } }
+                .onValueChange(of: naming) { focused in if !focused { saveName() } }
                 .accessibilityIdentifier("user.displayName")
         } header: {
             Text(UsersWords.displayName)
@@ -192,7 +221,7 @@ struct UserAdminView: View {
                 .accessibilityIdentifier("user.password")
             if !password.isEmpty {
                 if let problem = Access.passwordProblem(password, username: user.username) {
-                    Text(AccessWords.passwordProblem(problem)).foregroundStyle(.red)
+                    Text(AccessWords.passwordProblem(problem)).dangerText()
                 } else {
                     Button(AdminWords.save) {
                         Task { if await model.setPassword(password) { password = "" } }
@@ -237,7 +266,7 @@ struct UserAdminView: View {
                 if Access.pinOk(pin) {
                     Button(AdminWords.save) { Task { if await model.setPin(pin) { pin = "" } } }
                 } else {
-                    Text(UsersWords.pinDigits).foregroundStyle(.red)
+                    Text(UsersWords.pinDigits).dangerText()
                 }
             }
             if user.hasPin {
@@ -264,7 +293,7 @@ struct UserAdminView: View {
     /// The administrator's own account: what it sees isn't theirs to limit, and the rest is in Account.
     @ViewBuilder private func accessOnly(_ page: UserPage) -> some View {
         Section {
-            Text(UsersWords.requestsAdmin).foregroundStyle(.secondary)
+            Text(UsersWords.requestsAdmin).mutedText()
         } header: {
             Text(UsersWords.requests)
         }
@@ -297,7 +326,8 @@ struct UserAdminView: View {
     /// age limit or label exceptions, which don't apply to one.
     @ViewBuilder private func accessSection(_ user: UserAccount) -> some View {
         if !user.isAdmin {
-            AccessFields(access: Binding(get: { AccessChoice(user) }, set: { next in
+            AccessFields(access: Binding(get: { access ?? AccessChoice(user) }, set: { next in
+                access = next
                 Task {
                     let before = AccessChoice(user)
                     if next.allLibraries != before.allLibraries || next.libraryIds != before.libraryIds {
@@ -311,6 +341,8 @@ struct UserAdminView: View {
                        next.labelsInBoth.isEmpty {
                         await model.setLabels(show: next.showLabels, hide: next.hideLabels)
                     }
+                    // Sent: the server's answer shows, unless another change came since.
+                    if access == next, !next.noLibrary, next.labelsInBoth.isEmpty { access = nil }
                 }
             }), libraries: model.libraries, systems: model.ratingSystems, readingSystems: model.readingSystems,
                          labels: model.labels, tmdbKey: model.tmdbKey, birthday: true)
@@ -321,12 +353,12 @@ struct UserAdminView: View {
     @ViewBuilder private func signIns(_ page: UserPage) -> some View {
         Section {
             if let devices = model.devices.value {
-                if devices.isEmpty { Text(UsersWords.noDevices).foregroundStyle(.secondary) }
+                if devices.isEmpty { Text(UsersWords.noDevices).mutedText() }
                 ForEach(devices) { device in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(device.name)
                         Text([device.ip, Words.relative(device.lastSeenAt)].compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).mutedText()
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -342,20 +374,20 @@ struct UserAdminView: View {
         }
         Section {
             if let apps = model.apps.value {
-                if apps.isEmpty { Text(UsersWords.noApps).foregroundStyle(.secondary) }
+                if apps.isEmpty { Text(UsersWords.noApps).mutedText() }
                 ForEach(apps) { grant in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(grant.label).font(.body.weight(.medium))
                         Text(grant.firstParty ? UsersWords.pleyApp : (grant.name.map(UsersWords.callsItself) ?? grant.host))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).mutedText()
                         Text([UsersWords.using(grant.profile.name), UsersWords.allowedBy(grant.approvedBy.name)]
                             .joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).mutedText()
                         Text(grant.scopes.map(UsersWords.scope).joined(separator: ", "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).mutedText()
                         Text([grant.device, grant.ip, UsersWords.lastActive(Words.relative(grant.lastUsedAt))]
                             .compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).mutedText()
                     }
                     .accessibilityElement(children: .combine)
                     .swipeActions {
@@ -390,77 +422,81 @@ struct NewUserView: View {
     var body: some View {
         AdminGate(app: app, lost: model.lost) {
             Form {
-                Section {
-                    Picker(UsersWords.add, selection: $model.form.kind) {
-                        ForEach(AccountKind.allCases, id: \.self) { kind in
-                            Text(UsersWords.kind(kind)).tag(kind)
+                Group {
+                    Section {
+                        Picker(UsersWords.add, selection: $model.form.kind) {
+                            ForEach(AccountKind.allCases, id: \.self) { kind in
+                                Text(UsersWords.kind(kind)).tag(kind)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("newUser.kind")
+                    } footer: {
+                        Text(UsersWords.kindText(model.form.kind))
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("newUser.kind")
-                } footer: {
-                    Text(UsersWords.kindText(model.form.kind))
-                }
-                Section {
-                    TextField(UsersWords.username, text: $model.form.username)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .accessibilityIdentifier("newUser.username")
-                    TextField(UsersWords.displayName, text: $model.form.displayName)
-                        .accessibilityIdentifier("newUser.displayName")
-                    if !model.form.managed {
-                        SecureField(UsersWords.password, text: $model.form.password)
-                            .textContentType(.newPassword)
-                            .accessibilityIdentifier("newUser.password")
-                    }
-                } footer: {
-                    Text(model.form.managed ? UsersWords.usernameManagedHint : UsersWords.displayNameHint)
-                }
-                Section {
-                    Toggle(UsersWords.home, isOn: $model.form.home)
-                } footer: {
-                    Text(UsersWords.homeHint)
-                }
-                Section {
-                    Picker(UsersWords.requests, selection: Binding(get: { model.form.requests },
-                                                                   set: { model.form.requestChoice = $0 })) {
-                        ForEach([RequestAccess.ask, .auto, .off], id: \.self) { access in
-                            Text(AccessWords.requests(access)).tag(access)
+                    Section {
+                        TextField(UsersWords.username, text: $model.form.username)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .accessibilityIdentifier("newUser.username")
+                        TextField(UsersWords.displayName, text: $model.form.displayName)
+                            .accessibilityIdentifier("newUser.displayName")
+                        if !model.form.managed {
+                            SecureField(UsersWords.password, text: $model.form.password)
+                                .textContentType(.newPassword)
+                                .accessibilityIdentifier("newUser.password")
                         }
+                    } footer: {
+                        Text(model.form.managed ? UsersWords.usernameManagedHint : UsersWords.displayNameHint)
                     }
-                } footer: {
-                    Text(model.form.access.maxAge != nil ? UsersWords.requestsAgeLimit : UsersWords.requestsHint)
+                    Section {
+                        Toggle(UsersWords.home, isOn: $model.form.home)
+                    } footer: {
+                        Text(UsersWords.homeHint)
+                    }
+                    Section {
+                        Picker(UsersWords.requests, selection: Binding(get: { model.form.requests },
+                                                                       set: { model.form.requestChoice = $0 })) {
+                            ForEach([RequestAccess.ask, .auto, .off], id: \.self) { access in
+                                Text(AccessWords.requests(access)).tag(access)
+                            }
+                        }
+                    } footer: {
+                        Text(model.form.access.maxAge != nil ? UsersWords.requestsAgeLimit : UsersWords.requestsHint)
+                    }
+                    AccessFields(access: $model.form.access, libraries: model.libraries, systems: model.ratingSystems,
+                                 readingSystems: model.readingSystems, labels: model.labels, tmdbKey: model.tmdbKey,
+                                 birthday: true)
+                    Section {
+                        SecureField(UsersWords.pin, text: $model.form.pin)
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                    } footer: {
+                        Text(UsersWords.pinHint)
+                    }
+                    if let problem = model.problem {
+                        Section { Text(problem).dangerText().accessibilityIdentifier("newUser.problem") }
+                    }
                 }
-                AccessFields(access: $model.form.access, libraries: model.libraries, systems: model.ratingSystems,
-                             readingSystems: model.readingSystems, labels: model.labels, tmdbKey: model.tmdbKey,
-                             birthday: true)
-                Section {
-                    SecureField(UsersWords.pin, text: $model.form.pin)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
-                } footer: {
-                    Text(UsersWords.pinHint)
-                }
-                if let problem = model.problem {
-                    Section { Text(problem).foregroundStyle(.red).accessibilityIdentifier("newUser.problem") }
+                .themedRows()
+            }
+            .themedList()
+            .disabled(model.busy > 0)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(UsersWords.add) { Task { await model.create() } }
+                        .disabled(model.busy > 0)
+                        .accessibilityIdentifier("newUser.create")
                 }
             }
-            .disabled(model.busy > 0)
         }
         .navigationTitle(UsersWords.add)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(UsersWords.add) { Task { await model.create() } }
-                    .disabled(model.busy > 0)
-                    .accessibilityIdentifier("newUser.create")
-            }
-        }
         .task { await model.open() }
         .onValueChange(of: model.created) { created in if created != nil { app.shell.back() } }
     }

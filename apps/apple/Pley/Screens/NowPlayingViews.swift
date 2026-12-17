@@ -17,6 +17,7 @@ struct MiniPlayer: View {
     /// In the tab bar's accessory, which draws its own background.
     var inAccessory = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.palette) private var palette
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -70,8 +71,8 @@ struct MiniPlayer: View {
                 Button(action: open) {
                     HStack(spacing: 12) {
                         art(page, size: inAccessory ? 32 : 44)
+                        // Its words take all the room left: a Spacer beside them took half.
                         words(page, lines: 1)
-                        Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())
                 }
@@ -93,13 +94,16 @@ struct MiniPlayer: View {
 
     private func words(_ page: NowPlayingModel, lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
+            // The theme's colors, not the glass's vibrant ones, which turn
+            // white over dark posters even where the accessory's glass stays light.
             Text(page.title)
                 .font(.subheadline.weight(.semibold))
+                .foregroundStyle(palette[.fg])
                 .lineLimit(lines)
                 .accessibilityIdentifier("music.mini.title")
             Text(page.error ?? page.byline)
                 .font(.footnote)
-                .foregroundStyle(page.error == nil ? Color.secondary : Color.red)
+                .foregroundStyle(palette[page.error == nil ? .muted : .danger])
                 .lineLimit(lines)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,7 +138,7 @@ struct MiniPlayer: View {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.primary)
+        .foregroundStyle(palette[.fg])
     }
 
     /// A book's skip of `seconds` (back when below 0).
@@ -216,7 +220,7 @@ struct NowPlayingView: View {
                 }
             } else {
                 Text("Nothing is playing")
-                    .foregroundStyle(.secondary)
+                    .mutedText()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -260,11 +264,11 @@ struct NowPlayingView: View {
             if let album = page.album {
                 link(album, id: page.albumId.map { Screen.album($0, track: music.state.track?.id) },
                      identifier: "music.nowPlaying.album")
-                    .foregroundStyle(.secondary)
+                    .mutedText()
             }
             if let error = page.error {
                 Text(error)
-                    .foregroundStyle(.red)
+                    .dangerText()
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("music.nowPlaying.error")
             }
@@ -353,12 +357,12 @@ struct NowPlayingView: View {
                                     if !row.byline.isEmpty {
                                         Text(row.byline)
                                             .font(.footnote)
-                                            .foregroundStyle(.secondary)
+                                            .mutedText()
                                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                                     }
                                 }
                                 Spacer(minLength: 8)
-                                Text(row.duration).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(row.duration).font(.footnote.monospacedDigit()).mutedText()
                             }
                             .padding(.vertical, 8)
                             .contentShape(Rectangle())
@@ -412,7 +416,7 @@ private struct Scrubber: View {
                 Text(NowPlayingModel.left(Int(shown), progress.durationMs))
             }
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .mutedText()
             .accessibilityHidden(true)
         }
     }

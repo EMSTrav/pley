@@ -1,7 +1,7 @@
 # Changelog
 
 Notable changes to Pley Media Server: the server, its transcoder and the web app it
-embeds, with the Docker image and the Windows installer, newest first.
+embeds, with the Docker image, the Windows installer and the Mac app, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Releases are tagged `release-<date>`; [docs/RELEASING.md](../../docs/RELEASING.md)
@@ -11,7 +11,174 @@ describes how they are made.
 
 ### Added
 
+- Mixes: Make a mix on a music library picks up to five artists, and Pley
+  makes a playlist of their songs and those of the artists most like them.
+  An AI service can choose, order and name the songs instead, from your
+  library alone: any with OpenAI's chat API, OpenAI, OpenRouter or a local
+  Ollama included, set up in Settings → Server → AI mixes. It's off by
+  default.
+- Shows and seasons have a Shuffle button, which plays their episodes in a
+  random order, each once; a show's leaves out its Specials. The player's
+  Shuffle does the same from the episode playing, and turned off goes on
+  with the next episodes in order.
+- The web player has an Episodes button that lists the season playing, or
+  the whole queue for a shuffle, playlist or collection, to jump to any of
+  them, and a Previous button beside Next.
+
+## [0.1.28] - 2026-12-16
+
+### Fixed
+
+- When a browser can't play Pley's streams, the player says why and what to
+  do, such as the Firefox setting to turn on. Live TV and music say the same.
+- Skipping and resuming work in videos and music played as they are on
+  older Samsung TVs, such as 2019 models, so they keep their own sound.
+- Audio with more channels than a player decodes in its codec is converted
+  for it, so 5.1 AAC on a Roku has sound.
+
+## [0.1.27] - 2026-12-13
+
+### Added
+
+- The Mac app for Apple silicon comes with its own FFmpeg, so you don't
+  need Homebrew's. It transcodes on the Mac's GPU.
+- NVIDIA GPUs keep more of the work on the GPU when burning in subtitles
+  or converting HDR to SDR.
+
+### Changed
+
+- HDR converted to SDR on a Mac looks sharper, with truer colors and more
+  detail in highlights.
+- FFmpeg is updated to 9.1 in the Docker image, the Windows installer and
+  the Mac app. Converting audio to AAC is five times faster, and DTS to
+  AC-3 a third faster.
+- Intel GPUs on Windows convert HDR10 to SDR two to three times faster.
+- Intel GPUs make better-looking H.264 at the same bitrate.
+
+### Fixed
+
+- Dim HDR video no longer shows black specks or a black picture when
+  converted to SDR.
+
+## [0.1.26] - 2026-12-12
+
+### Added
+
+- Japanese (`ja`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page, named 日本語 in the language
+  lists. Pick it on your Account page or in Settings → General, or let Pley
+  follow your device's language. Dates are written the Japanese way
+  (2026年12月10日, 午後3:05), and PleyServer on a Mac asks in Japanese to
+  reach the local network.
+- Korean (`ko`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page. Pick it on your Account page or
+  in Settings → General, or let Pley follow your device's language. On a Mac
+  in Korean, the Mac app asks in Korean to reach the local network.
+
+### Changed
+
+- Rockchip boards decode Dolby Vision, phone video shown turned, and HDR
+  stored in 8 bits on the chip, and tone map Dolby Vision on the Mali GPU.
+
+### Removed
+
+- The downloads for Windows on Arm and for Intel Macs. Windows on Arm runs
+  the x86_64 installer and archive; an Intel Mac can run Pley in Docker.
+
+### Fixed
+
+- A message in Chinese that the web app ends with a full stop ends in "。", as
+  on the TV apps.
+- Two sentences in Chinese about a request, such as why it can't be made and
+  what to do, follow one another with no space after "。".
+- HDR video whose file doesn't say its bit depth is 10-bit to the apps and
+  to players, as it is to the server.
+- In Chinese, an audiobook's writers and readers, and when you may ask for more
+  movies and seasons, are listed with "、" ("A、B、C"), not "A, B 和 C".
+- Edit details takes genres separated by "、" or "，" as well as by commas.
+- In Chinese, why a request was declined and when you can ask again, and the
+  hint under an age limit set by birthday, follow one another with no space
+  after "。".
+- In Chinese, a date in the Date format picked names its month "12月" even in a
+  browser that has no Chinese names for months, rather than in English.
+
+## [0.1.25] - 2026-12-10
+
+### Added
+
+- Turkish (`tr`) for the server's own words and the web app: hub titles, why
+  a request couldn't be sent, and every page. Pick it on your Account page or
+  in Settings → General, or let Pley follow your device's language.
+
+### Changed
+
+- The Windows archive comes with FFmpeg, the same as the installer's, in its
+  `ffmpeg` folder.
+
+### Fixed
+
+- More HDR video is decoded on the GPU, and is transcoded for players that
+  play no 10-bit video.
+- On a Rockchip board, a software encoder taking over from the chip's starts
+  at once, without a "GPU decoding failed" warning.
+- In the web app, Live TV's group search, and the one in Live TV's settings,
+  find a name with a dotted İ ("türkiye" finds "TÜRKİYE"), and in Turkish a
+  subtitle titled "İNGİLİZCE SDH" is listed as "İngilizce – SDH".
+
+## [0.1.24] - 2026-12-09
+
+### Added
+
 - Audiobook libraries sort by author, each author's books by series.
+
+### Changed
+
+- Pley for iPhone and iPad may ask to manage the server, as Android's
+  phones do: an administrator allows it by ticking "Manage the server" as
+  the app signs in.
+
+### Fixed
+
+- A movie or episode stopped part way through a rewatch is in Continue
+  Watching, and Play resumes it where it was left.
+- Live TV channels keep playing past their first minute on LG TVs.
+- In Simplified and Traditional Chinese, a title's Cast row is named for its actors.
+- A subtitle track or cover whose FFmpeg hangs is given up on when its time runs out, rather than never.
+
+## [0.1.23] - 2026-12-06
+
+### Added
+
+- German, for the web app and the server's own words.
+- PleyServer, a Mac menu bar app, on a disk image
+  (`pley-server-<version>-macos-<arch>.dmg`).
+- A Date format and a Time format, apart from the language: yours under
+  Account → Language, a default for every device under Settings → General.
+
+### Changed
+
+- More Live TV channels find their guide by name, such as ES| MTV HD
+  finding ES| MTV.
+- The Dashboard and Playback details say why the CPU decodes a Rockchip
+  transcode.
+
+### Fixed
+
+- A Live TV guide that breaks off keeps the programs it had, and its
+  source says so.
+- A Live TV source's In the guide counts only the channels people see,
+  and says how many of them have a guide.
+- In the Plex-compatible API, Recently Added lists a TV library's newest
+  episodes, as Plex does, and goes back past the newest 50; Tautulli's
+  newsletter takes in shows that got a new episode.
+- In the Jellyfin-compatible API, a user's name is the username they sign
+  in with, LatestArr lists the libraries its account may open, and a token
+  that may See everyone's activity lists every account at `/Users`. Neither
+  it nor the Plex-compatible API lists disabled accounts.
+- Rockchip boards decode video on the chip whenever they can.
+- Docker's `setup.sh` gives Pley the group of Rockchip's RGA device, and
+  Docker Compose starts Pley with the Mali GPU turned on where
+  `/dev/mali0` has the same group as Rockchip's devices.
 
 ## [0.1.22] - 2026-12-04
 
@@ -81,9 +248,6 @@ On Samsung TVs:
 
 ### Changed
 
-- Pley for iPhone and iPad may ask to manage the server, as Android's
-  phones do: an administrator allows it by ticking "Manage the server" as
-  the app signs in.
 - Where Rockchip's MPP can't read the device tree, the log's warning names
   the Docker option that is missing: `systempaths=unconfined` where Docker
   hides it, `apparmor=unconfined` where AppArmor refuses it.
@@ -192,14 +356,6 @@ On Samsung TVs:
 - Hardware transcoding on Rockchip chips (RK3588, RK3568 and the like)
   with Rockchip's own kernel: Rockchip MPP in Settings → Transcoder; the
   arm64 Docker image has it, with `compose.rockchip.yaml`.
-### Added
-
-- Mixes: Make a mix on a music library picks up to five artists, and Pley
-  makes a playlist of their songs and those of the artists most like them.
-  An AI service can choose, order and name the songs instead, from your
-  library alone: any with OpenAI's chat API, OpenAI, OpenRouter or a local
-  Ollama included, set up in Settings → Server → AI mixes. It's off by
-  default.
 
 ## [0.1.17] - 2026-11-25
 
@@ -244,13 +400,6 @@ On Samsung TVs:
   fix its match by picking an Open Library work or an Audible recording
   (searched by title and author, or by its ASIN), choose its cover from
   Audible's and Open Library's, and refresh its metadata.
-- Shows and seasons have a Shuffle button, which plays their episodes in a
-  random order, each once; a show's leaves out its Specials. The player's
-  Shuffle does the same from the episode playing, and turned off goes on
-  with the next episodes in order.
-- The web player has an Episodes button that lists the season playing, or
-  the whole queue for a shuffle, playlist or collection, to jump to any of
-  them, and a Previous button beside Next.
 - Editions named in a movie's file or folder name without the
   `{edition-…}` tag, such as Director's Cut, Extended, Theatrical,
   Unrated, Remastered or IMAX, are versions of one movie with their names.
@@ -1485,7 +1634,13 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-04...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
+[0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-13
+[0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
+[0.1.25]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
+[0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-09
+[0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-06
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-04
 [0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-03
 [0.1.20]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01

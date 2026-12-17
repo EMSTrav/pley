@@ -285,24 +285,24 @@ public final class BookModel: ObservableObject {
             let app = app
             let online = !app.offline
             async let found = app.cached(SnapshotKeys.item(id)) { try await $0.item(id) }
-            async let list = try? await app.cached(SnapshotKeys.children(id)) { try await $0.children(id) }
+            async let list = app.cached(SnapshotKeys.children(id)) { try await $0.children(id) }
             async let deck: ItemSummary? = online ? (try? await api.onDeck(id)) ?? nil : nil
             let book = try await found
             guard book.kind == .audiobook else {
                 state = .notFound
                 return
             }
-            var children = await list
+            // Without its parts the page can't play: a failure shows, with Try again.
+            var children = try await list
             onDeck = await deck
-            if let local = app.downloads.local, var known = children {
+            if let local = app.downloads.local {
                 // Where a downloaded part was left here is the latest this device knows, offline.
-                for (n, part) in known.enumerated() where app.offline {
-                    if let saved = await local.detail(part.id) { known[n].userState = saved.userState }
+                for (n, part) in children.enumerated() where app.offline {
+                    if let saved = await local.detail(part.id) { children[n].userState = saved.userState }
                 }
-                children = known
             }
             detail = book
-            parts = children?.filter { $0.kind == .part }
+            parts = children.filter { $0.kind == .part }
             chapters = []
             if let only = parts, only.count == 1 {
                 let partId = only[0].id
@@ -382,7 +382,10 @@ public final class BookModel: ObservableObject {
         let mine = app.downloads.entries.filter { ids.contains($0.itemId) }
         guard !mine.isEmpty else { return app.offline ? nil : .download }
         if let failed = mine.first(where: { $0.state == .failed }) { return .failed(DownloadWords.status(failed)) }
-        if mine.count == parts.count, mine.allSatisfy({ $0.state == .done }) { return .downloaded }
+        if mine.allSatisfy({ $0.state == .done }) {
+            // A part the server added since: Download fetches only what's missing.
+            return mine.count == parts.count || app.offline ? .downloaded : .download
+        }
         let size = mine.reduce(Int64(0)) { $0 + $1.sizeBytes }
         let down = mine.reduce(Int64(0)) { $0 + ($1.state == .done ? $1.sizeBytes : $1.downloadedBytes) }
         let fraction = size > 0 ? min(max(Double(down) / Double(size), 0), 1) : 0

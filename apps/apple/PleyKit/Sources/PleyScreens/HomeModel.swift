@@ -196,6 +196,10 @@ public final class HomeModel: ObservableObject {
         }
     }
 
+    deinit {
+        topRatedTask?.cancel()
+    }
+
     /// The rows shown, when there are.
     public var rows: [HomeRow] {
         if case .loaded(let rows) = state { return rows }
@@ -215,6 +219,9 @@ public final class HomeModel: ObservableObject {
             info = nil
             featured = []
             topRated = []
+            // The last profile's loop must not go on asking with this one's token.
+            topRatedTask?.cancel()
+            topRatedTask = nil
         }
         if case .failed = state { state = .loading }
         do {
@@ -286,8 +293,8 @@ public final class HomeModel: ObservableObject {
         featured = Self.featured(rows, libraries: libraries, topRated: topRated, day: Featured.day(of: today()))
         let ids = libraries.filter { $0.kind == .movies || $0.kind == .shows }.map(\.id)
             .prefix(Featured.topRatedLibraries)
-        guard !ids.isEmpty else { return }
         topRatedTask?.cancel()
+        guard !ids.isEmpty else { return }
         topRatedTask = Task { [weak self] in
             var found: [ItemSummary] = []
             for id in ids {

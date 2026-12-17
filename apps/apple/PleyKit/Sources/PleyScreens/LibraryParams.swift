@@ -68,12 +68,13 @@ public enum SortOrder: String, Hashable, Sendable {
 /// How a library page is shown: its tab, and the Library tab's sort, order
 /// and filters, as the web keeps them in the page's address (Android's
 /// `LibraryParams`). `query` and `parse` turn them into that address's
-/// query and back ("tab=recommended", "sort=year&watched=false&genre=Comedy"),
-/// which is also how a library is remembered as it was left.
+/// query and back ("tab=recommended",
+/// "sort=year&watched=false&genre=Comedy&resolution=4k"), which is also how
+/// a library is remembered as it was left.
 ///
 /// `order` `nil` is the sort's own order (`defaultOrder`); `watched` is the
 /// web's: `false` lists unwatched titles only, `true` watched ones, `nil` both.
-/// `shows` is a music library's: its artists, or its albums (`show=albums`).
+/// `shows` is a music library's: its artists, or its albums (`list=albums`).
 public struct LibraryParams: Hashable, Sendable {
     public var tab: LibraryTab
     public var shows: MusicShows
@@ -82,9 +83,12 @@ public struct LibraryParams: Hashable, Sendable {
     public var watched: Bool?
     public var genre: String?
     public var year: Int?
+    public var resolution: ResolutionFilter?
+    public var dynamicRange: DynamicRangeFilter?
 
     public init(tab: LibraryTab = .library, shows: MusicShows = .artists, sort: LibrarySort = .title,
-                order: SortOrder? = nil, watched: Bool? = nil, genre: String? = nil, year: Int? = nil) {
+                order: SortOrder? = nil, watched: Bool? = nil, genre: String? = nil, year: Int? = nil,
+                resolution: ResolutionFilter? = nil, dynamicRange: DynamicRangeFilter? = nil) {
         self.tab = tab
         self.shows = shows
         self.sort = sort
@@ -92,18 +96,28 @@ public struct LibraryParams: Hashable, Sendable {
         self.watched = watched
         self.genre = genre
         self.year = year
+        self.resolution = resolution
+        self.dynamicRange = dynamicRange
     }
 
     /// The order the listing is in: the one chosen, else the sort's own.
     public var effectiveOrder: SortOrder { order ?? Self.defaultOrder(sort) }
 
     /// A filter narrows the listing (the sort doesn't count).
-    public var filtered: Bool { watched != nil || genre != nil || year != nil }
+    public var filtered: Bool {
+        watched != nil || genre != nil || year != nil || resolution != nil || dynamicRange != nil
+    }
+
+    /// Posters carry their quality badges ("4K", "DV") only where they say
+    /// why a title is listed: sorted by bitrate, or filtered by resolution
+    /// or dynamic range.
+    public var badges: Bool { sort == .bitrate || resolution != nil || dynamicRange != nil }
 
     /// The listing as the server is asked for it.
     public var query: LibraryQuery {
-        LibraryQuery(sort: sort.rawValue, order: effectiveOrder.rawValue, watched: watched, genre: genre, year: year,
-                     kind: shows == .albums ? "album" : nil)
+        LibraryQuery(kind: shows == .albums ? "album" : nil, sort: sort.rawValue, order: effectiveOrder.rawValue,
+                     watched: watched, genre: genre, year: year, resolution: resolution?.rawValue,
+                     dynamicRange: dynamicRange?.rawValue)
     }
 
     /// Without any filter: "Clear filters".
@@ -112,6 +126,8 @@ public struct LibraryParams: Hashable, Sendable {
         out.watched = nil
         out.genre = nil
         out.year = nil
+        out.resolution = nil
+        out.dynamicRange = nil
         return out
     }
 
@@ -151,9 +167,7 @@ public struct LibraryParams: Hashable, Sendable {
         }
         if kind == .music || kind == .audiobooks {
             if out.tab == .collections { out.tab = .library }
-            out.watched = nil
-            out.genre = nil
-            out.year = nil
+            out = out.cleared()
         }
         return out
     }
@@ -163,12 +177,14 @@ public struct LibraryParams: Hashable, Sendable {
     public var queryString: String {
         var parts: [(String, String)] = []
         if tab != .library { parts.append(("tab", tab.rawValue)) }
-        if shows != .artists { parts.append(("show", shows.rawValue)) }
+        if shows != .artists { parts.append(("list", shows.rawValue)) }
         if sort != .title { parts.append(("sort", sort.rawValue)) }
         if let order, order != Self.defaultOrder(sort) { parts.append(("order", order.rawValue)) }
         if let watched { parts.append(("watched", watched ? "true" : "false")) }
         if let genre { parts.append(("genre", genre)) }
         if let year { parts.append(("year", String(year))) }
+        if let resolution { parts.append(("resolution", resolution.rawValue)) }
+        if let dynamicRange { parts.append(("dynamic_range", dynamicRange.rawValue)) }
         return parts.map { "\($0.0)=\(Self.encode($0.1))" }.joined(separator: "&")
     }
 
@@ -205,12 +221,14 @@ public struct LibraryParams: Hashable, Sendable {
         }
         return LibraryParams(
             tab: values["tab"].flatMap(LibraryTab.init(rawValue:)) ?? tab,
-            shows: values["show"].flatMap(MusicShows.init(rawValue:)) ?? .artists,
+            shows: values["list"].flatMap(MusicShows.init(rawValue:)) ?? .artists,
             sort: values["sort"].flatMap(LibrarySort.init(rawValue:)) ?? .title,
             order: values["order"].flatMap(SortOrder.init(rawValue:)),
             watched: values["watched"] == "true" ? true : values["watched"] == "false" ? false : nil,
             genre: values["genre"].flatMap { $0.isEmpty ? nil : $0 },
-            year: values["year"].flatMap { Int($0) })
+            year: values["year"].flatMap { Int($0) },
+            resolution: values["resolution"].flatMap(ResolutionFilter.init(rawValue:)),
+            dynamicRange: values["dynamic_range"].flatMap(DynamicRangeFilter.init(rawValue:)))
     }
 
     private static let allowed: CharacterSet = {
