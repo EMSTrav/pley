@@ -65,6 +65,11 @@ pub struct Settings {
     /// and the systems profiles' age limits are chosen from. Empty: the
     /// metadata language's ([`crate::ratings::region_in`]).
     pub country: String,
+    /// Continue Watching keeps a show's latest episode alone, for every
+    /// account: one started or next up, whichever was played last (see
+    /// [`crate::catalog::continue_watching`]). Off by default: each
+    /// episode left part way through is listed.
+    pub continue_watching_one_per_show: bool,
     pub tv_metadata: TvMetadata,
     pub tvdb_api_key: String,
     /// Subscriber PIN, for TheTVDB keys that need one.
@@ -245,6 +250,7 @@ impl Default for Settings {
             tmdb_api_key: String::new(),
             metadata_language: "en-US".into(),
             country: String::new(),
+            continue_watching_one_per_show: false,
             tv_metadata: TvMetadata::Auto,
             tvdb_api_key: String::new(),
             tvdb_pin: String::new(),
@@ -695,6 +701,7 @@ pub struct SettingsPatch {
     pub metadata_language: Option<String>,
     /// Empty: the metadata language's.
     pub country: Option<String>,
+    pub continue_watching_one_per_show: Option<bool>,
     pub tv_metadata: Option<TvMetadata>,
     pub tvdb_api_key: Option<String>,
     pub tvdb_pin: Option<String>,
@@ -820,6 +827,9 @@ impl SettingsStore {
                 return Err(AppError::bad_request("country must be a two-letter code, like 'NZ'"));
             }
             next.country = v;
+        }
+        if let Some(v) = patch.continue_watching_one_per_show {
+            next.continue_watching_one_per_show = v;
         }
         if let Some(v) = patch.tv_metadata {
             next.tv_metadata = v;

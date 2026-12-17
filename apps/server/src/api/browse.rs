@@ -25,7 +25,7 @@ pub async fn home(
     let summaries = wants_summaries(&query);
     // Every hub at the same time: they don't depend on each other.
     let (continue_rows, listening, my_list, rows) = tokio::try_join!(
-        catalog::continue_watching(&state.db, user.id, None, 20),
+        catalog::continue_watching(&state.db, user.id, None, 20, state.settings.get().continue_watching_one_per_show),
         // Only for who gets audiobooks (`AuthUser::audiobooks`).
         async {
             if user.audiobooks() {

@@ -35,6 +35,9 @@
     "serverNameHint": "Oturum açma ekranında gösterilir.",
     "country": "Ülke",
     "countryHint": "İçeriklerin yaş sınırları, profillerin yaş sınırları ve Keşfet’teki Yakında sinemalarda listesi için kullanılır.",
+    "continueWatching": "İzlemeye devam et",
+    "continueWatchingHint": "İzlemeye devam et, her yarım kalan bölüm yerine bir dizinin yalnızca en son izlenen bölümünü gösterir. Tüm hesaplar ve uygulamalar için.",
+    "continueWatchingToggle": "Dizi başına bir bölüm",
     "metadata": {
       "title": "Meta veriler",
       "description": "Afişler, özetler, puanlar, oyuncular ve bölüm adları.",

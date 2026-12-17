@@ -144,3 +144,36 @@ async fn a_scene_seen_again_doesnt_hold_the_show_back() {
     s.watch("A Man Alone", 9_000).await;
     assert_eq!(s.next_up().await, (vec!["Babel".to_owned(), "Emissary".to_owned()], json!("Babel")));
 }
+
+/// With Continue Watching set to one episode per show, a show keeps only
+/// the entry played last: its next up over an older scene seen again, or
+/// the later of two episodes left part way through.
+#[tokio::test]
+async fn one_episode_per_show_keeps_the_latest() {
+    let s = Show::new().await;
+    let r = s.app.put("/api/settings", &s.token, json!({"continue_watching_one_per_show": true})).await;
+    assert_eq!(r.status, StatusCode::OK);
+    s.watch("Emissary", 1_000).await;
+    s.watch("Past Prologue", 4_000).await;
+    s.progress("Emissary", 600_000).await;
+    sqlx::query("UPDATE user_item_state SET last_played_at = 5000 WHERE item_id = ?")
+        .bind(s.episodes["Emissary"])
+        .execute(&s.app.state.db.write)
+        .await
+        .unwrap();
+    s.watch("A Man Alone", 9_000).await;
+    assert_eq!(s.next_up().await, (vec!["Babel".to_owned()], json!("Babel")));
+
+    // Two left part way through: the one played last.
+    s.progress("Babel", 600_000).await;
+    sqlx::query("UPDATE user_item_state SET last_played_at = 12000 WHERE item_id = ?")
+        .bind(s.episodes["Babel"])
+        .execute(&s.app.state.db.write)
+        .await
+        .unwrap();
+    assert_eq!(s.next_up().await.0, ["Babel"]);
+
+    // Turned off, each is listed again.
+    s.app.put("/api/settings", &s.token, json!({"continue_watching_one_per_show": false})).await;
+    assert_eq!(s.next_up().await.0, ["Babel", "Emissary"]);
+}

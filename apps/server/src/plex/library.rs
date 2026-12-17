@@ -907,7 +907,8 @@ pub(super) async fn continue_rows(
     library_id: Option<i64>,
     limit: i64,
 ) -> PlexResult<Vec<ItemRow>> {
-    let rows = catalog::continue_watching(&state.db, user.id, library_id, limit).await?;
+    let one_per_show = state.settings.get().continue_watching_one_per_show;
+    let rows = catalog::continue_watching(&state.db, user.id, library_id, limit, one_per_show).await?;
     Ok(rows.into_iter().filter(|r| libraries.iter().any(|l| l.id == r.library_id)).collect())
 }
 

@@ -35,6 +35,9 @@
     "serverNameHint": "サインイン画面に表示されます。",
     "country": "国",
     "countryHint": "作品の年齢制限、プロフィールの年齢制限、「見つける」の劇場公開予定リストに使われます。",
+    "continueWatching": "視聴中の作品",
+    "continueWatchingHint": "視聴中の作品に、途中まで見たエピソードをすべて並べる代わりに、番組ごとに最後に再生したエピソードだけを表示します。すべてのアカウントとアプリに適用されます。",
+    "continueWatchingToggle": "番組ごとに1エピソード",
     "metadata": {
       "title": "メタデータ",
       "description": "ポスター、あらすじ、評価、キャスト、エピソードのタイトル。",

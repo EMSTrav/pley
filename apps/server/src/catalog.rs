@@ -1792,28 +1792,45 @@ pub async fn next_up(db: &Db, user_id: i64, library_id: Option<i64>, limit: i64)
 }
 
 /// Continue watching = in-progress items + next-up episodes, newest activity first.
+/// With `one_per_show` (the server's setting), a show keeps its latest
+/// entry alone: of the episodes left part way through and the one next up,
+/// whichever was played last.
 pub async fn continue_watching(
     db: &Db,
     user_id: i64,
     library_id: Option<i64>,
     limit: i64,
+    one_per_show: bool,
 ) -> sqlx::Result<Vec<ItemRow>> {
-    let started = in_progress(db, user_id, library_id, limit).await?;
+    // A show's older episodes left out, more are read to keep the row full.
+    let started = in_progress(db, user_id, library_id, if one_per_show { limit * 3 } else { limit }).await?;
     // Shows and when an episode of theirs was left part way.
     let started_shows: Vec<(i64, i64)> =
         started.iter().filter_map(|r| Some((r.grandparent_id?, r.last_played_at.unwrap_or(0)))).collect();
-    let mut entries: Vec<(i64, i64)> = started.into_iter().map(|r| (r.id, r.last_played_at.unwrap_or(0))).collect();
+    // Each entry: the item, when it was last played, and its show.
+    let mut entries: Vec<(i64, i64, Option<i64>)> =
+        started.into_iter().map(|r| (r.id, r.last_played_at.unwrap_or(0), r.grandparent_id)).collect();
     for (id, show, at) in next_up(db, user_id, library_id, limit).await? {
         // A show whose last play was left part way (a rewatch, say) shows that episode alone.
         let left_last = started_shows.iter().any(|(s, played)| *s == show && *played >= at);
-        if !left_last && !entries.iter().any(|(e, _)| *e == id) {
-            entries.push((id, at));
+        if !left_last && !entries.iter().any(|(e, _, _)| *e == id) {
+            entries.push((id, at, Some(show)));
         }
     }
     entries.sort_by_key(|e| std::cmp::Reverse(e.1));
+    if one_per_show {
+        entries = latest_per_show(entries, |e| e.2);
+    }
     entries.truncate(limit as usize);
-    let ids: Vec<i64> = entries.into_iter().map(|(id, _)| id).collect();
+    let ids: Vec<i64> = entries.into_iter().map(|(id, _, _)| id).collect();
     items_by_ids(db, user_id, &ids).await
+}
+
+/// Of entries newest first, the first of each show; those of no show
+/// (movies) all stay.
+pub fn latest_per_show<T>(entries: Vec<T>, show: impl Fn(&T) -> Option<i64>) -> Vec<T> {
+    let mut seen = std::collections::HashSet::new();
+    entries.into_iter().filter(|e| show(e).is_none_or(|s| seen.insert(s))).collect()
 }
 
 /// Episode to start when pressing Play on a show or season; the part of an

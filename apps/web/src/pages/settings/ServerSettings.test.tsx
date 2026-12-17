@@ -67,6 +67,29 @@ describe("ServerSettings", () => {
     expect(screen.getByRole("switch", { name: "Apps by other publishers" })).toBeChecked();
   });
 
+  it("keeps one episode per show in Continue Watching when turned on", async () => {
+    const user = userEvent.setup();
+    const requests = mockApi({
+      "GET /api/settings": () => ({ ...SETTINGS, continue_watching_one_per_show: false }),
+      "GET /api/system": () => ({}),
+      "PUT /api/settings": (req) => ({ ...SETTINGS, ...(req.body as Partial<Settings>) }),
+    });
+    renderWithProviders(<ServerSettings />);
+    const toggle = await screen.findByRole("switch", { name: "One episode per show" });
+    expect(toggle).not.toBeChecked();
+
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ continue_watching_one_per_show: true }));
+  });
+
+  it("has no Continue Watching switch on a server without the setting", async () => {
+    mockApi({ "GET /api/settings": () => SETTINGS, "GET /api/system": () => ({}) });
+    renderWithProviders(<ServerSettings />);
+    expect(await screen.findByLabelText("Server name")).toHaveValue("Den");
+    expect(screen.queryByRole("switch", { name: "One episode per show" })).not.toBeInTheDocument();
+  });
+
   it("shows the metadata language's country until one is chosen, and saves the one chosen", async () => {
     const user = userEvent.setup();
     const requests = mockApi({

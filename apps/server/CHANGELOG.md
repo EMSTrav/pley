@@ -9,6 +9,12 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Continue Watching can show one episode per show, the one played last,
+  instead of every episode left part way through: Settings → Server →
+  General. It applies to every account and app, and is off by default.
+
 ## [0.1.28] - 2026-12-16
 
 ### Fixed

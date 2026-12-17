@@ -35,6 +35,9 @@
     "serverNameHint": "Affiché sur l’écran de connexion.",
     "country": "Pays",
     "countryHint": "Sert aux classifications par âge des titres, aux limites d’âge des profils et à la liste Bientôt au cinéma de Découvrir.",
+    "continueWatching": "Reprendre la lecture",
+    "continueWatchingHint": "Reprendre la lecture ne montre que le dernier épisode d’une série, celui regardé en dernier, plutôt que chaque épisode commencé. Pour tous les comptes et toutes les applis.",
+    "continueWatchingToggle": "Un épisode par série",
     "metadata": {
       "title": "Métadonnées",
       "description": "Affiches, résumés, notes, distribution et titres des épisodes.",

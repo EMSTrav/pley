@@ -35,6 +35,9 @@
     "serverNameHint": "Wird auf dem Anmeldebildschirm angezeigt.",
     "country": "Land",
     "countryHint": "Für die Altersfreigaben der Titel, die Altersgrenzen der Profile und die Liste „Bald im Kino“ unter „Entdecken“.",
+    "continueWatching": "Weiterschauen",
+    "continueWatchingHint": "„Weiterschauen“ zeigt von einer Serie nur die zuletzt gesehene Folge statt jeder angefangenen. Für alle Konten und Apps.",
+    "continueWatchingToggle": "Eine Folge pro Serie",
     "metadata": {
       "title": "Metadaten",
       "description": "Poster, Zusammenfassungen, Bewertungen, Besetzung und Folgentitel.",
