@@ -10,8 +10,8 @@ describes how they are made.
 
 ### Changed
 
-- When TMDB refuses the server's key, or subtitle search isn't set up, the
-  message points to Settings → Metadata on the web.
+- Errors about TMDB's key or subtitle search point to Settings → Metadata
+  on the web.
 
 ## [0.1.22] - 2026-12-12
 

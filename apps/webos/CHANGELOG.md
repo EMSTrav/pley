@@ -10,13 +10,12 @@ describes how they are made.
 
 ### Changed
 
-- When TMDB refuses the server's key, the message points to Settings →
-  Metadata on the web.
+- An error about TMDB's key points to Settings → Metadata on the web.
 
 ### Fixed
 
-- Skip Intro and Skip Credits go as soon as they're pressed, and the time no
-  longer jumps back for a moment after a seek.
+- Skip Intro and Skip Credits act as soon as they're pressed, and the time
+  no longer jumps back after a seek.
 
 ## [0.1.24] - 2026-12-12
 
