@@ -35,6 +35,9 @@
     "serverNameHint": "Wyświetlana na ekranie logowania.",
     "country": "Kraj",
     "countryHint": "Służy do kategorii wiekowych tytułów, limitów wieku profili i listy „Wkrótce w kinach” w sekcji Odkrywaj.",
+    "continueWatching": "Oglądaj dalej",
+    "continueWatchingHint": "„Oglądaj dalej” pokazuje z serialu tylko ostatnio oglądany odcinek zamiast każdego rozpoczętego. Dla wszystkich kont i aplikacji.",
+    "continueWatchingToggle": "Jeden odcinek na serial",
     "metadata": {
       "title": "Metadane",
       "description": "Plakaty, opisy, oceny, obsada i tytuły odcinków.",

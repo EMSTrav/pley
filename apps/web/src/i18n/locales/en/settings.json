@@ -35,6 +35,9 @@
     "serverNameHint": "Shown on the sign-in screen.",
     "country": "Country",
     "countryHint": "Used for titles' age ratings, profiles' age limits and Discover's Coming to cinemas list.",
+    "continueWatching": "Continue Watching",
+    "continueWatchingHint": "Continue Watching shows a show's latest episode alone, the one played last, instead of every episode left part way through. For every account and app.",
+    "continueWatchingToggle": "One episode per show",
     "metadata": {
       "title": "Metadata",
       "description": "Posters, summaries, ratings, cast and episode titles.",

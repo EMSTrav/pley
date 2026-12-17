@@ -673,11 +673,14 @@ async fn resume(
         return Ok(answer(Vec::new(), 0, 0));
     }
     let libs = libraries(&state, &user).await?;
-    let rows: Vec<ItemRow> = catalog::in_progress(&state.db, user.id, library, 100)
+    let mut rows: Vec<ItemRow> = catalog::in_progress(&state.db, user.id, library, 100)
         .await?
         .into_iter()
         .filter(|r| libs.iter().any(|l| l.id == r.library_id))
         .collect();
+    if state.settings.get().continue_watching_one_per_show {
+        rows = catalog::latest_per_show(rows, |r| r.grandparent_id);
+    }
     let page = page(&q);
     let (rows, total) = page.apply(rows);
     let items = dtos(&state, &jellyfin, &user, &rows, Fields::of(&q)).await?;

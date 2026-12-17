@@ -35,6 +35,9 @@
     "serverNameHint": "顯示在登入介面上。",
     "country": "國家",
     "countryHint": "用於影片的分級、設定檔的年齡限制，以及「發現」中「即將上映」的清單。",
+    "continueWatching": "繼續觀看",
+    "continueWatchingHint": "「繼續觀看」只顯示每部影集最後播放的那一集，而不是每個看到一半的集數。對所有帳戶和應用程式生效。",
+    "continueWatchingToggle": "每部影集一集",
     "metadata": {
       "title": "中介資料",
       "description": "海報、簡介、評分、演職人員和單集標題。",

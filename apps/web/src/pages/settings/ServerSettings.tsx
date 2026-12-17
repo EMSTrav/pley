@@ -26,6 +26,7 @@ const KEYS = [
   "tmdb_api_key",
   "metadata_language",
   "country",
+  "continue_watching_one_per_show",
   "tv_metadata",
   "tvdb_api_key",
   "tvdb_pin",
@@ -146,6 +147,15 @@ export function ServerSettings() {
                 {/* The metadata language's until an administrator picks one (an empty setting). */}
                 <CountrySelect id="server-country" value={form.country || regionOf(form.metadata_language)} onChange={(v) => set("country", v)} />
               </Row>
+              {form.continue_watching_one_per_show !== undefined ? (
+                <Row label={t("server.continueWatching")} hint={t("server.continueWatchingHint")}>
+                  <Toggle
+                    checked={form.continue_watching_one_per_show}
+                    onChange={(v) => set("continue_watching_one_per_show", v)}
+                    label={t("server.continueWatchingToggle")}
+                  />
+                </Row>
+              ) : null}
             </Group>
 
             <Group title={t("server.metadata.title")} description={t("server.metadata.description")}>

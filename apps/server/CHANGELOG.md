@@ -24,6 +24,9 @@ describes how they are made.
 - The web player has an Episodes button that lists the season playing, or
   the whole queue for a shuffle, playlist or collection, to jump to any of
   them, and a Previous button beside Next.
+- Continue Watching can show one episode per show, the one played last,
+  instead of every episode left part way through: Settings → Server →
+  General. It applies to every account and app, and is off by default.
 
 ## [0.1.28] - 2026-12-16
 

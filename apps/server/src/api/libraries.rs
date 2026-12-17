@@ -645,7 +645,13 @@ pub async fn hubs(
         // rows here.
         LibraryKind::Movies | LibraryKind::Shows => {
             let (continuing, rows) = tokio::try_join!(
-                catalog::continue_watching(db, user.id, Some(lib.id), 20),
+                catalog::continue_watching(
+                    db,
+                    user.id,
+                    Some(lib.id),
+                    20,
+                    state.settings.get().continue_watching_one_per_show,
+                ),
                 crate::rows::recommended(db, &user, &lib, language),
             )?;
             let mut hubs = vec![hub("continue_watching", "hubs.continueWatching", continuing)];

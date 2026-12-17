@@ -2086,6 +2086,14 @@ reaching 90 % clears it. Apps resume a video there whether or not it is
 watched. A seen episode part way through stands for its show (its Play,
 in place of next up) while it is the show's last play.
 
+With the server's `continue_watching_one_per_show` on ([Settings](#settings);
+Settings → Server → General in the web app), a show is in Continue
+Watching once, for every account: of its episodes part way through and its
+next up, the one played last. It holds for Home's row, the libraries'
+hubs, the Plex-compatible API's On Deck and `continueWatching` hubs, and
+the Jellyfin-compatible API's Resume. Off (the default), each episode part
+way through is listed.
+
 **Continue Listening** (`continue_listening` on Home and in an audiobook
 library's hubs) holds the audiobooks the user is part way through, the
 one heard last first: a part started, or one finished and another still
@@ -5189,6 +5197,7 @@ interface Settings {
   metadata_language: string;        // "en-US" (TMDB and TheTVDB; TVmaze is English)
   country: string;                  // "NZ" (ISO 3166-1 alpha-2): whose ratings are read, and the systems
                                     // age limits are chosen from; "" = metadata_language's country ("US" without one)
+  continue_watching_one_per_show: boolean; // Continue Watching lists a show's latest episode alone (default false)
   tv_metadata: "auto" | "tmdb" | "tvdb" | "tvmaze"; // TV source. "auto" (default): TMDB if it has a key,
                                     // else TheTVDB if it has one, else TVmaze (no key needed).
                                     // "tmdb" or "tvdb" without their key: 400. A new source refetches every show

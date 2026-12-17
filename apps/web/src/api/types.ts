@@ -1062,6 +1062,8 @@ export interface Settings {
   metadata_language: string;
   /** Whose ratings are read ("NZ"); `""`: the metadata language's country. */
   country: string;
+  /** Continue Watching keeps a show's latest episode alone, for every account. Absent from servers before it. */
+  continue_watching_one_per_show?: boolean;
   tv_metadata: TvMetadata;
   tvdb_api_key: string;
   /** Subscriber PIN, for TheTVDB keys that need one. */

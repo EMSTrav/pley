@@ -35,6 +35,9 @@
     "serverNameHint": "显示在登录界面上。",
     "country": "国家",
     "countryHint": "用于影片的分级、配置文件的年龄限制，以及“发现”中“即将上映”的列表。",
+    "continueWatching": "继续观看",
+    "continueWatchingHint": "“继续观看”只显示每部剧集最后播放的那一集，而不是每个看了一半的集。对所有账户和应用生效。",
+    "continueWatchingToggle": "每部剧集一集",
     "metadata": {
       "title": "元数据",
       "description": "海报、简介、评分、演职人员和分集标题。",
