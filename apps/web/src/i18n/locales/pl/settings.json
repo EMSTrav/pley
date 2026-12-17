@@ -147,6 +147,20 @@
       "title": "Aplikacje",
       "thirdParty": "Aplikacje innych wydawców",
       "thirdPartyHint": "Aplikacje Pley mogą logować się zawsze. Włącz tę opcję, aby użytkownicy mogli zezwalać na aplikacje innych wydawców; wyłączenie jej wylogowuje te aplikacje."
+    },
+    "ai": {
+      "title": "Mixy AI",
+      "description": "Mixy mogą poprosić usługę AI o wybranie, ułożenie i nazwanie utworów. Usługa dostaje tytuły utworów, albumów i nazwy wykonawców z bibliotek osoby tworzącej mix, nigdy pliki ani konta. Gdy to jest wyłączone, Pley tworzy mixy sam.",
+      "mixes": "Mixy AI",
+      "mixesHint": "Wymaga adresu usługi i modelu poniżej.",
+      "mixesToggle": "Proś usługę AI o mixy",
+      "endpoint": "Adres",
+      "endpointHint": "Dowolna usługa z API czatu OpenAI: OpenAI, OpenRouter albo Ollama lub LM Studio w Twojej sieci (http://localhost:11434/v1).",
+      "model": "Model",
+      "modelHint": "Tak, jak nazywa go usługa, np. gpt-4o-mini lub llama3.1.",
+      "key": "Klucz API",
+      "keyHint": "Zostaw puste dla lokalnej usługi bez klucza. Każdy mix to żądanie, za które usługa może pobrać opłatę.",
+      "test": "Sprawdź usługę AI"
     }
   },
   "watchingHours": {

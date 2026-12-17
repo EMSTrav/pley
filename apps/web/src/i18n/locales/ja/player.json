@@ -45,7 +45,14 @@
       "cantPlay": "この動画はお使いのブラウザーで再生できません。",
       "sameSpot": "この動画はこのブラウザーで再生できません。毎回同じ位置で止まります。",
       "stalled": "再生が止まり、再開できませんでした。"
-    }
+    },
+    "shuffle": "シャッフル",
+    "shuffleOn": "シャッフルオン：番組のエピソードをランダムな順で",
+    "shuffleOff": "シャッフルオフ：次のエピソードを順番に",
+    "nothingToShuffle": "この番組にはシャッフルできるほかのエピソードがありません。",
+    "previousEpisode": "前のエピソード",
+    "firstInQueue": "これが最初です",
+    "firstEpisode": "これが最初のエピソードです"
   },
   "page": {
     "goBack": "戻る",
@@ -193,5 +200,14 @@
     "gstreamer": "GStreamerがありません。お使いのディストリビューションのGStreamerプラグインをインストールしてください。",
     "mse": "Media Source Extensionsがオフになっています。Firefoxではabout:configでmedia.mediasource.enabledをオンにしてください。",
     "formats": "このブラウザではPleyのストリームを再生できません。Firefoxではabout:configでmedia.mediasource.mp4.enabledをオンにしてください。"
+  },
+  "episodes": {
+    "title": "エピソード",
+    "queue": "再生キュー",
+    "position": "{{n}} / {{count}}",
+    "season": "シーズン",
+    "loading": "読み込み中…",
+    "playing": "再生中",
+    "watched": "視聴済み"
   }
 }

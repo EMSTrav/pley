@@ -45,7 +45,14 @@
       "cantPlay": "Bu video tarayıcınızda oynatılamıyor.",
       "sameSpot": "Bu video bu tarayıcıda oynatılamıyor: her seferinde aynı noktada duruyor.",
       "stalled": "Oynatma durdu ve yeniden başlatılamadı."
-    }
+    },
+    "shuffle": "Karıştır",
+    "shuffleOn": "Karıştırma açık: dizinin bölümleri rastgele sırayla",
+    "shuffleOff": "Karıştırma kapalı: sonraki bölümler sırayla",
+    "nothingToShuffle": "Bu dizinin karıştırılacak başka bölümü yok.",
+    "previousEpisode": "Önceki bölüm",
+    "firstInQueue": "Bu ilki",
+    "firstEpisode": "Bu ilk bölüm"
   },
   "page": {
     "goBack": "Geri dön",
@@ -196,5 +203,14 @@
     "gstreamer": "GStreamer eksik. Lütfen dağıtımınızın GStreamer eklentilerini kurun.",
     "mse": "Media Source Extensions kapalı. Firefox’ta about:config içinde media.mediasource.enabled ayarını açın.",
     "formats": "Bu tarayıcı Pley’in yayınlarını oynatamıyor. Firefox’ta about:config içinde media.mediasource.mp4.enabled ayarını açın."
+  },
+  "episodes": {
+    "title": "Bölümler",
+    "queue": "Sıra",
+    "position": "{{n}} / {{count}}",
+    "season": "Sezon",
+    "loading": "Yükleniyor…",
+    "playing": "Şu an oynatılıyor",
+    "watched": "İzlendi"
   }
 }

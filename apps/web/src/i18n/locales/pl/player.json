@@ -45,7 +45,14 @@
       "cantPlay": "Tego wideo nie można odtworzyć w twojej przeglądarce.",
       "sameSpot": "To wideo nie odtwarza się w tej przeglądarce: za każdym razem zatrzymuje się w tym samym miejscu.",
       "stalled": "Odtwarzanie zatrzymało się i nie udało się go wznowić."
-    }
+    },
+    "shuffle": "Losowo",
+    "shuffleOn": "Losowo włączone: odcinki serialu w losowej kolejności",
+    "shuffleOff": "Losowo wyłączone: kolejne odcinki po kolei",
+    "nothingToShuffle": "Ten serial nie ma innych odcinków do odtwarzania losowego.",
+    "previousEpisode": "Poprzedni odcinek",
+    "firstInQueue": "To pierwsza pozycja",
+    "firstEpisode": "To pierwszy odcinek"
   },
   "page": {
     "goBack": "Wróć",
@@ -202,5 +209,14 @@
     "gstreamer": "Brakuje GStreamera. Zainstaluj wtyczki GStreamer ze swojej dystrybucji.",
     "mse": "Media Source Extensions są wyłączone. W Firefoksie włącz media.mediasource.enabled w about:config.",
     "formats": "Ta przeglądarka nie odtwarza strumieni Pley. W Firefoksie włącz media.mediasource.mp4.enabled w about:config."
+  },
+  "episodes": {
+    "title": "Odcinki",
+    "queue": "Kolejka",
+    "position": "{{n}} z {{count}}",
+    "season": "Sezon",
+    "loading": "Wczytywanie…",
+    "playing": "Teraz odtwarzane",
+    "watched": "Obejrzane"
   }
 }

@@ -45,7 +45,14 @@
       "cantPlay": "Dieses Video kann in deinem Browser nicht abgespielt werden.",
       "sameSpot": "Dieses Video läuft in diesem Browser nicht: Es bleibt jedes Mal an derselben Stelle stehen.",
       "stalled": "Die Wiedergabe ist stehen geblieben und kam nicht wieder in Gang."
-    }
+    },
+    "shuffle": "Zufällig",
+    "shuffleOn": "Zufällig an: die Folgen der Serie in zufälliger Reihenfolge",
+    "shuffleOff": "Zufällig aus: die nächsten Folgen der Reihe nach",
+    "nothingToShuffle": "Diese Serie hat keine anderen Folgen zum Mischen.",
+    "previousEpisode": "Vorherige Folge",
+    "firstInQueue": "Das ist der erste Titel",
+    "firstEpisode": "Das ist die erste Folge"
   },
   "page": {
     "goBack": "Zurück",
@@ -196,5 +203,14 @@
     "gstreamer": "GStreamer fehlt. Installier bitte die GStreamer-Plugins deiner Distribution.",
     "mse": "Media Source Extensions sind ausgeschaltet. Schalte in Firefox media.mediasource.enabled in about:config ein.",
     "formats": "Dieser Browser kann Pleys Streams nicht abspielen. Schalte in Firefox media.mediasource.mp4.enabled in about:config ein."
+  },
+  "episodes": {
+    "title": "Folgen",
+    "queue": "Warteschlange",
+    "position": "{{n}} von {{count}}",
+    "season": "Staffel",
+    "loading": "Wird geladen…",
+    "playing": "Läuft gerade",
+    "watched": "Gesehen"
   }
 }

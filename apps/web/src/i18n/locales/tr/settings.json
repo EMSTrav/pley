@@ -145,6 +145,20 @@
       "title": "Uygulamalar",
       "thirdParty": "Diğer yayıncıların uygulamaları",
       "thirdPartyHint": "Pley’in kendi uygulamaları her zaman oturum açabilir. Kişilerin diğer yayıncıların uygulamalarına izin verebilmesi için bunu açın; kapatmak bu uygulamaların oturumunu kapatır."
+    },
+    "ai": {
+      "title": "Yapay zekâ karışımları",
+      "description": "Karışımlar, şarkılarını seçip sıralaması ve adlandırması için bir yapay zekâ hizmetine başvurabilir. Hizmete yalnızca karışımı yapan kişinin kitaplıklarındaki şarkı, albüm ve sanatçı adları gönderilir; dosyalar ya da hesaplar asla gönderilmez. Kapalıyken karışımları Pley kendisi yapar.",
+      "mixes": "Yapay zekâ karışımları",
+      "mixesHint": "Aşağıda hizmetin adresi ve bir model gerekir.",
+      "mixesToggle": "Karışımlar için yapay zekâ hizmetine sor",
+      "endpoint": "Adres",
+      "endpointHint": "OpenAI sohbet API’si olan her hizmet: OpenAI, OpenRouter ya da kendi ağındaki Ollama veya LM Studio (http://localhost:11434/v1).",
+      "model": "Model",
+      "modelHint": "Hizmetin verdiği adla, örneğin gpt-4o-mini veya llama3.1.",
+      "key": "API anahtarı",
+      "keyHint": "Anahtarı olmayan yerel bir hizmet için boş bırak. Her karışım, hizmetin ücret alabileceği bir istektir.",
+      "test": "Yapay zekâ hizmetini dene"
     }
   },
   "watchingHours": {

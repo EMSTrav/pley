@@ -638,5 +638,27 @@
     "nothingInLibraries": "Kütüphanelerinizde eşleşen bir şey yok.",
     "noResults": "“{{q}}” için sonuç yok",
     "differentSpelling": "Farklı bir yazım ya da daha kısa bir arama deneyin."
+  },
+  "makeMix": {
+    "open": "Karışım yap",
+    "title": "Karışım yap",
+    "describe": "En fazla beş sanatçı seç. Pley onların şarkılarını en çok benzeyen sanatçıların şarkılarıyla karıştırır ve karışımı çalma listelerine ekler.",
+    "describeAi": "En fazla beş sanatçı seç. Bir yapay zekâ hizmeti, yalnızca senin kitaplığından, onların ve en çok benzeyen sanatçıların şarkılarını seçip sıralar; karışım çalma listelerine eklenir.",
+    "pick_one": "Bir sanatçı seç",
+    "pick_other": "En fazla {{count}} sanatçı seç",
+    "remove": "{{artist}} adını kaldır",
+    "search": "Sanatçı bul",
+    "artists": "Sanatçılar",
+    "noArtists": "Bu adda sanatçı yok.",
+    "prompt": "Ne için?",
+    "promptHint": "İsteğe bağlı. Yapay zekâ hizmetine yalnızca bu sözcükler ve şarkıların adları, albümleri ve sanatçıları gönderilir.",
+    "promptExample": "Gece uzun bir yolculuk",
+    "length": "Uzunluk",
+    "tracks_one": "{{count, number}} şarkı",
+    "tracks_other": "{{count, number}} şarkı",
+    "make": "Karışımı yap",
+    "making": "Karışım yapılıyor…",
+    "made_one": "{{title}}: {{count, number}} şarkı",
+    "made_other": "{{title}}: {{count, number}} şarkı"
   }
 }

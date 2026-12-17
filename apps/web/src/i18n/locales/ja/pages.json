@@ -625,5 +625,24 @@
     "nothingInLibraries": "ライブラリに一致するものはありません。",
     "noResults": "「{{q}}」の検索結果はありません",
     "differentSpelling": "別の綴りや短いキーワードを試してください。"
+  },
+  "makeMix": {
+    "open": "ミックスを作成",
+    "title": "ミックスを作成",
+    "describe": "アーティストを最大5組選んでください。Pleyがその曲と、よく似たアーティストの曲を混ぜ合わせ、ミックスをプレイリストに保存します。",
+    "describeAi": "アーティストを最大5組選んでください。AIサービスがライブラリの中だけから、その曲とよく似たアーティストの曲を選んで並べ、ミックスをプレイリストに保存します。",
+    "pick_other": "アーティストを最大{{count}}組選択",
+    "remove": "{{artist}}を削除",
+    "search": "アーティストを検索",
+    "artists": "アーティスト",
+    "noArtists": "その名前のアーティストはいません。",
+    "prompt": "どんな場面で聴きますか？",
+    "promptHint": "任意。AIサービスに送られるのは、この言葉と曲名・アルバム・アーティスト名だけです。",
+    "promptExample": "夜のロングドライブ",
+    "length": "長さ",
+    "tracks_other": "{{count, number}}曲",
+    "make": "ミックスを作成",
+    "making": "ミックスを作成中…",
+    "made_other": "{{title}}：{{count, number}}曲"
   }
 }

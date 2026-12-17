@@ -145,6 +145,20 @@
       "title": "Apps",
       "thirdParty": "Apps anderer Anbieter",
       "thirdPartyHint": "Die eigenen Apps von Pley können sich immer anmelden. Schalte das ein, damit Leute Apps anderer Anbieter zulassen können; ausschalten meldet diese ab."
+    },
+    "ai": {
+      "title": "KI-Mixe",
+      "description": "Mixe können einen KI-Dienst bitten, ihre Songs auszuwählen, zu ordnen und zu benennen. Er bekommt die Namen von Songs, Alben und Künstlern aus den Mediatheken dessen, der den Mix erstellt, nie Dateien oder Konten. Ist das aus, erstellt Pley die Mixe selbst.",
+      "mixes": "KI-Mixe",
+      "mixesHint": "Braucht unten die Adresse des Dienstes und ein Modell.",
+      "mixesToggle": "Einen KI-Dienst nach Mixen fragen",
+      "endpoint": "Adresse",
+      "endpointHint": "Jeder Dienst mit der Chat-API von OpenAI: OpenAI, OpenRouter oder Ollama bzw. LM Studio in deinem eigenen Netzwerk (http://localhost:11434/v1).",
+      "model": "Modell",
+      "modelHint": "So, wie der Dienst es nennt, etwa gpt-4o-mini oder llama3.1.",
+      "key": "API-Schlüssel",
+      "keyHint": "Leer lassen für einen lokalen Dienst ohne Schlüssel. Jeder Mix ist eine Anfrage, die der Dienst berechnen kann.",
+      "test": "KI-Dienst testen"
     }
   },
   "watchingHours": {

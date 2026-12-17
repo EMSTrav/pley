@@ -664,5 +664,33 @@
     "nothingInLibraries": "Nic w twoich bibliotekach nie pasuje.",
     "noResults": "Brak wyników dla „{{q}}”",
     "differentSpelling": "Spróbuj innej pisowni lub krótszego zapytania."
+  },
+  "makeMix": {
+    "open": "Utwórz mix",
+    "title": "Utwórz mix",
+    "describe": "Wybierz do pięciu wykonawców. Pley połączy ich utwory z utworami najbardziej podobnych wykonawców i zapisze mix w Twoich playlistach.",
+    "describeAi": "Wybierz do pięciu wykonawców. Usługa AI wybierze i ułoży utwory ich i najbardziej podobnych wykonawców, tylko z Twojej biblioteki, a mix trafi do Twoich playlist.",
+    "pick_one": "Wybierz wykonawcę",
+    "pick_few": "Wybierz do {{count}} wykonawców",
+    "pick_many": "Wybierz do {{count}} wykonawców",
+    "pick_other": "Wybierz do {{count}} wykonawców",
+    "remove": "Usuń: {{artist}}",
+    "search": "Znajdź wykonawcę",
+    "artists": "Wykonawcy",
+    "noArtists": "Brak wykonawcy o tej nazwie.",
+    "prompt": "Do czego ma służyć?",
+    "promptHint": "Opcjonalnie. Do usługi AI trafiają tylko te słowa oraz tytuły, albumy i wykonawcy utworów.",
+    "promptExample": "Długa jazda nocą",
+    "length": "Długość",
+    "tracks_one": "{{count, number}} utwór",
+    "tracks_few": "{{count, number}} utwory",
+    "tracks_many": "{{count, number}} utworów",
+    "tracks_other": "{{count, number}} utworu",
+    "make": "Utwórz mix",
+    "making": "Tworzenie mixu…",
+    "made_one": "{{title}}: {{count, number}} utwór",
+    "made_few": "{{title}}: {{count, number}} utwory",
+    "made_many": "{{title}}: {{count, number}} utworów",
+    "made_other": "{{title}}: {{count, number}} utworu"
   }
 }

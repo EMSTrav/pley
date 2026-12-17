@@ -45,7 +45,14 @@
       "cantPlay": "이 브라우저에서는 이 동영상을 재생할 수 없습니다.",
       "sameSpot": "이 브라우저에서는 이 동영상이 재생되지 않습니다. 매번 같은 지점에서 멈춥니다.",
       "stalled": "재생이 멈춘 뒤 다시 시작되지 않았습니다."
-    }
+    },
+    "shuffle": "셔플",
+    "shuffleOn": "셔플 켬: 프로그램의 에피소드를 무작위 순서로",
+    "shuffleOff": "셔플 끔: 다음 에피소드를 순서대로",
+    "nothingToShuffle": "이 프로그램에는 셔플할 다른 에피소드가 없습니다.",
+    "previousEpisode": "이전 에피소드",
+    "firstInQueue": "첫 번째 항목입니다",
+    "firstEpisode": "첫 번째 에피소드입니다"
   },
   "page": {
     "goBack": "뒤로 가기",
@@ -193,5 +200,14 @@
     "gstreamer": "GStreamer가 없습니다. 배포판의 GStreamer 플러그인을 설치하세요.",
     "mse": "Media Source Extensions가 꺼져 있습니다. Firefox에서는 about:config에서 media.mediasource.enabled를 켜세요.",
     "formats": "이 브라우저에서는 Pley 스트림을 재생할 수 없습니다. Firefox에서는 about:config에서 media.mediasource.mp4.enabled를 켜세요."
+  },
+  "episodes": {
+    "title": "에피소드",
+    "queue": "재생 대기열",
+    "position": "{{count}}개 중 {{n}}번째",
+    "season": "시즌",
+    "loading": "불러오는 중…",
+    "playing": "지금 재생 중",
+    "watched": "시청함"
   }
 }

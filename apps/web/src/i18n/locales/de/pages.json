@@ -638,5 +638,27 @@
     "nothingInLibraries": "Nichts in deinen Mediatheken passt.",
     "noResults": "Keine Ergebnisse für „{{q}}“",
     "differentSpelling": "Versuch eine andere Schreibweise oder einen kürzeren Suchbegriff."
+  },
+  "makeMix": {
+    "open": "Mix erstellen",
+    "title": "Mix erstellen",
+    "describe": "Wähle bis zu fünf Künstler. Pley mischt ihre Songs mit denen der ähnlichsten Künstler und legt den Mix in deinen Playlists ab.",
+    "describeAi": "Wähle bis zu fünf Künstler. Ein KI-Dienst wählt Songs von ihnen und den ähnlichsten Künstlern aus, nur aus deiner Mediathek, und bringt sie in eine Reihenfolge. Der Mix landet in deinen Playlists.",
+    "pick_one": "Wähle einen Künstler",
+    "pick_other": "Wähle bis zu {{count}} Künstler",
+    "remove": "{{artist}} entfernen",
+    "search": "Künstler suchen",
+    "artists": "Künstler",
+    "noArtists": "Kein Künstler mit diesem Namen.",
+    "prompt": "Wofür ist er?",
+    "promptHint": "Optional. Nur diese Wörter und die Namen, Alben und Künstler der Songs gehen an den KI-Dienst.",
+    "promptExample": "Eine lange Fahrt bei Nacht",
+    "length": "Länge",
+    "tracks_one": "{{count, number}} Song",
+    "tracks_other": "{{count, number}} Songs",
+    "make": "Mix erstellen",
+    "making": "Mix wird erstellt…",
+    "made_one": "{{title}}: {{count, number}} Song",
+    "made_other": "{{title}}: {{count, number}} Songs"
   }
 }

@@ -625,5 +625,24 @@
     "nothingInLibraries": "라이브러리에 일치하는 항목이 없습니다.",
     "noResults": "“{{q}}” 검색 결과 없음",
     "differentSpelling": "철자를 바꾸거나 더 짧게 검색해 보세요."
+  },
+  "makeMix": {
+    "open": "믹스 만들기",
+    "title": "믹스 만들기",
+    "describe": "아티스트를 최대 5명까지 고르세요. Pley가 그 노래와 가장 비슷한 아티스트의 노래를 섞어 믹스를 재생목록에 저장합니다.",
+    "describeAi": "아티스트를 최대 5명까지 고르세요. AI 서비스가 내 라이브러리 안에서만 그들과 가장 비슷한 아티스트의 노래를 골라 순서를 정하고, 믹스는 재생목록에 저장됩니다.",
+    "pick_other": "아티스트를 최대 {{count}}명 선택",
+    "remove": "{{artist}} 제거",
+    "search": "아티스트 찾기",
+    "artists": "아티스트",
+    "noArtists": "그런 이름의 아티스트가 없습니다.",
+    "prompt": "어떤 때 들을 건가요?",
+    "promptHint": "선택 사항입니다. AI 서비스에는 이 문구와 노래의 제목, 앨범, 아티스트만 보내집니다.",
+    "promptExample": "밤의 긴 드라이브",
+    "length": "길이",
+    "tracks_other": "{{count, number}}곡",
+    "make": "믹스 만들기",
+    "making": "믹스 만드는 중…",
+    "made_other": "{{title}}: {{count, number}}곡"
   }
 }
