@@ -72,8 +72,23 @@ use matcher::{MatchParams, consensus, shared_run};
 /// Bump when detection improves so every file is analyzed again.
 pub const ALGORITHM_VERSION: i64 = 3;
 /// How long TheIntroDB's answer for a file is used before it is asked again:
-/// its timestamps are the episode's, which don't change with the file.
+/// its timestamps are the episode's, which don't change with the file. An
+/// answer of none is asked again after it on a later scan, since the
+/// community may have added the episode since.
 const INTRODB_TTL_SECS: i64 = 30 * 24 * 60 * 60;
+/// What TheIntroDB takes for an intro (its own rules, wider than Pley's
+/// detection, which has only audio to go on).
+const INTRODB_INTRO_MIN_MS: i64 = 5_000;
+const INTRODB_INTRO_MAX_MS: i64 = 5 * 60_000;
+/// The shortest credits it takes.
+const INTRODB_CREDITS_MIN_MS: i64 = 5_000;
+/// Whether TheIntroDB still owes a file something, in a query over `f` (the
+/// file), `a` (its analysis), `sh` (its show) and `l` (TheIntroDB's kept
+/// answer), with two values: whether it can be asked now, and the oldest
+/// answer of none still trusted. A file it never answered, or answered none
+/// for a month ago, while the show has an id to ask with.
+const INTRODB_OWED: &str = "(? AND (sh.tvdb_id > 0 OR sh.tmdb_id > 0 OR sh.imdb_id LIKE 'tt%')
+        AND (a.introdb = 0 OR (l.status IN ('none', 'unknown') AND l.fetched_at < ?)))";
 /// Episodes each episode is compared with (the nearest ones in the season).
 const NEIGHBORS: usize = 8;
 /// Episodes of the show's other seasons compared with one its own season
@@ -238,6 +253,8 @@ struct EpisodeFile {
     /// needed (chapters gave both markers), or nothing to ask it with. A file
     /// it still owes is analyzed again once it can be asked.
     introdb_done: bool,
+    /// Its answer from TheIntroDB is none, and old enough to ask again.
+    introdb_stale: bool,
     current: bool,
 }
 
@@ -268,12 +285,17 @@ struct EpisodeFileRow {
     /// [`EpisodeFile::introdb_done`] as last recorded.
     #[sqlx(default)]
     introdb_done: Option<bool>,
+    /// TheIntroDB's kept answer: what it was, and when.
+    #[sqlx(default)]
+    introdb_status: Option<String>,
+    #[sqlx(default)]
+    introdb_fetched_at: Option<i64>,
 }
 
 impl EpisodeFileRow {
-    /// `introdb`: whether TheIntroDB can be asked now, which makes a file it
-    /// still owes not current.
-    fn into_file(self, chromaprint: bool, introdb: bool) -> Option<EpisodeFile> {
+    /// `introdb`: when TheIntroDB can be asked now, the oldest answer of none
+    /// still trusted; a file it still owes isn't current.
+    fn into_file(self, chromaprint: bool, introdb: Option<i64>) -> Option<EpisodeFile> {
         // A `.strm` file's media is read only to play it ([`crate::strm`]).
         if crate::library::walk::is_strm(std::path::Path::new(&self.path)) {
             return None;
@@ -287,8 +309,13 @@ impl EpisodeFileRow {
             imdb_id: self.show_imdb_id,
             season: self.season_number,
             episode: self.episode_number,
+            duration_ms: Some(duration_ms),
         };
-        let introdb_owed = introdb && self.introdb_done != Some(true) && !address.is_empty();
+        let introdb_stale = !address.is_empty()
+            && matches!(self.introdb_status.as_deref(), Some("none" | "unknown"))
+            && introdb.zip(self.introdb_fetched_at).is_some_and(|(trusted, fetched)| fetched < trusted);
+        let introdb_owed =
+            introdb.is_some() && !address.is_empty() && (self.introdb_done != Some(true) || introdb_stale);
         let current = self.version.is_some_and(|v| v >= ALGORITHM_VERSION)
             && self.analyzed_size == Some(self.size)
             && self.analyzed_mtime == Some(self.mtime)
@@ -304,6 +331,7 @@ impl EpisodeFileRow {
             chapters: info.map(|i| i.chapters).unwrap_or_default(),
             subtitles,
             introdb_done: address.is_empty(),
+            introdb_stale,
             address,
             current,
         })
@@ -334,11 +362,12 @@ fn dialogue_subtitles(streams: &[MediaStream]) -> Option<CuesSource> {
 const EPISODE_FILES: &str = "SELECT f.id AS file_id, f.path, f.size, f.mtime, f.duration_ms,
         f.media_info, a.version, a.size AS analyzed_size, a.mtime AS analyzed_mtime, a.fingerprinted,
         a.introdb AS introdb_done, sh.tvdb_id AS show_tvdb_id, sh.tmdb_id AS show_tmdb_id, sh.imdb_id AS show_imdb_id,
-        s.idx AS season_number, e.idx AS episode_number
+        s.idx AS season_number, e.idx AS episode_number, l.status AS introdb_status, l.fetched_at AS introdb_fetched_at
      FROM items e JOIN media_files f ON f.item_id = e.id
      LEFT JOIN items s ON s.id = e.parent_id
      LEFT JOIN items sh ON sh.id = e.grandparent_id
-     LEFT JOIN marker_analysis a ON a.file_id = f.id";
+     LEFT JOIN marker_analysis a ON a.file_id = f.id
+     LEFT JOIN introdb_lookups l ON l.file_id = f.id";
 
 /// What TheIntroDB answered for a file, as it is kept.
 #[derive(sqlx::FromRow)]
@@ -468,17 +497,25 @@ impl MarkerService {
             "SELECT DISTINCT e.parent_id FROM items e
              JOIN media_files f ON f.item_id = e.id
              LEFT JOIN marker_analysis a ON a.file_id = f.id
+             LEFT JOIN items sh ON sh.id = e.grandparent_id
+             LEFT JOIN introdb_lookups l ON l.file_id = f.id
              WHERE f.id IN ({}) AND e.kind = 'episode' AND e.parent_id IS NOT NULL AND f.duration_ms > 0
                AND f.link_size IS NULL
                AND (a.file_id IS NULL OR a.version < ? OR a.size != f.size OR a.mtime != f.mtime
-                    OR (a.fingerprinted = 0 AND ?))",
+                    OR (a.fingerprinted = 0 AND ?) OR {INTRODB_OWED})",
             vec!["?"; files.len()].join(", ")
         );
         let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()));
         for id in &files {
             query = query.bind(id);
         }
-        let seasons: Vec<i64> = query.bind(ALGORITHM_VERSION).bind(self.chromaprint()).fetch_all(&self.db.read).await?;
+        let seasons: Vec<i64> = query
+            .bind(ALGORITHM_VERSION)
+            .bind(self.chromaprint())
+            .bind(self.introdb_ready())
+            .bind(now() - INTRODB_TTL_SECS)
+            .fetch_all(&self.db.read)
+            .await?;
         let mut watched = self.watched.lock();
         for id in seasons {
             if !watched.contains(&id) {
@@ -650,24 +687,25 @@ impl MarkerService {
         let chromaprint = self.chromaprint();
         match lib.kind() {
             LibraryKind::Shows => {
-                let seasons: Vec<i64> = sqlx::query_scalar(
+                let sql = format!(
                     "SELECT DISTINCT e.parent_id FROM items e
                      JOIN media_files f ON f.item_id = e.id
                      LEFT JOIN marker_analysis a ON a.file_id = f.id
                      LEFT JOIN items sh ON sh.id = e.grandparent_id
+                     LEFT JOIN introdb_lookups l ON l.file_id = f.id
                      WHERE e.library_id = ? AND e.kind = 'episode' AND e.parent_id IS NOT NULL AND f.duration_ms > 0
                        AND f.link_size IS NULL
                        AND (a.file_id IS NULL OR a.version < ? OR a.size != f.size OR a.mtime != f.mtime
-                            OR (a.fingerprinted = 0 AND ?)
-                            OR (a.introdb = 0 AND ?
-                                AND (sh.tvdb_id > 0 OR sh.tmdb_id > 0 OR sh.imdb_id LIKE 'tt%')))",
-                )
-                .bind(library_id)
-                .bind(ALGORITHM_VERSION)
-                .bind(chromaprint)
-                .bind(self.introdb_ready())
-                .fetch_all(&self.db.read)
-                .await?;
+                            OR (a.fingerprinted = 0 AND ?) OR {INTRODB_OWED})",
+                );
+                let seasons: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(library_id)
+                    .bind(ALGORITHM_VERSION)
+                    .bind(chromaprint)
+                    .bind(self.introdb_ready())
+                    .bind(now() - INTRODB_TTL_SECS)
+                    .fetch_all(&self.db.read)
+                    .await?;
                 for id in seasons {
                     self.enqueue(Job::Season { id, force: false });
                 }
@@ -705,7 +743,7 @@ impl MarkerService {
         .await?;
         let found: Vec<(EpisodeFile, Vec<Found>)> = rows
             .into_iter()
-            .filter_map(|r| r.into_file(false, false))
+            .filter_map(|r| r.into_file(false, None))
             .map(|f| {
                 let markers = chapter_markers(&f.chapters, f.duration_ms);
                 (f, markers)
@@ -827,6 +865,11 @@ impl MarkerService {
                 .collect();
             if wanted.is_empty() || file.address.is_empty() {
                 file.introdb_done = true;
+                // Its old answer of none would have it analyzed again on
+                // every scan, for nothing.
+                if file.introdb_stale {
+                    self.forget_answer(file.file_id).await;
+                }
                 continue;
             }
             if !ready || self.stopping.is_cancelled() {
@@ -881,6 +924,15 @@ impl MarkerService {
         };
         self.keep_answer(file.file_id, status, answer).await;
         lookup
+    }
+
+    /// Drop TheIntroDB's kept answer for a file that needs it no more.
+    async fn forget_answer(&self, file_id: i64) {
+        let deleted =
+            sqlx::query("DELETE FROM introdb_lookups WHERE file_id = ?").bind(file_id).execute(&self.db.write).await;
+        if let Err(e) = deleted {
+            tracing::warn!("could not drop TheIntroDB's answer for file {file_id}: {e}");
+        }
     }
 
     /// Record what TheIntroDB answered, so the next analysis of the season
@@ -996,7 +1048,7 @@ impl MarkerService {
         .bind(id)
         .fetch_all(&self.db.read)
         .await?;
-        let introdb = self.introdb_ready();
+        let introdb = self.introdb_ready().then(|| now() - INTRODB_TTL_SECS);
         Ok(rows.into_iter().filter_map(|r| r.into_file(chromaprint, introdb)).collect())
     }
 
@@ -1505,17 +1557,17 @@ fn credits_from_frames(frames: &[FrameStats], duration_ms: i64) -> Option<Found>
     Some(Found { kind: MarkerKind::Credits, start_ms: frames[first].ms, end_ms: end, source: "frames" })
 }
 
-/// A marker from one of TheIntroDB's segments, when the file can hold it: long
-/// enough for what it is, and inside the file. Credits that reach the end of
-/// the file bring Up Next, as Pley's own found ones do.
+/// A marker from one of TheIntroDB's segments, when the file can hold it: as
+/// long as TheIntroDB takes for what it is, and inside the file. Credits that
+/// reach the end of the file bring Up Next, as Pley's own found ones do.
 fn introdb_marker(kind: MarkerKind, segment: Option<Segment>, duration_ms: i64) -> Option<Found> {
     let segment = segment?;
     let start_ms = segment.start_ms.max(0);
     let mut end_ms = segment.end_ms.unwrap_or(duration_ms).min(duration_ms);
     let length_ms = end_ms - start_ms;
     let plausible = match kind {
-        MarkerKind::Intro => length_ms >= (INTRO_MIN_SECONDS * 1000.0) as i64 && length_ms <= INTRO_MAX_MS,
-        MarkerKind::Credits => length_ms as f64 >= CREDITS_MIN_SECONDS * 1000.0,
+        MarkerKind::Intro => (INTRODB_INTRO_MIN_MS..=INTRODB_INTRO_MAX_MS).contains(&length_ms),
+        MarkerKind::Credits => length_ms >= INTRODB_CREDITS_MIN_MS,
     };
     if !plausible || start_ms >= duration_ms {
         return None;
@@ -2172,11 +2224,16 @@ mod tests {
         // Credits an after-credits scene follows stay where they are.
         let found = introdb_marker(MarkerKind::Credits, segment(1_200_000, Some(1_260_000)), 1_300_000).unwrap();
         assert_eq!(found.end_ms, 1_260_000);
+        // TheIntroDB's own limits, wider than Pley's detection: a 6 s intro
+        // or 4-minute one, 8 s of credits.
+        assert!(introdb_marker(MarkerKind::Intro, segment(0, Some(6_000)), 1_300_000).is_some());
+        assert!(introdb_marker(MarkerKind::Intro, segment(30_000, Some(270_000)), 1_300_000).is_some());
+        assert!(introdb_marker(MarkerKind::Credits, segment(1_292_000, None), 1_300_000).is_some());
         // What is too short for what it says it is, or outside the file, is
         // nothing: another cut's times can be.
-        assert!(introdb_marker(MarkerKind::Intro, segment(60_000, Some(65_000)), 1_300_000).is_none());
+        assert!(introdb_marker(MarkerKind::Intro, segment(60_000, Some(64_000)), 1_300_000).is_none());
         assert!(introdb_marker(MarkerKind::Intro, segment(0, Some(400_000)), 1_300_000).is_none());
-        assert!(introdb_marker(MarkerKind::Credits, segment(1_290_000, None), 1_300_000).is_none());
+        assert!(introdb_marker(MarkerKind::Credits, segment(1_297_000, None), 1_300_000).is_none());
         assert!(introdb_marker(MarkerKind::Credits, segment(1_400_000, None), 1_300_000).is_none());
         assert!(introdb_marker(MarkerKind::Intro, None, 1_300_000).is_none());
     }

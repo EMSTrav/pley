@@ -927,10 +927,15 @@ impl SettingsStore {
             next.introdb = v;
         }
         if let Some(v) = patch.introdb_api_key {
-            next.introdb_api_key = v.trim().to_owned();
-            if next.introdb_api_key.chars().count() > 128 {
-                return Err(AppError::bad_request("TheIntroDB's key is too long"));
+            // It's sent as a header's value: one that can't be would leave
+            // every request failing, unseen.
+            let v = v.trim().to_owned();
+            if v.len() > 128 || !v.bytes().all(|b| b.is_ascii_graphic()) {
+                return Err(AppError::bad_request(
+                    "TheIntroDB's key must be up to 128 ASCII characters, without spaces",
+                ));
             }
+            next.introdb_api_key = v;
         }
         if let Some(v) = patch.seek_previews {
             next.seek_previews = v;
@@ -1267,6 +1272,21 @@ mod tests {
         // Auto never needs a key.
         let s = set(serde_json::json!({"tv_metadata": "auto", "tvdb_api_key": ""})).await.unwrap();
         assert_eq!((s.tv_metadata, s.tvdb_api_key.as_str()), (TvMetadata::Auto, ""));
+    }
+
+    #[tokio::test]
+    async fn theintrodbs_key_must_be_sendable() {
+        let (_dir, db, store) = store().await;
+        let set = |json: serde_json::Value| store.update(&db, patch(json));
+        assert_eq!(
+            set(serde_json::json!({"introdb_api_key": " intro-key "})).await.unwrap().introdb_api_key,
+            "intro-key"
+        );
+        for refused in ["two words", "k\u{e9}y", "k\ney", &"k".repeat(129)] {
+            assert!(set(serde_json::json!({ "introdb_api_key": refused })).await.is_err(), "{refused:?}");
+        }
+        assert_eq!(store.get().introdb_api_key, "intro-key");
+        assert_eq!(set(serde_json::json!({"introdb_api_key": ""})).await.unwrap().introdb_api_key, "");
     }
 
     #[tokio::test]

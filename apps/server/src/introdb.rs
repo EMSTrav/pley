@@ -5,8 +5,8 @@
 //!
 //! The API is v4, the one the other integrations speak. Reading needs no key:
 //! an episode is addressed by its show's TVDB, TMDB or IMDb id with the
-//! episode's numbers, and the answer carries segments in milliseconds.
-//! Written from the answers themselves, read leniently: a segment that is
+//! episode's numbers, with the file's length to tell its cut apart, and the
+//! answer carries segments in milliseconds. Read leniently: a segment that is
 //! malformed costs that segment, not the episode.
 
 use std::sync::Arc;
@@ -46,6 +46,9 @@ pub struct Address {
     /// Its season and episode numbers; both `None` for a film.
     pub season: Option<i64>,
     pub episode: Option<i64>,
+    /// The file's length, which TheIntroDB reads to tell a release's cut
+    /// from another's.
+    pub duration_ms: Option<i64>,
 }
 
 impl Address {
@@ -62,13 +65,16 @@ impl Address {
     /// only that it isn't stored under that id, so the others are tried after
     /// it.
     fn queries(&self) -> Vec<String> {
-        let numbers = match (self.season, self.episode) {
+        let mut numbers = match (self.season, self.episode) {
             (Some(season), Some(episode)) if season >= 0 && episode > 0 => {
                 format!("&season={season}&episode={episode}")
             }
             (None, None) => String::new(),
             _ => return Vec::new(),
         };
+        if let Some(duration_ms) = self.duration_ms.filter(|ms| *ms > 0) {
+            numbers.push_str(&format!("&duration_ms={duration_ms}"));
+        }
         let mut queries = Vec::new();
         if let Some(id) = self.tvdb_id.filter(|id| *id > 0) {
             queries.push(format!("/media?tvdb_id={id}{numbers}"));
@@ -272,15 +278,18 @@ fn wait(headers: &reqwest::header::HeaderMap, now: i64) -> Duration {
 
 /// The segment to use of `segments`: the one TheIntroDB is most sure of.
 ///
-/// A segment without a start, or ending before it starts, is none; an intro
-/// whose end it doesn't have is no intro either, while credits without one run
-/// to the end of the file.
-fn best(segments: &[Raw], needs_end: bool) -> Option<Segment> {
+/// An intro has an end and may lack a start, which is the start of the file;
+/// credits have a start and may lack an end, which is the end of the file
+/// (TheIntroDB's own rules). A segment ending before it starts is none.
+fn best(segments: &[Raw], intro: bool) -> Option<Segment> {
     segments
         .iter()
         .filter_map(|raw| {
-            let start_ms = raw.start_ms.filter(|start| *start >= 0)?;
-            if raw.end_ms.is_some_and(|end| end <= start_ms) || (needs_end && raw.end_ms.is_none()) {
+            let start_ms = match raw.start_ms {
+                None if intro => 0,
+                start => start.filter(|start| *start >= 0)?,
+            };
+            if raw.end_ms.is_some_and(|end| end <= start_ms) || (intro && raw.end_ms.is_none()) {
                 return None;
             }
             Some((raw.sureness(), Segment { start_ms, end_ms: raw.end_ms }))
@@ -322,7 +331,14 @@ mod tests {
     use super::*;
 
     fn episode(tvdb: Option<i64>, tmdb: Option<i64>, imdb: Option<&str>) -> Address {
-        Address { tvdb_id: tvdb, tmdb_id: tmdb, imdb_id: imdb.map(str::to_owned), season: Some(1), episode: Some(2) }
+        Address {
+            tvdb_id: tvdb,
+            tmdb_id: tmdb,
+            imdb_id: imdb.map(str::to_owned),
+            season: Some(1),
+            episode: Some(2),
+            duration_ms: None,
+        }
     }
 
     #[test]
@@ -346,9 +362,12 @@ mod tests {
         // TMDB's numbering.
         assert!(episode(Some(121361), Some(1399), None).queries()[0].starts_with("/media?tvdb_id=121361"));
         // A film carries no numbers.
-        let film = Address { tvdb_id: None, tmdb_id: Some(348), imdb_id: None, season: None, episode: None };
+        let film = Address { tmdb_id: Some(348), ..Address::default() };
         assert_eq!(film.queries(), ["/media?tmdb_id=348"]);
         assert!(!film.is_empty());
+        // The file's length goes with each, to tell its cut apart.
+        let cut = Address { duration_ms: Some(2_700_000), ..episode(Some(121361), None, None) };
+        assert_eq!(cut.queries(), ["/media?tvdb_id=121361&season=1&episode=2&duration_ms=2700000"]);
     }
 
     #[test]
@@ -356,12 +375,11 @@ mod tests {
         assert!(Address::default().is_empty(), "no id at all");
         // An episode needs both numbers, and neither can be a film's.
         for (season, episode) in [(Some(1), None), (None, Some(2)), (Some(0), Some(0)), (Some(-1), Some(2))] {
-            let address = Address { tvdb_id: Some(121361), tmdb_id: None, imdb_id: None, season, episode };
+            let address = Address { tvdb_id: Some(121361), season, episode, ..Address::default() };
             assert!(address.is_empty(), "{season:?} {episode:?}");
         }
         // A special is season 0, episode 1.
-        let special =
-            Address { tvdb_id: Some(121361), tmdb_id: None, imdb_id: None, season: Some(0), episode: Some(1) };
+        let special = Address { tvdb_id: Some(121361), season: Some(0), episode: Some(1), ..Address::default() };
         assert_eq!(special.queries(), ["/media?tvdb_id=121361&season=0&episode=1"]);
         // Ids that aren't: zero, negative, an IMDb id without numbers.
         assert!(episode(Some(0), Some(0), None).is_empty());
@@ -393,13 +411,25 @@ mod tests {
         let loose = Answer::from_reply(
             serde_json::from_str(
                 r#"{"intro":[{"start_ms":1000,"end_ms":null},{"start_ms":2000,"end_ms":90000,"confidence":0.9},
-                             {"start_ms":null,"end_ms":90000}],
+                             {"start_ms":null,"end_ms":80000}],
                     "recap":null,"credits":null,"preview":[{"start_ms":5}]}"#,
             )
             .unwrap(),
         );
         assert_eq!(loose.intro, Some(Segment { start_ms: 2000, end_ms: Some(90_000) }));
         assert_eq!(loose.credits, None);
+
+        // An intro without a start begins the file, as TheIntroDB's own
+        // example has it; credits without one are none.
+        let opening = Answer::from_reply(
+            serde_json::from_str(
+                r#"{"tvdb_id":169,"type":"movie","intro":[{"start_ms":null,"end_ms":23000}],
+                    "credits":[{"start_ms":null,"end_ms":6371111}]}"#,
+            )
+            .unwrap(),
+        );
+        assert_eq!(opening.intro, Some(Segment { start_ms: 0, end_ms: Some(23_000) }));
+        assert_eq!(opening.credits, None);
     }
 
     #[test]
@@ -411,14 +441,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(best(&segments, true), Some(Segment { start_ms: 3000, end_ms: Some(9000) }));
-        // A segment that ends before it starts, has no start, or has no end
-        // for an intro.
+        // A segment that ends before it starts, credits without a start, or
+        // an intro without an end.
         let broken: Vec<Raw> = serde_json::from_str(
-            r#"[{"start_ms":9000,"end_ms":1000},{"start_ms":null,"end_ms":8000},
+            r#"[{"start_ms":9000,"end_ms":1000},{"start_ms":null,"end_ms":8000,"confidence":0.1},
                 {"start_ms":5000,"end_ms":null,"confidence":0.7},{"start_ms":4000}]"#,
         )
         .unwrap();
-        assert_eq!(best(&broken, true), None);
+        assert_eq!(best(&broken, true), Some(Segment { start_ms: 0, end_ms: Some(8000) }), "the start of the file");
         assert_eq!(best(&broken, false), Some(Segment { start_ms: 5000, end_ms: None }));
     }
 

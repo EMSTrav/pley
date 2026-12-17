@@ -230,9 +230,9 @@ async fn the_introdb_fills_what_a_lone_episode_cannot_compare() {
     );
 
     // The show's TVDB id and the episode's numbers, which is what an episode is
-    // to TheIntroDB.
+    // to TheIntroDB, and the file's length, which tells its cut apart.
     let asked = stand.requests.lock().clone();
-    assert_eq!(asked, [format!("/v4/media?tvdb_id={TVDB_ID}&season=1&episode=1")]);
+    assert_eq!(asked, [format!("/v4/media?tvdb_id={TVDB_ID}&season=1&episode=1&duration_ms={DURATION_MS}")]);
     assert!(stand.authorization.lock().iter().all(String::is_empty), "no key, no header");
 
     // Analyzing the season again reads the answer kept instead of asking: its
@@ -332,6 +332,31 @@ async fn an_episode_it_couldnt_answer_for_is_asked_after_the_next_scan() {
     app.state.markers.enqueue_all().await;
     let found = markers(&app, &admin, episode, 2).await;
     assert_eq!(summary(&found[0]).3, "introdb");
+}
+
+#[tokio::test]
+async fn an_answer_of_none_is_asked_again_a_month_later() {
+    let (app, stand, admin) = world(false).await;
+    let (_, episode) = only_episode(&app, &admin).await;
+    app.post(&format!("/api/items/{episode}/analyze"), &admin, json!({})).await;
+    wait_analyzed(&app, 1).await;
+    assert_eq!(stand.requests.lock().len(), 1);
+
+    // A look at the library soon after asks nothing: the answer is fresh.
+    app.state.markers.enqueue_all().await;
+    wait_analyzed(&app, 1).await;
+    assert_eq!(stand.requests.lock().len(), 1, "a fresh answer of none isn't asked again");
+
+    // A month on, the community has added the episode.
+    stand.known.store(true, Ordering::SeqCst);
+    sqlx::query("UPDATE introdb_lookups SET fetched_at = fetched_at - 31 * 24 * 60 * 60")
+        .execute(&app.state.db.write)
+        .await
+        .unwrap();
+    app.state.markers.enqueue_all().await;
+    let found = markers(&app, &admin, episode, 2).await;
+    assert_eq!(summary(&found[0]).3, "introdb");
+    assert_eq!(stand.requests.lock().len(), 2);
 }
 
 /// Wait until the background worker recorded `count` analyses.

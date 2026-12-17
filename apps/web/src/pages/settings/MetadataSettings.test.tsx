@@ -189,6 +189,20 @@ describe("MetadataSettings", () => {
     expect(screen.getByRole("link", { name: "Settings → Server" })).toHaveAttribute("href", "/settings/server");
   });
 
+  it("lets TheIntroDB be turned off while intro detection is off", async () => {
+    const user = userEvent.setup();
+    const requests = mockApi({
+      "GET /api/settings": () => ({ ...SETTINGS, detect_markers: false, introdb: true }),
+      "PUT /api/settings": (req) => ({ ...SETTINGS, detect_markers: false, ...(req.body as Partial<Settings>) }),
+    });
+    renderWithProviders(<MetadataSettings />);
+    const toggle = await screen.findByRole("switch", { name: "Use TheIntroDB" });
+    expect(toggle).toBeEnabled();
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ introdb: false }));
+  });
+
   it("has no Intros and credits section on a server before TheIntroDB", async () => {
     const before: Partial<Settings> = { ...SETTINGS };
     delete before.introdb;

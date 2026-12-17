@@ -154,11 +154,11 @@ ${form.tvdb_pin}`}
             {/* A server before TheIntroDB has nothing for this section. */}
             {form.introdb !== undefined ? (
               <Group title={t("metadata.sections.intros")}>
-                {/* Intro detection is what asks it, so with detection off there is nothing for it to fill. */}
+                {/* Intro detection is what asks it, so with detection off it can't be turned on (but can be turned off). */}
                 <Row label={t("metadata.introdb.label")} hint={t("metadata.introdb.hint")}>
                   <Toggle
                     checked={form.introdb}
-                    disabled={!form.detect_markers}
+                    disabled={!form.detect_markers && !form.introdb}
                     onChange={(v) => set("introdb", v)}
                     label={t("metadata.introdb.label")}
                   />
