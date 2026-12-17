@@ -496,7 +496,7 @@ impl MetadataAgent {
                 Err(TmdbError::Unauthorized) => {
                     let source =
                         if kind == "show" { self.providers.tv_source().map_or("TMDB", TvSource::name) } else { "TMDB" };
-                    tracing::error!("{source} rejected the API key; check Settings → Server");
+                    tracing::error!("{source} rejected the API key; check Settings → Metadata");
                     bail!("invalid {source} API key");
                 }
                 Err(TmdbError::NotFound) => tracing::debug!("no metadata match for item {id}"),

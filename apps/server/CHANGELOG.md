@@ -9,6 +9,19 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Skip Intro and Skip Credits can come from TheIntroDB's community
+  timestamps for episodes Pley can't find them in by itself, such as a
+  season holding one episode. It's off until turned on in Settings →
+  Metadata.
+
+### Changed
+
+- Where titles' details and subtitles come from has a page of its own,
+  Settings → Metadata, in sections for movies and TV shows, music,
+  audiobooks, intros and credits, and subtitles.
+
 ## [0.1.28] - 2026-12-16
 
 ### Fixed
