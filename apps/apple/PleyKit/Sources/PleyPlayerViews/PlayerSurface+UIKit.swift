@@ -112,15 +112,19 @@ public struct PlayerSurface: UIViewControllerRepresentable {
         coordinator.details?.rootView = AnyView(PlayerDetailsView(state: state).padding(40))
         let playback = self.controller
         let subtitleMenu = SubtitleMenuKey(state)
+        let episodesMenu = PlayerMenus.EpisodesKey(state)
         if coordinator.qualities != state.qualities || coordinator.audio != state.audio
-            || coordinator.subtitleMenu != subtitleMenu {
+            || coordinator.subtitleMenu != subtitleMenu || coordinator.episodesMenu != episodesMenu {
             coordinator.qualities = state.qualities
             coordinator.audio = state.audio
             coordinator.subtitleMenu = subtitleMenu
+            coordinator.episodesMenu = episodesMenu
             var actions = PlayerMenus.Actions(playback)
             actions.quality = onQuality
             actions.findSubtitles = onFindSubtitles
-            var menus = [PlayerMenus.quality(state.qualities, actions)]
+            // Previous, Next, Shuffle and the episodes first, where the eye starts.
+            var menus = PlayerMenus.episodes(state, actions).map { [$0] } ?? []
+            menus.append(PlayerMenus.quality(state.qualities, actions))
             if state.audio.count > 1 {
                 menus.append(PlayerMenus.audio(state.audio, actions))
             }
@@ -128,9 +132,7 @@ public struct PlayerSurface: UIViewControllerRepresentable {
                 menus.append(PlayerMenus.subtitles(state, actions))
             }
             menus.append(PlayerMenus.speed(state, actions))
-            var items: [UIMenuElement] = menus
-            if let shuffle = PlayerMenus.shuffle(state, actions) { items.append(shuffle) }
-            controller.transportBarCustomMenuItems = items
+            controller.transportBarCustomMenuItems = menus
         }
         coordinator.state = state
         coordinator.playback = playback
@@ -156,7 +158,7 @@ public struct PlayerSurface: UIViewControllerRepresentable {
     }
 
     #if os(tvOS)
-    /// What the Subtitles and Speed menus and Shuffle show, so they are made again only when that changes.
+    /// What the Subtitles menu shows, so it is made again only when that changes.
     struct SubtitleMenuKey: Equatable {
         var choices: [MenuChoice] = []
         var offsetMs = 0
@@ -164,8 +166,6 @@ public struct PlayerSurface: UIViewControllerRepresentable {
         var canFind = false
         var speed: Double = 1
         var style: [SubtitleStyleMenu] = []
-        var canShuffle = false
-        var shuffled = false
 
         init() {}
 
@@ -176,8 +176,6 @@ public struct PlayerSurface: UIViewControllerRepresentable {
             canFind = state.canFindSubtitles
             speed = state.speed
             style = state.subtitleStyleMenus
-            canShuffle = state.canShuffle
-            shuffled = state.shuffled
         }
     }
 
@@ -214,6 +212,7 @@ public struct PlayerSurface: UIViewControllerRepresentable {
         var qualities: [MenuChoice] = []
         var audio: [MenuChoice] = []
         var subtitleMenu = SubtitleMenuKey()
+        var episodesMenu = PlayerMenus.EpisodesKey()
         var actions = ""
         /// The state the contextual actions are made from, and whether the transport bar shows.
         var state = PlayerState()

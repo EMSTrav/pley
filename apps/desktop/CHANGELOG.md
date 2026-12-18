@@ -10,8 +10,6 @@ describes how they are made.
 
 ### Added
 
-- German for the server picker, the downloads and the request
-  notifications, in the language of the computer or the server's pages.
 - Shows and seasons have a Shuffle button, which plays their episodes in a
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
@@ -46,6 +44,37 @@ describes how they are made.
 
 - The TV on a show's placeholder picture has its antenna standing on the
   screen, not floating just above it.
+
+## [0.1.17] - 2026-12-16
+
+### Fixed
+
+- Video plays on Linux: the .deb and .rpm packages install GStreamer's
+  plugins.
+
+## [0.1.16] - 2026-12-12
+
+### Added
+
+- Japanese, for the server picker, downloads and notifications.
+- Korean, for the server picker, downloads and notifications.
+
+### Fixed
+
+- A notification in Chinese that gives the server's reason ends in "。", not
+  ".".
+
+## [0.1.15] - 2026-12-10
+
+### Added
+
+- Turkish, for the server picker, downloads and notifications.
+
+## [0.1.14] - 2026-12-06
+
+### Added
+
+- German, for the server picker, downloads and notifications.
 
 ## [0.1.13] - 2026-12-04
 
@@ -217,7 +246,11 @@ On a Mac:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-04...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[0.1.17]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
+[0.1.16]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
+[0.1.15]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
+[0.1.14]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-06
 [0.1.13]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-04
 [0.1.12]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-01
 [0.1.11]: https://github.com/pley-media-server/pley/releases/tag/release-2026-11-28

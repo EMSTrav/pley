@@ -160,7 +160,7 @@
     "tmdbDown": "TMDB antwortet nicht",
     "tmdbDownText": "Versuche es gleich noch einmal.",
     "tmdbKey": "TMDB hat den Schlüssel dieses Servers abgelehnt",
-    "tmdbKeyManage": "Prüfe ihn im Web unter Einstellungen → Server.",
+    "tmdbKeyManage": "Prüfe ihn im Web unter Einstellungen → Metadaten.",
     "tmdbKeyText": "Ein Administrator muss ihn prüfen.",
     "signIn": "Melde dich erneut an, um Filme und Serien anzufragen",
     "askAgain": "Du kannst {{when}} erneut anfragen.",
@@ -262,24 +262,6 @@
     "someoneSees": "Wer angefragt hat, sieht, dass sie abgelehnt wurde, und deine Begründung, falls du eine angibst.",
     "reason": "Begründung (optional)",
     "done": "Fertig"
-  },
-  "dates": {
-    "day": "{{day}}. {{month}}",
-    "dayYear": "{{day}}. {{month}} {{year}}"
-  },
-  "months": {
-    "jan": "Jan.",
-    "feb": "Feb.",
-    "mar": "März",
-    "apr": "Apr.",
-    "may": "Mai",
-    "jun": "Juni",
-    "jul": "Juli",
-    "aug": "Aug.",
-    "sep": "Sept.",
-    "oct": "Okt.",
-    "nov": "Nov.",
-    "dec": "Dez."
   },
   "time": {
     "justNow": "gerade eben",

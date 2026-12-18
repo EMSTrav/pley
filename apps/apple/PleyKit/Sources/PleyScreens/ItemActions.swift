@@ -67,7 +67,7 @@ public enum ItemActions {
                                continueWatching: Bool = false) -> [ItemAction] {
         var out: [ItemAction] = []
         let kind = item.kind
-        let music = kind == .artist || kind == .album || kind == .track
+        let music = kind == .artist || kind == .album || kind == .track || kind == .audiobook || kind == .part
         if music {
             out.append(.open)
         } else if ItemKind.known.contains(kind) {
@@ -84,7 +84,10 @@ public enum ItemActions {
         if let inWatchlist, kind == .movie || kind == .show {
             out.append(inWatchlist ? .removeFromMyList : .addToMyList)
         }
-        if kind != .extra && ItemKind.known.contains(kind) { out.append(.addToPlaylist) }
+        // No playlist holds a book's parts (docs/API.md, "Playlists").
+        if kind != .extra && kind != .audiobook && kind != .part && ItemKind.known.contains(kind) {
+            out.append(.addToPlaylist)
+        }
         if kind == .episode && item.grandparentId != nil { out.append(.goToShow) }
         if kind == .episode && item.parentId != nil { out.append(.goToSeason) }
         if kind == .season && item.parentId != nil { out.append(.goToShow) }
@@ -111,6 +114,8 @@ public enum ItemActions {
             switch item.kind {
             case .artist: .artist(item.id)
             case .album: .album(item.id)
+            case .audiobook: .book(item.id)
+            case .part: item.parentId.map { .book($0) }
             default: item.parentId.map { .album($0, track: item.id) }
             }
         default: nil
@@ -212,17 +217,6 @@ public final class ItemActionsModel: ObservableObject {
         default:
             return nil
         }
-    }
-
-    /// What Shuffle starts for a show or a season (`itemId`): its episodes
-    /// in a random order the server picks, each once (a show's without its
-    /// Specials), played as a queue from the first; `nil` when it has none
-    /// to play.
-    public func shuffleRequest(_ itemId: Int) async throws -> PlayRequest? {
-        guard let api = await app.session.api else { return nil }
-        let ids = try await api.episodes(itemId, shuffle: true)
-        guard let first = ids.first else { return nil }
-        return PlayRequest(itemId: first, queue: PlayQueue(kind: .shuffle, id: itemId, itemIds: ids))
     }
 
     /// Marks `item` watched or not: shown at once, undone if refused.

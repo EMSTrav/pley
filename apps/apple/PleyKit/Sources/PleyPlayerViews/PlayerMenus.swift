@@ -25,8 +25,11 @@ public enum PlayerMenus {
         public var subtitleStyle: @MainActor (SubtitleStyleMenu.Kind, String) -> Void = { _, _ in }
         /// Find Subtitles…: the screen opens the search; `nil` leaves it out.
         public var findSubtitles: (@MainActor () -> Void)?
-        /// Shuffle turned on (`true`) or off.
-        public var shuffle: @MainActor (Bool) -> Void = { _ in }
+        public var previous: @MainActor () -> Void = {}
+        public var next: @MainActor () -> Void = {}
+        public var shuffle: @MainActor () -> Void = {}
+        /// A pick from the list of episodes or the queue.
+        public var episode: @MainActor (EpisodeEntry) -> Void = { _ in }
 
         public init() {}
 
@@ -41,7 +44,10 @@ public enum PlayerMenus {
             chapter = { [weak controller] in controller?.jumpToChapter($0) }
             speed = { [weak controller] in controller?.setSpeed($0) }
             subtitleStyle = { [weak controller] in controller?.setSubtitleStyle($0, $1) }
-            shuffle = { [weak controller] in controller?.setShuffle($0) }
+            previous = { [weak controller] in controller?.playPrevious() }
+            next = { [weak controller] in controller?.playNext() }
+            shuffle = { [weak controller] in controller?.toggleShuffle() }
+            episode = { [weak controller] in controller?.play($0) }
         }
     }
 
@@ -133,16 +139,6 @@ public enum PlayerMenus {
                       })
     }
 
-    /// Shuffle, for an episode of a show (`state.canShuffle`): on while
-    /// the show plays shuffled, a toggle, as Now Playing's is; `nil` for
-    /// anything else (a movie, a collection's or a playlist's episode).
-    public static func shuffle(_ state: PlayerState, _ actions: Actions) -> UIAction? {
-        guard state.canShuffle else { return nil }
-        let on = state.shuffled
-        return UIAction(title: localized("Shuffle"), image: UIImage(systemName: "shuffle"),
-                        state: on ? .on : .off) { _ in actions.shuffle(!on) }
-    }
-
     /// The chapters, the one playing checked.
     public static func chapters(_ chapters: [ChapterChoice], _ actions: Actions) -> UIMenu {
         UIMenu(title: localized("Chapters"), image: UIImage(systemName: "list.bullet"), children: chapters.map { chapter in
@@ -152,12 +148,76 @@ public enum PlayerMenus {
         })
     }
 
+    /// What the Episodes menu shows, so it is made again only when that changes.
+    public struct EpisodesKey: Equatable {
+        var hasPrevious = false
+        var hasNext = false
+        var canShuffle = false
+        var shuffling = false
+        var list: EpisodeList?
+
+        public init() {}
+
+        public init(_ state: PlayerState) {
+            hasPrevious = state.hasPrevious
+            hasNext = state.hasNext
+            canShuffle = state.canShuffle
+            shuffling = state.shuffling
+            list = state.episodes
+        }
+    }
+
+    /// Previous, Next and Shuffle, then the season's episodes or the queue's
+    /// entries, the one playing checked and those a queue played dimmed
+    /// (the web's Episodes button); `nil` when there is nothing of them.
+    public static func episodes(_ state: PlayerState, _ actions: Actions) -> UIMenu? {
+        var moves: [UIMenuElement] = []
+        if state.hasPrevious {
+            moves.append(UIAction(title: localized("Previous"), image: UIImage(systemName: "backward.end")) { _ in
+                actions.previous()
+            })
+        }
+        if state.hasNext {
+            moves.append(UIAction(title: localized("Next"), image: UIImage(systemName: "forward.end")) { _ in
+                actions.next()
+            })
+        }
+        if state.canShuffle {
+            let shuffle = UIAction(title: localized("Shuffle"), image: UIImage(systemName: "shuffle")) { _ in
+                actions.shuffle()
+            }
+            shuffle.state = state.shuffling ? .on : .off
+            moves.append(shuffle)
+        }
+        let list = state.episodes
+        let entries: [UIMenuElement] = (list?.entries ?? []).map { entry in
+            let action = UIAction(title: entry.title, image: entry.current ? UIImage(systemName: "checkmark") : nil,
+                                  attributes: entry.played ? .disabled : []) { _ in actions.episode(entry) }
+            action.subtitle = entry.detail.isEmpty ? nil : entry.detail
+            if entry.current {
+                action.accessibilityLabel = [entry.title, entry.detail, localized("selected")]
+                    .filter { !$0.isEmpty }.joined(separator: ", ")
+            }
+            return action
+        }
+        guard !moves.isEmpty || !entries.isEmpty else { return nil }
+        var children: [UIMenuElement] = []
+        if !moves.isEmpty { children.append(UIMenu(title: "", options: .displayInline, children: moves)) }
+        if !entries.isEmpty {
+            children.append(UIMenu(title: list?.position ?? "", options: .displayInline, children: entries))
+        }
+        return UIMenu(title: list?.title ?? localized("Episodes"), image: UIImage(systemName: "list.bullet.rectangle"),
+                      children: children)
+    }
+
     #if os(iOS)
-    /// The iPhone's and iPad's Options menu: Quality, Audio and Subtitles
-    /// (Find Subtitles… last) as sections, then the subtitle sync and
-    /// style, Speed, Shuffle for an episode, the chapters and the details.
+    /// The iPhone's and iPad's Options menu: the episodes (Previous, Next,
+    /// Shuffle and the list), Quality, Audio and Subtitles (Find Subtitles…
+    /// last) as sections, then the subtitle sync and style, Speed, the
+    /// chapters and the details.
     public static func options(_ state: PlayerState, _ actions: Actions) -> UIMenu {
-        var children: [UIMenuElement] = [section(quality(state.qualities, actions))]
+        var children: [UIMenuElement] = episodes(state, actions).map { [$0] } ?? []
+        children.append(section(quality(state.qualities, actions)))
         if state.audio.count > 1 { children.append(section(audio(state.audio, actions))) }
         let find = findSubtitles(state, actions)
         if !state.subtitles.isEmpty || find != nil {
@@ -169,7 +229,6 @@ public enum PlayerMenus {
             if let style = subtitleStyle(state, actions) { children.append(style) }
         }
         children.append(speed(state, actions))
-        if let shuffle = shuffle(state, actions) { children.append(shuffle) }
         if !state.chapters.isEmpty { children.append(chapters(state.chapters, actions)) }
         let details = PlayerDetails.lines(state).map { line in
             UIAction(title: line.title, subtitle: line.text, attributes: .disabled) { _ in }
@@ -250,10 +309,10 @@ public struct PlayerOptionsButton: UIViewRepresentable {
         var speed: Double
         var canFind: Bool
         var style: [SubtitleStyleMenu]
-        var canShuffle: Bool
-        var shuffled: Bool
+        var episodes: PlayerMenus.EpisodesKey
 
         init(_ state: PlayerState) {
+            episodes = PlayerMenus.EpisodesKey(state)
             qualities = state.qualities
             audio = state.audio
             subtitles = state.subtitles
@@ -264,8 +323,6 @@ public struct PlayerOptionsButton: UIViewRepresentable {
             speed = state.speed
             canFind = state.canFindSubtitles
             style = state.subtitleStyleMenus
-            canShuffle = state.canShuffle
-            shuffled = state.shuffled
         }
     }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Api } from "../../src/api/client";
 import type { ItemSummary } from "../../src/api/types";
-import { canShuffle, CountdownFill, hasNext, nextAfter, nextIdIn, shuffleFrom } from "../../src/player/nextup";
+import { canShuffle, CountdownFill, hasNext, nextAfter, nextIdIn, shuffleFrom, startOf } from "../../src/player/nextup";
 import type { PlayQueue } from "../../src/player/plan";
 import { offersShuffle } from "../../src/ui/screens/item-actions";
 // Shared with the native Samsung app's tests, which must answer the same.
@@ -76,6 +76,15 @@ describe("a show's or a season's episodes shuffled, as the shared fixture has it
     expect((await nextAfter(api, 14, "episode", queue))?.id).toBe(3);
     expect(await nextAfter(api, 9, "episode", queue)).toBeNull();
     expect(asked).toEqual([3]);
+  });
+});
+
+describe("where the next episode starts", () => {
+  it("is its place, a rewatch's too", () => {
+    const at = (position_ms: number, watched: boolean) => startOf({ ...item(2, "episode"), user_state: { position_ms, watched, play_count: 1 } });
+    expect(at(0, true)).toBe(0);
+    expect(at(90_000, false)).toBe(90_000);
+    expect(at(90_000, true)).toBe(90_000);
   });
 });
 

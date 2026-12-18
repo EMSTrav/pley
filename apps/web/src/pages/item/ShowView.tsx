@@ -42,7 +42,7 @@ export function ShowView({ item }: { item: ItemDetail }) {
   const colWidth = gridWidth > 0 ? (gridWidth - 18 * (cols - 1)) / cols : 150;
 
   const ep = onDeck.data;
-  const resuming = ep && ep.user_state.position_ms > 0 && !ep.user_state.watched;
+  const resuming = ep && ep.user_state.position_ms > 0;
   const fromBeginning = useFromBeginning(item, !!item.leaf_count);
   // Offered when Play would play another episode, or this one part way through.
   const canRestart = onDeck.isSuccess && fromBeginning.first != null && (ep?.id !== fromBeginning.first || !!resuming);

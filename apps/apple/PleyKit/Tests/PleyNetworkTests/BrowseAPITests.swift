@@ -50,6 +50,15 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
         #expect(try await api.libraryItems(9, query, offset: 100, limit: 100, tag: tag) != nil)
     }
 
+    @Test func aListingAsksForItsKindAndItsFilesFilters() {
+        let names = { (query: LibraryQuery) in query.items(offset: 0, limit: 100).map(\.name) }
+        #expect(names(LibraryQuery()) == ["sort", "order", "offset", "limit"])
+        let query = LibraryQuery(kind: "album", sort: "year", order: "desc", resolution: "4k", dynamicRange: "hdr")
+        #expect(names(query) == ["kind", "sort", "order", "resolution", "dynamic_range", "offset", "limit"])
+        let values = Dictionary(uniqueKeysWithValues: query.items(offset: 0, limit: 100).map { ($0.name, $0.value) })
+        #expect(values["kind"] == "album" && values["resolution"] == "4k" && values["dynamic_range"] == "hdr")
+    }
+
     @Test func theProfilesOrderIsSavedAndForgotten() async throws {
         let server = try await fixture()
         defer { server.stop() }
@@ -76,19 +85,6 @@ private func eventually(_ condition: () -> Bool) async -> Bool {
         try await api.removeFromContinueWatching(202)
         #expect(server.hiddenFromContinueWatching == [202])
         #expect(!(try await api.home().hubs.first?.items.map(\.id) ?? []).contains(202))
-    }
-
-    @Test func aShowsEpisodesComeInOrderOrShuffled() async throws {
-        let server = try await fixture()
-        defer { server.stop() }
-        let api = api(server)
-        #expect(try await api.episodes(201) == [203, 204, 205])
-        #expect(server.requests("/api/items/201/episodes").last?.query["shuffle"] == nil)
-        server.setShuffledEpisodes(202, [204, 205, 203])
-        #expect(try await api.episodes(202, shuffle: true) == [204, 205, 203])
-        #expect(server.requests("/api/items/202/episodes").last?.query["shuffle"] == "true")
-        // A movie has none.
-        await #expect(throws: PleyError.self) { try await api.episodes(101, shuffle: true) }
     }
 }
 

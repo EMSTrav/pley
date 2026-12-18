@@ -81,6 +81,7 @@ function show(state: PlayerState = EPISODE) {
   const app = {
     settings: signal({ playbackDetails: false }),
     platform: { keepAwake: () => undefined, clock24: () => true },
+    clock24: () => true,
   } as unknown as AppState;
   const controller = {
     state: signal<PlayerState>(state),

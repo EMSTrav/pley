@@ -63,9 +63,9 @@ pub fn shuffled_from(show: i64, episode: i64, ids: &[i64]) -> Option<Queue> {
     Some(Queue::Shuffled { of: show, ids: [vec![episode], others].concat() })
 }
 
-/// Where `next` starts: from the start when watched, else its resume point.
+/// Where `next` starts: its resume point, watched or not (0 when it has none).
 pub fn start_of(next: &ItemSummary) -> i64 {
-    if next.user_state.watched { 0 } else { next.user_state.position_ms }
+    next.user_state.position_ms.max(0)
 }
 
 /// "S1 · E2" for an episode, none otherwise.
@@ -146,6 +146,15 @@ mod tests {
         assert_eq!(queue, Some(Queue::Shuffled { of: 1, ids: vec![9, 4, 2] }));
         assert_eq!(shuffled_from(1, 9, &[9]), None);
         assert_eq!(shuffled_from(1, 9, &[]), None);
+    }
+
+    #[test]
+    fn the_next_video_starts_at_its_place_watched_or_not() {
+        let mut next = summary(1, ItemKind::Episode);
+        assert_eq!(start_of(&next), 0);
+        next.user_state.position_ms = 60_000;
+        next.user_state.watched = true;
+        assert_eq!(start_of(&next), 60_000);
     }
 
     #[test]

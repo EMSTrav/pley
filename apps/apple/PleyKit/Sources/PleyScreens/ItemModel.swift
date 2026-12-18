@@ -12,8 +12,7 @@ import PleyPlayer
 /// is in `page`, worked out here.
 ///
 /// Play plays the movie or episode (Resume where the profile left it,
-/// with From start beside it), or a show's or season's on-deck episode;
-/// Shuffle, a show's or a season's episodes in a random order.
+/// with From start beside it), or a show's or season's on-deck episode.
 /// An item with several files has a version picker; the audio and subtitle
 /// pickers save the choice on the server (`PUT /api/items/{id}/streams`),
 /// for the movie or the whole show, and Automatic forgets the audio picked.
@@ -59,6 +58,9 @@ public final class ItemModel: ObservableObject {
     /// What requests say of this movie or show: the stage of its newest
     /// active request, and Request more seasons; `nil`: nothing to say.
     @Published public private(set) var requestBlock: ItemRequestBlock?
+    /// A show's or a season's Shuffle shows: the server shuffles, and it
+    /// has more than one episode to play.
+    @Published public private(set) var canShuffle = false
 
     public let app: AppModel
     public let itemId: Int
@@ -147,6 +149,8 @@ public final class ItemModel: ObservableObject {
                 : try? await app.cached(SnapshotKeys.children(show!)) { try await $0.children(show!) }
             async let more: [ItemSummary] = listed && online ? (try? await api.related(id)) ?? [] : []
             async let collections: [CollectionRef] = listed && online ? (try? await api.itemCollections(id)) ?? [] : []
+            // The episodes it plays: a server without the route can't shuffle.
+            async let order: [Int]? = container && online ? (try? await api.episodes(of: id)) ?? nil : nil
             let next = await deck
             var play: ItemDetail? = found
             if container {
@@ -169,6 +173,7 @@ public final class ItemModel: ObservableObject {
             }
             related = await more
             partOf = await collections
+            canShuffle = (await order?.count ?? 0) > 1
             item = found
             playable = play
             onDeck = next
@@ -272,6 +277,8 @@ public final class ItemModel: ObservableObject {
         case .album: return .album(s.id)
         case .track: return s.parentId.map { .album($0, track: s.id) }
         case .extra: return s.parentId.map { .item($0) }
+        case .audiobook: return .book(s.id)
+        case .part: return s.parentId.map { .book($0) }
         default: return nil
         }
     }
@@ -303,10 +310,10 @@ public final class ItemModel: ObservableObject {
         return line.isEmpty ? nil : line
     }
 
-    /// Where Resume starts, when the profile left it part-way and it isn't
-    /// watched; `nil` shows Play alone.
+    /// Where Resume starts, when the profile left it part-way, a rewatch
+    /// too; `nil` shows Play alone.
     public var resumeMs: Int? {
-        guard let state = playable?.userState, state.positionMs > 0, !state.watched else { return nil }
+        guard let state = playable?.userState, state.positionMs > 0 else { return nil }
         return state.positionMs
     }
 
@@ -377,36 +384,24 @@ public final class ItemModel: ObservableObject {
         await save(StreamsChoice(fileId: file.id, subtitleIndex: index)) { $0.selectedSubtitle = index }
     }
 
+    /// Shuffle on a show's or a season's page: its episodes in a random
+    /// order, each once, as a queue (a show's without its Specials; the
+    /// server picks them). `nil` when none plays.
+    public func shuffleRequest() async -> PlayRequest? {
+        guard let item, item.kind == .show || item.kind == .season, let api = await app.session.api else { return nil }
+        return await Self.shuffle(item.id, api: api)
+    }
+
+    /// Show or season `id` shuffled, as a play request.
+    static func shuffle(_ id: Int, api: PleyAPI) async -> PlayRequest? {
+        guard let ids = (try? await api.episodes(of: id, shuffle: true)) ?? nil, let first = ids.first else { return nil }
+        return PlayRequest(itemId: first, queue: PlayQueue(kind: .shuffle, id: id, itemIds: ids))
+    }
+
     /// What Play (or Resume) asks for; `fromStart` for "Play from start".
     public func request(fromStart: Bool = false) -> PlayRequest? {
         guard let playable, !playable.files.isEmpty else { return nil }
         return PlayRequest(itemId: playable.id, fileId: pickedFileId, fromStart: fromStart)
-    }
-
-    /// Shuffle, on a show's or a season's page with more than one episode,
-    /// while online (the server picks the order).
-    public var canShuffle: Bool {
-        guard !app.offline, let item, item.kind == .show || item.kind == .season else { return false }
-        return (item.summary.leafCount ?? 0) > 1
-    }
-
-    /// What Shuffle plays: the show's or the season's episodes in a random
-    /// order, each once (a show's without its Specials), as a queue. `nil`
-    /// when none plays, and a toast says why.
-    public func shuffle() async -> PlayRequest? {
-        guard canShuffle else { return nil }
-        do {
-            guard let request = try await app.actions.shuffleRequest(itemId) else {
-                app.shell.show(localized("Nothing to play"))
-                return nil
-            }
-            return request
-        } catch is CancellationError {
-            return nil
-        } catch {
-            app.shell.show(asSentence(describe(error)))
-            return nil
-        }
     }
 
     /// What "Play on…" sends another of the profile's devices: a movie or

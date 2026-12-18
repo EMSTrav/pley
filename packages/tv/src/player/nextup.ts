@@ -56,9 +56,9 @@ export function shuffleFrom(showId: number, episodeId: number, shuffledIds: numb
   return others.length ? { kind: "shuffle", id: showId, ids: [episodeId].concat(others) } : null;
 }
 
-/** Where `next` starts: from the start when watched, else its resume point. */
+/** Where `next` starts: its resume point, a rewatch's too. */
 export function startOf(next: ItemSummary): number {
-  return next.user_state.watched ? 0 : next.user_state.position_ms;
+  return next.user_state.position_ms;
 }
 
 /** "S1 · E2" for an episode, `null` otherwise. */

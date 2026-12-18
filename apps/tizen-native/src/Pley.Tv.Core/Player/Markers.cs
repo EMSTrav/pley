@@ -175,8 +175,8 @@ public static class NextUp
         return new PlayQueue.Shuffle(showId, others);
     }
 
-    /// <summary>Where <paramref name="next"/> starts: from the start when watched, else its resume point.</summary>
-    public static long StartOf(ItemSummary next) => next.UserState.Watched ? 0 : next.UserState.PositionMs;
+    /// <summary>Where <paramref name="next"/> starts: its resume point, a rewatch's too.</summary>
+    public static long StartOf(ItemSummary next) => next.UserState.PositionMs;
 
     /// <summary>"S1 E2" for an episode, null otherwise.</summary>
     public static string? LabelOf(ItemSummary next) =>

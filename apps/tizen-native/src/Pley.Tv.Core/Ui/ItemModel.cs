@@ -183,7 +183,7 @@ public static class Plays
 {
     /// <summary>
     /// What playing <paramref name="item"/> plays: a movie, episode or extra from where it was
-    /// left unless watched or <paramref name="fromStart"/>; a show or season its next episode.
+    /// left (a rewatch too) unless <paramref name="fromStart"/>; a show or season its next episode.
     /// Null: nothing to play.
     /// </summary>
     public static Task<PlayRequest?> Resolve(IItemSource source, ItemSummary item, bool fromStart)
@@ -193,7 +193,7 @@ public static class Plays
             case "movie":
             case "episode":
             case "extra":
-                return Task.FromResult<PlayRequest?>(new PlayRequest(item.Id, fromStart || item.UserState.Watched ? 0 : item.UserState.PositionMs, fromStart));
+                return Task.FromResult<PlayRequest?>(new PlayRequest(item.Id, fromStart ? 0 : item.UserState.PositionMs, fromStart));
             case "show":
             case "season":
                 return Then(source.OnDeck(item.Id), next => next == null ? null : new PlayRequest(next.Id, fromStart ? 0 : next.UserState.PositionMs, fromStart));
@@ -205,7 +205,7 @@ public static class Plays
     /// <summary>
     /// What Shuffle on show or season <paramref name="id"/> plays: its episodes in the server's
     /// random order (<paramref name="ids"/>) as a queue, each once, the first
-    /// (<paramref name="first"/>) from where it was left unless watched, as each next one starts.
+    /// (<paramref name="first"/>) from where it was left, a rewatch's too, as each next one starts.
     /// </summary>
     public static PlayRequest Shuffled(long id, IReadOnlyList<long> ids, ItemSummary first) =>
         new PlayRequest(first.Id, NextUp.StartOf(first), false, Queue: new PlayQueue.Shuffle(id, ids));
