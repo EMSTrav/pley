@@ -77,11 +77,17 @@ fn new_play_session_id() -> String {
 /// `sources` that is a source's id as this API lists them, else the first
 /// file.
 fn pick<'a>(jellyfin: &Jellyfin, files: &'a [FileRow], sources: &[Option<&str>]) -> Option<&'a FileRow> {
+    named_file(jellyfin, files, sources).or(files.first())
+}
+
+/// The file the first of `sources` that is a source's id of one of `files`
+/// names; `None` when none does.
+fn named_file<'a>(jellyfin: &Jellyfin, files: &'a [FileRow], sources: &[Option<&str>]) -> Option<&'a FileRow> {
     let named = |source: &Option<&str>| {
         let (wanted, _) = jellyfin.ids.read_source((*source)?)?;
         files.iter().find(|f| f.id == wanted)
     };
-    sources.iter().find_map(named).or(files.first())
+    sources.iter().find_map(named)
 }
 
 /// `POST /Items/{id}/PlaybackInfo`: each version of the item, played as it
@@ -820,7 +826,12 @@ async fn report(
     let position = body.number("PositionTicks").map(|ticks| ticks.max(0) / TICKS_PER_MS);
     let position_ms = position.unwrap_or(0);
     let play_state = if play_state == "playing" && body.flag("IsPaused") == Some(true) { "paused" } else { play_state };
-    let duration = row.duration_ms.unwrap_or(0);
+    // The version played: its source's id, as `MediaSourceId` or as the
+    // item's (see `visible_item`), else the first; its length is the play's.
+    let files = catalog::files_for_item(&state.db, row.id).await?;
+    let named = named_file(jellyfin, &files, &[body.str("MediaSourceId"), Some(id)]);
+    let file = named.or(files.first()).cloned();
+    let duration = file.as_ref().and_then(|f| f.duration_ms).or(row.duration_ms).unwrap_or(0);
     let device = client.device.as_deref().or(client.client.as_deref());
     // A report without a place, or a start's at 0 (before the player has
     // gone to where it resumes), leaves the resume point as it was.
@@ -841,6 +852,16 @@ async fn report(
         .list()
         .into_iter()
         .find(|s| s.user_id == user.id && s.item_id == row.id && (device_id.is_none() || s.client_id == device_id));
+    // Reports naming another version than the session they started are of
+    // a new play of it: that session ends. One with a stream keeps on, its
+    // stream saying what plays.
+    let existing = match existing {
+        Some(session) if session.job_id().is_none() && named.is_some_and(|f| f.id != session.file_id) => {
+            end_sessions(state, state.sessions.remove(&session.id).into_iter().collect());
+            None
+        }
+        existing => existing,
+    };
     // A session stopped from elsewhere isn't started again by the reports
     // its player keeps sending until it hears of it.
     let stopped = existing.is_none() && state.sessions.was_stopped(user.id, device_id.as_deref(), row.id);
@@ -858,10 +879,7 @@ async fn report(
             }
         }
         None if play_state != "stopped" && !stopped => {
-            // The version played: its source's id, as `MediaSourceId` or as
-            // the item's (see `visible_item`).
-            let files = catalog::files_for_item(&state.db, row.id).await?;
-            if let Some(file) = pick(jellyfin, &files, &[body.str("MediaSourceId"), Some(id)]).cloned() {
+            if let Some(file) = file {
                 let mut session = Session::new(
                     user.id,
                     user.username.clone(),

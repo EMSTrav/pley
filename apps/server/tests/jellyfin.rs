@@ -766,10 +766,10 @@ async fn a_version_opens_by_its_source_as_its_own() {
     let all = app.jf(Method::POST, &info, &admin, Some(json!({}))).await;
     let ids: Vec<&Value> = all.body["MediaSources"].as_array().unwrap().iter().map(|s| &s["Id"]).collect();
     assert_eq!(ids, [&json!(second), &json!(first)]);
-    for named in [json!(second), json!(film)] {
+    for (named, plays) in [(&second, &second), (&film, &second), (&first, &first)] {
         let one = app.jf(Method::POST, &info, &admin, Some(json!({"MediaSourceId": named}))).await;
         assert_eq!(one.body["MediaSources"].as_array().unwrap().len(), 1);
-        assert_eq!(one.body["MediaSources"][0]["Id"], json!(second), "{named}");
+        assert_eq!(one.body["MediaSources"][0]["Id"], json!(plays), "{named}");
     }
     let intro = app.jf_json(&format!("/MediaSegments/{second}"), &admin).await;
     assert_eq!(intro["Items"][0]["Type"], json!("Intro"));
@@ -780,7 +780,14 @@ async fn a_version_opens_by_its_source_as_its_own() {
     let report = json!({"ItemId": second, "PositionTicks": 100_000_000_i64});
     assert_eq!(app.jf_raw(Method::POST, "/Sessions/Playing", &auth, Some(report)).await.status, StatusCode::NO_CONTENT);
     let playing = app.state.sessions.list();
-    assert_eq!((playing[0].item_id, playing[0].file_id), (item, final_cut));
+    assert_eq!((playing[0].item_id, playing[0].file_id, playing[0].duration_ms), (item, final_cut, 7_000_000));
+    // Reports naming the other version, as `MediaSourceId`, are of a new
+    // play of it.
+    let report = json!({"ItemId": film, "MediaSourceId": first, "PositionTicks": 100_000_000_i64});
+    assert_eq!(app.jf_raw(Method::POST, "/Sessions/Playing", &auth, Some(report)).await.status, StatusCode::NO_CONTENT);
+    let playing = app.state.sessions.list();
+    assert_eq!(playing.len(), 1);
+    assert_eq!((playing[0].file_id, playing[0].duration_ms), (theatrical, 6_000_000));
     for headers in [&auth[..], &[]] {
         let picture = app.jf_raw(Method::GET, &format!("/Items/{second}/Images/Primary"), headers, None).await;
         assert_eq!(picture.status, StatusCode::OK);
@@ -792,6 +799,10 @@ async fn a_version_opens_by_its_source_as_its_own() {
         app.jf_raw(Method::GET, &picture, &[("x-emby-token", &other)], None).await.status,
         StatusCode::NOT_FOUND
     );
+    // Nor once the sign-in it was listed to is signed out.
+    let out = app.jf_raw(Method::POST, "/Sessions/Logout", &auth, None).await;
+    assert_eq!(out.status, StatusCode::NO_CONTENT);
+    assert_eq!(app.jf_raw(Method::GET, &picture, &[], None).await.status, StatusCode::NOT_FOUND);
 }
 
 /// Fake seek previews of `item`'s first file (tests have no transcoder):
