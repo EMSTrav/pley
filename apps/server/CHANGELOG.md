@@ -9,27 +9,23 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-19
+
 ### Added
 
-- Search also finds movies and shows by the words of their tagline and
-  summary, after the titles you typed.
-- Search finds words however their letters are written: "coeur" finds
-  "Cœur", "strasse" finds "Straße", "kadin" finds "Kadın", and "spec" finds
-  "ＳＰＥＣ".
+- Search also finds movies and shows by their tagline and summary.
+- Search ignores accents and letter forms: "coeur" finds "Cœur", and
+  "strasse" finds "Straße".
 
 ### Changed
 
-- Backups are about an eighth smaller: they leave out search's indexes,
-  which Pley makes again the first time it opens a restored backup.
-- Search puts the group with the title you typed first, before titles
-  found by their summary.
+- Backups are about an eighth smaller.
+- Search lists the title you typed first.
 
 ### Fixed
 
-- Moonfin on Roku plays movies and episodes through the Jellyfin-compatible
-  API.
-- Search finds Korean, Japanese, Greek and Russian titles typed as they
-  are written, whole or in part ("기생" finds "기생충").
+- Moonfin on Roku plays movies and episodes.
+- Search finds Korean, Japanese, Greek and Russian titles, whole or in part.
 
 ## [0.1.29] - 2026-12-17
 
@@ -1657,7 +1653,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-17...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-19...HEAD
+[0.1.30]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
 [0.1.29]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-13
