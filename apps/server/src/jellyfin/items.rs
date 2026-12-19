@@ -772,8 +772,12 @@ async fn episodes(
         }
         rows.extend(catalog::children(&state.db, user.id, s.id).await?);
     }
-    let start = match q.get("startItemId") {
-        Some(id) => visible_item(&state, &jellyfin, &user, id).await.ok().map(|row| row.id),
+    let start = match q.get("startItemId").map(|id| visible_item(&state, &jellyfin, &user, id)) {
+        Some(found) => match found.await {
+            Ok(row) => Some(row.id),
+            Err(JfError::NotFound) => None,
+            Err(err) => return Err(err),
+        },
         None => None,
     };
     if let Some(start) = start
@@ -908,15 +912,13 @@ async fn details(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, id: &st
                     state.trickplay.request(&file);
                 }
             }
-            let mut items = dtos(state, jellyfin, user, std::slice::from_ref(&row), Fields::all()).await?;
-            let mut item = items.remove(0);
-            // A source's version first, as Jellyfin lists a version's own.
-            if let Some(sources) = item.media_sources.as_mut()
-                && let Some(at) = sources.iter().position(|s| s.id.eq_ignore_ascii_case(id.trim()))
-            {
-                sources[..=at].rotate_right(1);
-                item.media_streams = Some(sources[0].media_streams.clone());
+            let mut batch = Batch::load(state, user, std::slice::from_ref(&row), Fields::all()).await?;
+            // A source's version as the item's own, as Jellyfin answers for a
+            // version.
+            if let Some((file, _)) = jellyfin.ids.read_source(id) {
+                batch.put_first(row.id, file);
             }
+            let mut item = dto::build(jellyfin, &row, &batch);
             // What an editor sends back: the locks and the labels (to editors
             // only, see `labels::shown_to`).
             let (locked, all, sort) = super::editing::locks(state, row.id).await?;
@@ -1485,8 +1487,35 @@ async fn picture(
                 None => Err(JfError::NotFound),
             }
         }
+        // A media source's id as its item's (see `visible_item`).
+        None => {
+            let user = viewer.ok_or(JfError::NotFound)?;
+            let row = visible_item(state, jellyfin, &user, id).await?;
+            let artwork = artwork_kind(&row.kind, &image).ok_or(JfError::NotFound)?;
+            Ok(crate::api::items::artwork(state, row.id, artwork, image_width(q), versioned, headers).await?)
+        }
         _ => Err(JfError::NotFound),
     }
+}
+
+/// Who a picture is for: the token's user, else the sign-in a media
+/// source's id given as the item's stands for, while it works and from where
+/// its token may be used, as for its stream.
+async fn viewer(
+    state: &AppState,
+    jellyfin: &Jellyfin,
+    id: &str,
+    headers: &HeaderMap,
+    uri: &Uri,
+    from: Option<std::net::IpAddr>,
+) -> JfResult<Option<AuthUser>> {
+    if let Some(user) = super::token_user(state, headers, uri.query(), from).await? {
+        return Ok(Some(user));
+    }
+    Ok(match jellyfin.ids.read_source(id) {
+        Some((_, token)) => state.auth.compatibility_user(token, from).await.map(super::this_apis),
+        None => None,
+    })
 }
 
 async fn image(
@@ -1498,7 +1527,7 @@ async fn image(
     headers: HeaderMap,
     uri: Uri,
 ) -> JfResult<Response> {
-    let viewer = super::token_user(&state, &headers, uri.query(), from).await?;
+    let viewer = viewer(&state, &jellyfin, &id, &headers, &uri, from).await?;
     picture(&state, &jellyfin, &id, &kind, &q, &headers, viewer).await
 }
 
@@ -1515,7 +1544,7 @@ async fn image_at(
     if index != "0" {
         return Err(JfError::NotFound);
     }
-    let viewer = super::token_user(&state, &headers, uri.query(), from).await?;
+    let viewer = viewer(&state, &jellyfin, &id, &headers, &uri, from).await?;
     picture(&state, &jellyfin, &id, &kind, &q, &headers, viewer).await
 }
 

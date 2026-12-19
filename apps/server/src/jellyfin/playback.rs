@@ -73,11 +73,15 @@ fn new_play_session_id() -> String {
     hex::encode(bytes)
 }
 
-/// The file a media source id names among an item's files: a source's id
-/// as this API lists them, else the first.
-fn pick<'a>(jellyfin: &Jellyfin, files: &'a [FileRow], source: Option<&str>) -> Option<&'a FileRow> {
-    let wanted = source.and_then(|s| jellyfin.ids.read_source(s).map(|(file, _)| file));
-    wanted.and_then(|id| files.iter().find(|f| f.id == id)).or(files.first())
+/// The file media source ids name among an item's files: the first of
+/// `sources` that is a source's id as this API lists them, else the first
+/// file.
+fn pick<'a>(jellyfin: &Jellyfin, files: &'a [FileRow], sources: &[Option<&str>]) -> Option<&'a FileRow> {
+    let named = |source: &Option<&str>| {
+        let (wanted, _) = jellyfin.ids.read_source((*source)?)?;
+        files.iter().find(|f| f.id == wanted)
+    };
+    sources.iter().find_map(named).or(files.first())
 }
 
 /// `POST /Items/{id}/PlaybackInfo`: each version of the item, played as it
@@ -120,11 +124,12 @@ async fn playback_info(
     let play_session = new_play_session_id();
     let token_id = user.compatibility.map(|c| c.token_id).unwrap_or(0);
 
+    // A source's id as the item's (see `visible_item`) names its version, as
+    // Jellyfin's version items do: the one played when `MediaSourceId` names
+    // none of the item's, else listed first.
     let chosen: Vec<&FileRow> = match &source {
-        Some(_) => pick(&jellyfin, &files, source.as_deref()).into_iter().collect(),
+        Some(_) => pick(&jellyfin, &files, &[source.as_deref(), Some(&id)]).into_iter().collect(),
         None => {
-            // A source's id as the item's (see `visible_item`) lists its
-            // version first, as Jellyfin lists a version's own.
             let mut all: Vec<&FileRow> = files.iter().collect();
             let named = jellyfin.ids.read_source(&id).map(|(file, _)| file);
             if let Some(at) = all.iter().position(|f| Some(f.id) == named) {
@@ -853,7 +858,10 @@ async fn report(
             }
         }
         None if play_state != "stopped" && !stopped => {
-            if let Some(file) = catalog::files_for_item(&state.db, row.id).await?.into_iter().next() {
+            // The version played: its source's id, as `MediaSourceId` or as
+            // the item's (see `visible_item`).
+            let files = catalog::files_for_item(&state.db, row.id).await?;
+            if let Some(file) = pick(jellyfin, &files, &[body.str("MediaSourceId"), Some(id)]).cloned() {
                 let mut session = Session::new(
                     user.id,
                     user.username.clone(),
@@ -1070,7 +1078,7 @@ async fn media_segments(
     let mut items = Vec::new();
     let files = catalog::files_for_item(&state.db, row.id).await?;
     // A source's id as the item's (see `visible_item`) names its version.
-    if let Some(file) = pick(&jellyfin, &files, Some(&id)) {
+    if let Some(file) = pick(&jellyfin, &files, &[Some(&id)]) {
         let item_id = jellyfin.ids.of(Kind::Item, row.id);
         let markers = crate::markers::for_item(&state.db, row.id).await?;
         for (n, marker) in markers.into_iter().filter(|m| m.file_id == file.id).enumerate() {

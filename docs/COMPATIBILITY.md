@@ -724,9 +724,11 @@ one, apps sign in again.
 In Jellyfin each version of a title is an item of its own, and its media
 source's id is that item's id, so some players (Moonfin on Roku) use a
 version's source id wherever an item's id goes: its details, its
-`PlaybackInfo`, its reports and its skip markers. Pley takes a source's id
-there too, when it was listed to the caller's sign-in, for its title as its
-user may see it, with that version listed first as Jellyfin lists it.
+`PlaybackInfo`, its reports, its skip markers and its pictures. Pley takes
+a source's id there too, when it was listed to the caller's sign-in, for
+its title as its user may see it, and answers for that version, as Jellyfin
+does: listed first, with its own runtime, size, streams and chapters, and
+played. Its pictures open with it alone, as its stream does.
 
 Many players open streams, subtitles and pictures without a token:
 

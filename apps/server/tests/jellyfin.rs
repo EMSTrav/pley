@@ -703,28 +703,95 @@ async fn a_stream_opens_by_its_source_while_its_sign_in_works() {
 }
 
 #[tokio::test]
-async fn a_version_opens_by_its_source_listed_first() {
+async fn a_version_opens_by_its_source_as_its_own() {
     let app = TestApp::new().await;
     let admin = app.setup_admin().await;
     app.media_file("movies/Blade Runner (1982)/Blade Runner (1982) {edition-Theatrical}.mkv", 1024);
     app.media_file("movies/Blade Runner (1982)/Blade Runner (1982) {edition-Final Cut}.mkv", 2048);
     let movies = app.library(&admin, "Movies", "movies", "movies").await;
-    let film = app.jf_item(app.ids(movies, &admin).await["Blade Runner"]);
+    let item = app.ids(movies, &admin).await["Blade Runner"];
+    let film = app.jf_item(item);
+    // The Theatrical cut in 4K, listed first; the Final Cut in HEVC at 1080p,
+    // with an intro, and the film's poster.
+    let files: Vec<i64> = sqlx::query_scalar("SELECT id FROM media_files WHERE item_id = ? ORDER BY path DESC")
+        .bind(item)
+        .fetch_all(&app.state.db.read)
+        .await
+        .unwrap();
+    let (theatrical, final_cut) = (files[0], files[1]);
+    for (file, codec, height, ms) in [(theatrical, "h264", 2160, 6_000_000), (final_cut, "hevc", 1080, 7_000_000)] {
+        let info =
+            json!({"duration_ms": ms, "streams": [{"index": 0, "kind": "video", "codec": codec, "height": height}]});
+        sqlx::query("UPDATE media_files SET media_info = ?, video_codec = ?, height = ?, duration_ms = ? WHERE id = ?")
+            .bind(info.to_string())
+            .bind(codec)
+            .bind(height)
+            .bind(ms)
+            .bind(file)
+            .execute(&app.state.db.write)
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO markers (file_id, kind, start_ms, end_ms, source, created_at) VALUES (?, 'intro', 1000, 61000, 'chapter', 0)")
+        .bind(final_cut)
+        .execute(&app.state.db.write)
+        .await
+        .unwrap();
+    let manager = app.compatibility_token(&admin, "manage").await;
+    let mut png = Vec::new();
+    image::RgbImage::new(4, 6).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    let png = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &png).into_bytes();
+    let primary = format!("/Items/{film}/Images/Primary");
+    assert_eq!(jf_upload(&app, &primary, &manager, "image/png", png).await, StatusCode::NO_CONTENT);
+    let token = app.jellyfin_token(&admin).await;
+    let auth = [("x-emby-token", token.as_str())];
+    let (first, second) = (app.jf_source(theatrical, &admin).await, app.jf_source(final_cut, &admin).await);
     let listed = app.jf_json(&format!("/Items/{film}"), &admin).await;
-    let sources: Vec<String> =
-        listed["MediaSources"].as_array().unwrap().iter().map(|s| s["Id"].as_str().unwrap().to_owned()).collect();
-    assert_eq!(sources.len(), 2);
+    assert_eq!(listed["MediaSources"][0]["Id"], json!(first));
 
-    // As Jellyfin lists a version's own source first, its streams the item's.
-    let second = &sources[1];
+    // Its details are the version's own, first among the film's, as Jellyfin
+    // answers for a version.
     let details = app.jf_json(&format!("/Items/{second}"), &admin).await;
     assert_eq!(details["Id"], json!(film));
-    assert_eq!(details["MediaSources"][0]["Id"], json!(second));
-    assert_eq!(details["MediaSources"].as_array().unwrap().len(), 2);
-    assert_eq!(details["MediaStreams"], details["MediaSources"][0]["MediaStreams"]);
-    let info = app.jf(Method::POST, &format!("/Items/{second}/PlaybackInfo"), &admin, Some(json!({}))).await;
-    let ids: Vec<&Value> = info.body["MediaSources"].as_array().unwrap().iter().map(|s| &s["Id"]).collect();
-    assert_eq!(ids, [&json!(second), &json!(sources[0])]);
+    let ids: Vec<&Value> = details["MediaSources"].as_array().unwrap().iter().map(|s| &s["Id"]).collect();
+    assert_eq!(ids, [&json!(second), &json!(first)]);
+    assert_eq!((&details["Height"], &details["RunTimeTicks"]), (&json!(1080), &json!(70_000_000_000_i64)));
+    assert_eq!(details["MediaStreams"][0]["Codec"], json!("hevc"));
+    let dashed = format!("{}-{}", &second[..32], &second[32..]);
+    assert_eq!(app.jf_json(&format!("/Items/{dashed}"), &admin).await["MediaSources"][0]["Id"], json!(second));
+
+    // PlaybackInfo lists it first, plays it when `MediaSourceId` names none of
+    // the film's, and its intro is its own.
+    let info = format!("/Items/{second}/PlaybackInfo");
+    let all = app.jf(Method::POST, &info, &admin, Some(json!({}))).await;
+    let ids: Vec<&Value> = all.body["MediaSources"].as_array().unwrap().iter().map(|s| &s["Id"]).collect();
+    assert_eq!(ids, [&json!(second), &json!(first)]);
+    for named in [json!(second), json!(film)] {
+        let one = app.jf(Method::POST, &info, &admin, Some(json!({"MediaSourceId": named}))).await;
+        assert_eq!(one.body["MediaSources"].as_array().unwrap().len(), 1);
+        assert_eq!(one.body["MediaSources"][0]["Id"], json!(second), "{named}");
+    }
+    let intro = app.jf_json(&format!("/MediaSegments/{second}"), &admin).await;
+    assert_eq!(intro["Items"][0]["Type"], json!("Intro"));
+    assert_eq!(app.jf_json(&format!("/MediaSegments/{film}"), &admin).await["Items"], json!([]));
+
+    // A player's report plays it, and its picture is the film's, without a
+    // token too, as its stream is.
+    let report = json!({"ItemId": second, "PositionTicks": 100_000_000_i64});
+    assert_eq!(app.jf_raw(Method::POST, "/Sessions/Playing", &auth, Some(report)).await.status, StatusCode::NO_CONTENT);
+    let playing = app.state.sessions.list();
+    assert_eq!((playing[0].item_id, playing[0].file_id), (item, final_cut));
+    for headers in [&auth[..], &[]] {
+        let picture = app.jf_raw(Method::GET, &format!("/Items/{second}/Images/Primary"), headers, None).await;
+        assert_eq!(picture.status, StatusCode::OK);
+    }
+    // Not another sign-in's: its picture neither.
+    let other = app.jellyfin_token(&app.user(&admin, "bob", json!({})).await.0).await;
+    let picture = format!("/Items/{second}/Images/Primary");
+    assert_eq!(
+        app.jf_raw(Method::GET, &picture, &[("x-emby-token", &other)], None).await.status,
+        StatusCode::NOT_FOUND
+    );
 }
 
 /// Fake seek previews of `item`'s first file (tests have no transcoder):
