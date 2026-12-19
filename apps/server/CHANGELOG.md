@@ -26,6 +26,8 @@ describes how they are made.
 
 ### Fixed
 
+- Moonfin on Roku plays movies and episodes through the Jellyfin-compatible
+  API.
 - Search finds Korean, Japanese, Greek and Russian titles typed as they
   are written, whole or in part ("기생" finds "기생충").
 
