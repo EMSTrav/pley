@@ -652,6 +652,18 @@ async fn a_stream_opens_by_its_source_while_its_sign_in_works() {
     assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
     // As some take the source's id for the item's.
     assert_eq!(app.jf_raw(Method::GET, &format!("/Videos/{source}/stream"), &[], None).await.status, StatusCode::OK);
+    let user_id = signed_in.body["User"]["Id"].as_str().unwrap();
+    for path in [format!("/Items/{source}"), format!("/Users/{user_id}/Items/{source}")] {
+        let fetched = app.jf_raw(Method::GET, &path, &[("x-emby-token", &token)], None).await;
+        assert_eq!(fetched.status, StatusCode::OK, "{path}: {}", fetched.text());
+        assert_eq!(fetched.body["Id"], json!(film), "{path}");
+    }
+    assert_eq!(app.jf_raw(Method::GET, &format!("/Items/{source}"), &[], None).await.status, StatusCode::UNAUTHORIZED);
+    let other_token = app.jellyfin_token(admin).await;
+    assert_eq!(
+        app.jf_raw(Method::GET, &format!("/Items/{source}"), &[("x-emby-token", &other_token)], None).await.status,
+        StatusCode::NOT_FOUND
+    );
     let download = app.jf_raw(Method::GET, &format!("/Items/{film}/Download?api_key={token}"), &[], None).await;
     assert!(download.headers[header::CONTENT_DISPOSITION].to_str().unwrap().starts_with("attachment"));
     let subtitles = format!("/Videos/{film}/{source}/Subtitles/1000/Stream.vtt");

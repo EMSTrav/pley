@@ -26,6 +26,8 @@ describes how they are made.
 
 ### Fixed
 
+- Jellyfin-compatible apps that pass a media source's id to `/Items/{id}`,
+  such as Moonfin on Roku, now load the title instead of getting a `404`.
 - Search finds Korean, Japanese, Greek and Russian titles typed as they
   are written, whole or in part ("기생" finds "기생충").
 

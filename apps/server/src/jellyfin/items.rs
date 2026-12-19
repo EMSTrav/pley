@@ -881,32 +881,51 @@ async fn other(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, kind: Kin
     }
 }
 
+async fn item_details(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, row: ItemRow) -> JfResult<Response> {
+    // Opened, as on Pley's own item page: its seek previews are made.
+    if matches!(row.kind.as_str(), "movie" | "episode") {
+        for file in catalog::files_for_item(&state.db, row.id).await? {
+            state.trickplay.request(&file);
+        }
+    }
+    let mut items = dtos(state, jellyfin, user, std::slice::from_ref(&row), Fields::all()).await?;
+    let mut item = items.remove(0);
+    // What an editor sends back: the locks and the labels (to editors
+    // only, see `labels::shown_to`).
+    let (locked, all, sort) = super::editing::locks(state, row.id).await?;
+    item.locked_fields = Some(locked);
+    item.lock_data = Some(all);
+    item.forced_sort_name = sort;
+    if crate::labels::shown_to(user) {
+        item.tags = Some(crate::labels::for_items(&state.db, &[row.id]).await?.remove(&row.id).unwrap_or_default());
+    }
+    Ok(Json(item).into_response())
+}
+
 async fn details(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, id: &str) -> JfResult<Response> {
     match jellyfin.ids.read(id) {
         Some((Kind::Item, _)) => {
             let row = visible_item(state, jellyfin, user, id).await?;
-            // Opened, as on Pley's own item page: its seek previews are made.
-            if matches!(row.kind.as_str(), "movie" | "episode") {
-                for file in catalog::files_for_item(&state.db, row.id).await? {
-                    state.trickplay.request(&file);
-                }
-            }
-            let mut items = dtos(state, jellyfin, user, std::slice::from_ref(&row), Fields::all()).await?;
-            let mut item = items.remove(0);
-            // What an editor sends back: the locks and the labels (to editors
-            // only, see `labels::shown_to`).
-            let (locked, all, sort) = super::editing::locks(state, row.id).await?;
-            item.locked_fields = Some(locked);
-            item.lock_data = Some(all);
-            item.forced_sort_name = sort;
-            if crate::labels::shown_to(user) {
-                item.tags =
-                    Some(crate::labels::for_items(&state.db, &[row.id]).await?.remove(&row.id).unwrap_or_default());
-            }
-            Ok(Json(item).into_response())
+            item_details(state, jellyfin, user, row).await
         }
         Some((kind, number)) => Ok(Json(other(state, jellyfin, user, kind, number).await?).into_response()),
-        None => Err(JfError::NotFound),
+        None => {
+            // Players such as Moonfin Roku pass a media source's id where
+            // Jellyfin takes the item's id. Only accept one issued to this
+            // caller's token, and check the item's visibility as usual.
+            let Some((file_id, token_id)) = jellyfin.ids.read_source(id) else {
+                return Err(JfError::NotFound);
+            };
+            if token_id != user.compatibility.map(|c| c.token_id).unwrap_or(0) {
+                return Err(JfError::NotFound);
+            }
+            let file = catalog::file(&state.db, file_id).await?.ok_or(JfError::NotFound)?;
+            let row = catalog::item(&state.db, user.id, file.item_id).await?.ok_or(JfError::NotFound)?;
+            if !libraries(state, user).await?.iter().any(|l| l.id == row.library_id) {
+                return Err(JfError::NotFound);
+            }
+            item_details(state, jellyfin, user, row).await
+        }
     }
 }
 
