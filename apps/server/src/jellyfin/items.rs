@@ -99,9 +99,21 @@ fn own(jellyfin: &Jellyfin, user: &AuthUser, id: &str) -> JfResult<()> {
     if jellyfin.ids.number(Kind::User, id) == Some(user.id) { Ok(()) } else { Err(JfError::NotFound) }
 }
 
-/// The item of an id, as the user may see it.
+/// The item of an id, as the user may see it. A media source's id listed
+/// to the caller's token names its file's item: in Jellyfin a version is an
+/// item of its own, its source's id the item's, and players such as Moonfin
+/// on Roku use one for the other.
 pub async fn visible_item(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, id: &str) -> JfResult<ItemRow> {
-    let number = jellyfin.ids.number(Kind::Item, id).ok_or(JfError::NotFound)?;
+    let number = match jellyfin.ids.number(Kind::Item, id) {
+        Some(number) => number,
+        None => {
+            let (file, token) = jellyfin.ids.read_source(id).ok_or(JfError::NotFound)?;
+            if user.compatibility.map(|c| c.token_id) != Some(token) {
+                return Err(JfError::NotFound);
+            }
+            catalog::file(&state.db, file).await?.ok_or(JfError::NotFound)?.item_id
+        }
+    };
     let row = catalog::item(&state.db, user.id, number).await?.ok_or(JfError::NotFound)?;
     if !libraries(state, user).await?.iter().any(|l| l.id == row.library_id) {
         return Err(JfError::NotFound);
@@ -760,7 +772,11 @@ async fn episodes(
         }
         rows.extend(catalog::children(&state.db, user.id, s.id).await?);
     }
-    if let Some(start) = q.get("startItemId").and_then(|i| jellyfin.ids.number(Kind::Item, i))
+    let start = match q.get("startItemId") {
+        Some(id) => visible_item(&state, &jellyfin, &user, id).await.ok().map(|row| row.id),
+        None => None,
+    };
+    if let Some(start) = start
         && let Some(at) = rows.iter().position(|r| r.id == start)
     {
         rows.drain(..at);
@@ -881,51 +897,39 @@ async fn other(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, kind: Kin
     }
 }
 
-async fn item_details(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, row: ItemRow) -> JfResult<Response> {
-    // Opened, as on Pley's own item page: its seek previews are made.
-    if matches!(row.kind.as_str(), "movie" | "episode") {
-        for file in catalog::files_for_item(&state.db, row.id).await? {
-            state.trickplay.request(&file);
-        }
-    }
-    let mut items = dtos(state, jellyfin, user, std::slice::from_ref(&row), Fields::all()).await?;
-    let mut item = items.remove(0);
-    // What an editor sends back: the locks and the labels (to editors
-    // only, see `labels::shown_to`).
-    let (locked, all, sort) = super::editing::locks(state, row.id).await?;
-    item.locked_fields = Some(locked);
-    item.lock_data = Some(all);
-    item.forced_sort_name = sort;
-    if crate::labels::shown_to(user) {
-        item.tags = Some(crate::labels::for_items(&state.db, &[row.id]).await?.remove(&row.id).unwrap_or_default());
-    }
-    Ok(Json(item).into_response())
-}
-
 async fn details(state: &AppState, jellyfin: &Jellyfin, user: &AuthUser, id: &str) -> JfResult<Response> {
     match jellyfin.ids.read(id) {
-        Some((Kind::Item, _)) => {
+        // An item's id, or a media source's (see `visible_item`).
+        Some((Kind::Item, _)) | None => {
             let row = visible_item(state, jellyfin, user, id).await?;
-            item_details(state, jellyfin, user, row).await
+            // Opened, as on Pley's own item page: its seek previews are made.
+            if matches!(row.kind.as_str(), "movie" | "episode") {
+                for file in catalog::files_for_item(&state.db, row.id).await? {
+                    state.trickplay.request(&file);
+                }
+            }
+            let mut items = dtos(state, jellyfin, user, std::slice::from_ref(&row), Fields::all()).await?;
+            let mut item = items.remove(0);
+            // A source's version first, as Jellyfin lists a version's own.
+            if let Some(sources) = item.media_sources.as_mut()
+                && let Some(at) = sources.iter().position(|s| s.id.eq_ignore_ascii_case(id.trim()))
+            {
+                sources[..=at].rotate_right(1);
+                item.media_streams = Some(sources[0].media_streams.clone());
+            }
+            // What an editor sends back: the locks and the labels (to editors
+            // only, see `labels::shown_to`).
+            let (locked, all, sort) = super::editing::locks(state, row.id).await?;
+            item.locked_fields = Some(locked);
+            item.lock_data = Some(all);
+            item.forced_sort_name = sort;
+            if crate::labels::shown_to(user) {
+                item.tags =
+                    Some(crate::labels::for_items(&state.db, &[row.id]).await?.remove(&row.id).unwrap_or_default());
+            }
+            Ok(Json(item).into_response())
         }
         Some((kind, number)) => Ok(Json(other(state, jellyfin, user, kind, number).await?).into_response()),
-        None => {
-            // Players such as Moonfin Roku pass a media source's id where
-            // Jellyfin takes the item's id. Only accept one issued to this
-            // caller's token, and check the item's visibility as usual.
-            let Some((file_id, token_id)) = jellyfin.ids.read_source(id) else {
-                return Err(JfError::NotFound);
-            };
-            if token_id != user.compatibility.map(|c| c.token_id).unwrap_or(0) {
-                return Err(JfError::NotFound);
-            }
-            let file = catalog::file(&state.db, file_id).await?.ok_or(JfError::NotFound)?;
-            let row = catalog::item(&state.db, user.id, file.item_id).await?.ok_or(JfError::NotFound)?;
-            if !libraries(state, user).await?.iter().any(|l| l.id == row.library_id) {
-                return Err(JfError::NotFound);
-            }
-            item_details(state, jellyfin, user, row).await
-        }
     }
 }
 

@@ -652,18 +652,36 @@ async fn a_stream_opens_by_its_source_while_its_sign_in_works() {
     assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
     // As some take the source's id for the item's.
     assert_eq!(app.jf_raw(Method::GET, &format!("/Videos/{source}/stream"), &[], None).await.status, StatusCode::OK);
+    // Its details, its versions and the player's reports too, as Moonfin on
+    // Roku asks for them, while the item's own id stays the item's.
+    let auth = [("x-emby-token", token.as_str())];
     let user_id = signed_in.body["User"]["Id"].as_str().unwrap();
     for path in [format!("/Items/{source}"), format!("/Users/{user_id}/Items/{source}")] {
-        let fetched = app.jf_raw(Method::GET, &path, &[("x-emby-token", &token)], None).await;
+        let fetched = app.jf_raw(Method::GET, &path, &auth, None).await;
         assert_eq!(fetched.status, StatusCode::OK, "{path}: {}", fetched.text());
         assert_eq!(fetched.body["Id"], json!(film), "{path}");
     }
+    let info = format!("/Items/{source}/PlaybackInfo");
+    for body in [json!({"MediaSourceId": source}), json!({})] {
+        let info = app.jf_raw(Method::POST, &info, &auth, Some(body)).await;
+        assert_eq!(info.status, StatusCode::OK, "{}", info.text());
+        assert_eq!(info.body["MediaSources"][0]["Id"], json!(source));
+    }
+    let segments = app.jf_raw(Method::GET, &format!("/MediaSegments/{source}"), &auth, None).await;
+    assert_eq!(segments.status, StatusCode::OK);
+    let report = json!({"ItemId": source, "PositionTicks": 600_000_000_i64, "IsPaused": false});
+    let reported = app.jf_raw(Method::POST, "/Sessions/Playing/Progress", &auth, Some(report)).await;
+    assert_eq!(reported.status, StatusCode::NO_CONTENT);
+    let resume = app.jf_raw(Method::GET, "/UserItems/Resume", &auth, None).await;
+    assert_eq!(resume.body["Items"][0]["Id"], json!(film));
+    assert_eq!(resume.body["Items"][0]["UserData"]["PlaybackPositionTicks"], json!(600_000_000_i64));
+    // Not without a token, nor with another sign-in's, even the same user's.
     assert_eq!(app.jf_raw(Method::GET, &format!("/Items/{source}"), &[], None).await.status, StatusCode::UNAUTHORIZED);
     let other_token = app.jellyfin_token(admin).await;
-    assert_eq!(
-        app.jf_raw(Method::GET, &format!("/Items/{source}"), &[("x-emby-token", &other_token)], None).await.status,
-        StatusCode::NOT_FOUND
-    );
+    for (method, path) in [(Method::GET, format!("/Items/{source}")), (Method::POST, info.clone())] {
+        let other = app.jf_raw(method, &path, &[("x-emby-token", &other_token)], Some(json!({}))).await;
+        assert_eq!(other.status, StatusCode::NOT_FOUND, "{path}");
+    }
     let download = app.jf_raw(Method::GET, &format!("/Items/{film}/Download?api_key={token}"), &[], None).await;
     assert!(download.headers[header::CONTENT_DISPOSITION].to_str().unwrap().starts_with("attachment"));
     let subtitles = format!("/Videos/{film}/{source}/Subtitles/1000/Stream.vtt");
@@ -682,6 +700,31 @@ async fn a_stream_opens_by_its_source_while_its_sign_in_works() {
     assert_eq!(app.jf_raw(Method::GET, &bobs_stream, &[], None).await.status, StatusCode::OK);
     app.patch(&format!("/api/users/{bob_id}"), admin, json!({"disabled": true})).await;
     assert_eq!(app.jf_raw(Method::GET, &bobs_stream, &[], None).await.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn a_version_opens_by_its_source_listed_first() {
+    let app = TestApp::new().await;
+    let admin = app.setup_admin().await;
+    app.media_file("movies/Blade Runner (1982)/Blade Runner (1982) {edition-Theatrical}.mkv", 1024);
+    app.media_file("movies/Blade Runner (1982)/Blade Runner (1982) {edition-Final Cut}.mkv", 2048);
+    let movies = app.library(&admin, "Movies", "movies", "movies").await;
+    let film = app.jf_item(app.ids(movies, &admin).await["Blade Runner"]);
+    let listed = app.jf_json(&format!("/Items/{film}"), &admin).await;
+    let sources: Vec<String> =
+        listed["MediaSources"].as_array().unwrap().iter().map(|s| s["Id"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(sources.len(), 2);
+
+    // As Jellyfin lists a version's own source first, its streams the item's.
+    let second = &sources[1];
+    let details = app.jf_json(&format!("/Items/{second}"), &admin).await;
+    assert_eq!(details["Id"], json!(film));
+    assert_eq!(details["MediaSources"][0]["Id"], json!(second));
+    assert_eq!(details["MediaSources"].as_array().unwrap().len(), 2);
+    assert_eq!(details["MediaStreams"], details["MediaSources"][0]["MediaStreams"]);
+    let info = app.jf(Method::POST, &format!("/Items/{second}/PlaybackInfo"), &admin, Some(json!({}))).await;
+    let ids: Vec<&Value> = info.body["MediaSources"].as_array().unwrap().iter().map(|s| &s["Id"]).collect();
+    assert_eq!(ids, [&json!(second), &json!(sources[0])]);
 }
 
 /// Fake seek previews of `item`'s first file (tests have no transcoder):

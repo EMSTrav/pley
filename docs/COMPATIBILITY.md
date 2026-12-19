@@ -721,6 +721,13 @@ are read with dashes or in capitals too. They are keyed with the server's
 name nothing here. They stay the same while `secret.key` does; with a new
 one, apps sign in again.
 
+In Jellyfin each version of a title is an item of its own, and its media
+source's id is that item's id, so some players (Moonfin on Roku) use a
+version's source id wherever an item's id goes: its details, its
+`PlaybackInfo`, its reports and its skip markers. Pley takes a source's id
+there too, when it was listed to the caller's sign-in, for its title as its
+user may see it, with that version listed first as Jellyfin lists it.
+
 Many players open streams, subtitles and pictures without a token:
 
 - **Media sources.** A file's id as a media source (64 hexadecimal

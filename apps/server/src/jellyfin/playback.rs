@@ -122,7 +122,16 @@ async fn playback_info(
 
     let chosen: Vec<&FileRow> = match &source {
         Some(_) => pick(&jellyfin, &files, source.as_deref()).into_iter().collect(),
-        None => files.iter().collect(),
+        None => {
+            // A source's id as the item's (see `visible_item`) lists its
+            // version first, as Jellyfin lists a version's own.
+            let mut all: Vec<&FileRow> = files.iter().collect();
+            let named = jellyfin.ids.read_source(&id).map(|(file, _)| file);
+            if let Some(at) = all.iter().position(|f| Some(f.id) == named) {
+                all[..=at].rotate_right(1);
+            }
+            all
+        }
     };
     // A `.strm` file's media is looked at now, as Jellyfin does: the one
     // asked for, or every version at once. One that doesn't answer is left
@@ -1049,7 +1058,8 @@ struct Segment {
 }
 
 /// `/MediaSegments/{id}`: the intro and credits Pley found in the item's
-/// first version, for Skip Intro and Skip Credits.
+/// first version, or the version a media source's id names, for Skip Intro
+/// and Skip Credits.
 async fn media_segments(
     State(state): State<AppState>,
     Extension(jellyfin): Extension<Arc<Jellyfin>>,
@@ -1058,7 +1068,9 @@ async fn media_segments(
 ) -> JfResult<Response> {
     let row = visible_item(&state, &jellyfin, &user, &id).await?;
     let mut items = Vec::new();
-    if let Some(file) = catalog::files_for_item(&state.db, row.id).await?.into_iter().next() {
+    let files = catalog::files_for_item(&state.db, row.id).await?;
+    // A source's id as the item's (see `visible_item`) names its version.
+    if let Some(file) = pick(&jellyfin, &files, Some(&id)) {
         let item_id = jellyfin.ids.of(Kind::Item, row.id);
         let markers = crate::markers::for_item(&state.db, row.id).await?;
         for (n, marker) in markers.into_iter().filter(|m| m.file_id == file.id).enumerate() {
