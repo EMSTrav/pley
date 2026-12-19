@@ -8,6 +8,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-19
+
 ### Changed
 
 - Search puts the row with the title you typed first, before titles found
@@ -671,7 +673,8 @@ describes how they are made.
 
 - The version of the builds made by hand before the app had releases.
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-17...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-19...HEAD
+[0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
 [0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
