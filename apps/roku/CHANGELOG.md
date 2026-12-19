@@ -12,8 +12,7 @@ describes how they are made.
 
 ### Changed
 
-- Search puts the row with the title you typed first, before titles found by
-  their summary.
+- Search lists the title you typed first.
 
 ## [0.1.23] - 2026-12-17
 
