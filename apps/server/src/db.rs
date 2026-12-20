@@ -66,7 +66,9 @@ impl Db {
             .before_acquire({
                 let analyzed = analyzed.clone();
                 // A connection reads the planner's statistics once, as it opens: one opened before they last
-                // changed is closed, and another opened in its place.
+                // changed is closed, and another opened in its place. One connecting as they change may read
+                // the old ones and be dated after: it keeps them until the pool retires it, as every reader
+                // did before. Closing those too would close every reader opened for a while after.
                 move |_, opened| {
                     let current = opened.age < analyzed.lock().unwrap().elapsed();
                     Box::pin(async move { Ok(current) })
@@ -98,9 +100,10 @@ impl Db {
 /// Analyzes the tables whose statistics are missing or far off, of every
 /// table: plain `PRAGMA optimize` looks only at those the writer has read
 /// from, and a scan mostly writes. A table is analyzed again only once its
-/// rows have grown or shrunk about 25 times, so the whole of it is read
-/// rarely (about a quarter of a second for a million rows): as a library is
-/// first scanned.
+/// rows have grown or shrunk tenfold, or an index of it has no statistics
+/// (one a migration added), and then all of it is read (a few tenths of a
+/// second for a million rows): seldom, as a library is first scanned.
+/// SQLite's sample of it would be quicker, and may be far off.
 async fn analyze(write: &SqlitePool) {
     if let Err(e) = sqlx::query("PRAGMA optimize = 0x10002").execute(write).await {
         tracing::warn!("the query planner's statistics weren't refreshed: {e}");
