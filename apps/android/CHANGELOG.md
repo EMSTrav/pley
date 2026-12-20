@@ -14,8 +14,8 @@ describes how they are made.
 
 On Android TV:
 
-- OK on Live TV's search box opens the keyboard every time, and the
-  keyboard opens only on OK.
+- Pressing OK on Live TV's search box always opens the keyboard, and only OK
+  opens it.
 
 ## [0.1.30] - 2026-12-19
 
