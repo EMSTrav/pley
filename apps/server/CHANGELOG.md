@@ -19,8 +19,8 @@ describes how they are made.
 
 ### Fixed
 
-- Search no longer takes seconds for a while after a large library is first
-  scanned.
+- Search no longer takes seconds while a large library is first scanned, or
+  for a while after.
 
 ## [0.1.30] - 2026-12-19
 

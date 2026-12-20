@@ -80,9 +80,10 @@ impl Db {
     }
 
     /// Refreshes the query planner's statistics where a table has grown or
-    /// shrunk a lot (run after scans), and has the readers take them
-    /// up. Without it a library scanned when nearly empty keeps the counts
-    /// of then, and the planner reads every movie to search for a word.
+    /// shrunk a lot (run as scans write, and after), and has the readers
+    /// take them up. Without it a library scanned when nearly empty keeps
+    /// the counts of then, and the planner reads every movie to search for
+    /// a word.
     pub async fn optimize(&self) {
         let before = statistics(&self.write).await;
         analyze(&self.write).await;
