@@ -498,7 +498,7 @@ async fn shows_automatic_took_from_tvmaze_are_fetched_again() {
     };
     let upgrade = |settings: &'static str| async move {
         sqlx::query("UPDATE settings SET value = ? WHERE key = 'server'").bind(settings).execute(db).await.unwrap();
-        sqlx::query(include_str!("../migrations/0076_automatic_tv_from_thetvdb.sql")).execute(db).await.unwrap();
+        sqlx::query(include_str!("../migrations/0075_automatic_tv_from_thetvdb.sql")).execute(db).await.unwrap();
     };
     assert!(fetched().await);
     upgrade(r#"{"tv_metadata": "auto", "tmdb_api_key": "key"}"#).await;
