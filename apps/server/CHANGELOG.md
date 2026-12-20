@@ -14,6 +14,11 @@ describes how they are made.
 - Search finds movies and shows by a word of their summary while you're still
   typing it, from four letters: "mart" finds "Martin".
 
+### Fixed
+
+- Search no longer takes seconds for a while after a large library is first
+  scanned.
+
 ## [0.1.30] - 2026-12-19
 
 ### Added
