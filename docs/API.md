@@ -5142,7 +5142,8 @@ on another administrator's account, but for the `GET`s
 - **`settings/test`** makes one request to `service` (`"tmdb"`, `"tvdb"`,
   `"tvmaze"`, `"musicbrainz"`, `"fanart"` (fanart.tv), `"audiobooks"`
   (Open Library and Audnexus), `"transcoder"` or `"opensubtitles"`) with the
-  key and PIN given (not saved), else the saved ones. OpenSubtitles: its
+  key and PIN given (not saved), else the saved ones; TheTVDB without a key
+  is tested with Pley's. OpenSubtitles: its
   key, or with a `username`, a sign-in of that account (`password` left
   out: the saved one, for the saved username). `message` says what
   happened, for people; `refused` is `true` when the service answered and
@@ -5224,10 +5225,10 @@ interface Settings {
   country: string;                  // "NZ" (ISO 3166-1 alpha-2): whose ratings are read, and the systems
                                     // age limits are chosen from; "" = metadata_language's country ("US" without one)
   tv_metadata: "auto" | "tmdb" | "tvdb" | "tvmaze"; // TV source. "auto" (default): TMDB if it has a key,
-                                    // else TheTVDB if it has one, else TVmaze (no key needed).
-                                    // "tmdb" or "tvdb" without their key: 400. A new source refetches every show
-  tvdb_api_key: string;             // TheTVDB v4 key; "" = not set
-  tvdb_pin: string;                 // TheTVDB subscriber PIN, for user-supported keys
+                                    // else TheTVDB. TVmaze (no key needed) only when chosen.
+                                    // "tmdb" without its key: 400. A new source refetches every show
+  tvdb_api_key: string;             // the administrator's own TheTVDB v4 key; "" = Pley's
+  tvdb_pin: string;                 // TheTVDB subscriber PIN, sent with either key; a user-supported key needs one
   music_metadata: boolean;          // MusicBrainz + Cover Art Archive for music libraries (default true)
   fanart_api_key: string;           // fanart.tv personal key, for artists' pictures; "" = not set (the
                                     // default: fanart.tv isn't asked). Up to 128 ASCII characters, no

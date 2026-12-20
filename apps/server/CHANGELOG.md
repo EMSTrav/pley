@@ -9,6 +9,12 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- TheTVDB needs no key of your own, and Automatic uses it for TV shows when
+  there's no TMDB key. Those shows are fetched again once, so their details
+  and specials' numbers can change; choosing TVmaze keeps them as they were.
+
 ## [0.1.30] - 2026-12-19
 
 ### Added
