@@ -1928,3 +1928,63 @@ async fn a_word_half_typed_is_completed_to_what_the_profile_may_find() {
     // The year as a word finds the words as typed, before guesses at the word before it in that year.
     assert_eq!(search("storm 1987", token.clone()).await, ["Harbor"]);
 }
+
+/// A word half typed finds what an app's own filter keeps, gives way to a
+/// year read as a word, and isn't half typed when the search was cut.
+#[tokio::test]
+async fn a_word_half_typed_holds_up_behind_filters_years_and_long_searches() {
+    let app = TestApp::new().await;
+    let token = app.setup_admin().await;
+    app.media_file("movies/Seed (2000)/Seed (2000).mkv", 1024);
+    let movies = app.library(&token, "Movies", "movies", "movies").await;
+    let mut rows: Vec<(&str, String, String, i64, f64)> = Vec::new();
+    // Movies better rated than the show, with the same word.
+    for i in 0..12 {
+        rows.push(("movie", format!("Ward {i}"), "Doctor Martin makes his rounds.".into(), 2000, 9.0));
+    }
+    rows.push(("show", "Rounds".into(), "Nurse Martin keeps the night ward.".into(), 2000, 0.0));
+    // A year that is a word of a summary, and guesses apart in that year.
+    rows.push(("movie", "Harbor".into(), "The storm of 1987 changed the town.".into(), 2005, 0.0));
+    for i in 0..11 {
+        rows.push(("movie", format!("Chase {i}"), "Stormchasers changed everything.".into(), 1987, 0.0));
+    }
+    rows.push(("movie", "Counting".into(), "One two three four five six seven martini nine.".into(), 2000, 0.0));
+    for (n, (kind, title, summary, year, rating)) in rows.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO items (library_id, kind, key, title, sort_title, summary, year, rating, rating_votes,
+                 added_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, 0.0), 500, 0, 0)",
+        )
+        .bind(movies)
+        .bind(kind)
+        .bind(format!("{kind}:filters:{n}"))
+        .bind(title)
+        .bind(title)
+        .bind(summary)
+        .bind(year)
+        .bind(rating)
+        .execute(&app.state.db.write)
+        .await
+        .unwrap();
+    }
+    let admin: i64 =
+        sqlx::query_scalar("SELECT id FROM users ORDER BY id LIMIT 1").fetch_one(&app.state.db.read).await.unwrap();
+    let kept = |q: &'static str, keep: &'static (dyn Fn(&pley::catalog::ItemRow) -> bool + Send + Sync)| {
+        let db = &app.state.db;
+        async move { titles_of(pley::search::items_kept(db, admin, q, 200, keep).await.unwrap()) }
+    };
+    let none: Vec<String> = Vec::new();
+
+    // Shows only, as the other apps' APIs ask: the movies don't take the show's place.
+    assert_eq!(kept("mart", &|r| r.kind == "show").await, ["Rounds"]);
+    assert_eq!(kept("mart", &|_| true).await.len(), 10, "at most ten guesses");
+    // Guesses apart in 1987 give way to the summary with 1987 as a word.
+    assert_eq!(kept("changed storm 1987", &|_| true).await, ["Harbor"]);
+    // Past eight words, the eighth was typed whole.
+    assert_eq!(kept("one two three four five six seven mart nine", &|_| true).await, none);
+    assert_eq!(kept("one two three four five six seven mart", &|_| true).await, ["Counting"]);
+}
+
+fn titles_of(rows: Vec<pley::catalog::ItemRow>) -> Vec<String> {
+    rows.into_iter().map(|r| r.title).collect()
+}

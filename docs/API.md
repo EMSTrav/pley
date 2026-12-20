@@ -2052,15 +2052,16 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   no summary has it whole, or it is ten times rarer than the likeliest
   word it begins ("mart" in a few summaries, "martin" in hundreds), it
   also finds the eight words it begins that the most summaries have, of
-  those in a summary the profile can see, but for those in too many to
-  tell them apart (see below): "mart" finds "martin" and "martial", while
-  "star" doesn't find "starring". A word no summary has as typed is half
-  typed, and finds its plural too ("keeper" finds "keepers"). First come
-  those with the words side by side (a common word at either end aside) or
-  in their title with the rest side by side in the summary, then titles
-  found only by reading a word of `q` as another ("heist" read as "hoist":
-  a word whole in a summary was meant as typed), then at most 10 found by
-  the last word half typed, each group by kind. Summaries with the words
+  the 32 likeliest those in a summary the profile can see, but for those
+  in too many to tell them apart (see below): "mart" finds "martin" and
+  "martial", while "star" doesn't find "starring". A word no summary has
+  as typed is half typed, and finds its plural too ("keeper" finds
+  "keepers"). In a search cut at eight words, the last kept is whole.
+  First come those with the words side by side (a common word at either
+  end aside) or in their title with the rest side by side in the summary,
+  then titles found only by reading a word of `q` as another ("heist"
+  read as "hoist": a word whole in a summary was meant as typed), then at
+  most 10 found by the last word half typed, each group by kind. Summaries with the words
   apart come only when nothing else is found. Among them, those
   with the most of the words in their title come first, then the best
   rated; a rating on fewer than 10 votes (TMDB's count) counts as middling,

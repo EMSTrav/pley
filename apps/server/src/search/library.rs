@@ -304,8 +304,9 @@ pub async fn items_kept(
         // A reading that finds only guesses at a word half typed gives way to one that finds the words as typed.
         let mut guesses = Vec::new();
         for (words, written, year) in readings {
-            match matching_summaries(db, user_id, &found, (&words, &written), year, limit as i64).await {
-                Ok(found) if found.iter().all(|r| r.1 == Fit::Begun) => {
+            let reading = (&words[..], &written[..], !query.cut);
+            match matching_summaries(db, user_id, &found, reading, year, limit as i64).await {
+                Ok(found) if found.iter().all(|r| matches!(r.1, Fit::Begun | Fit::BegunApart)) => {
                     if guesses.is_empty() {
                         guesses = found;
                     }
@@ -331,7 +332,7 @@ pub async fn items_kept(
     // A title guessed that a summary finds comes as the summary does, but for one a word half typed finds: both
     // are guesses, and the title's the better.
     let guessed_ids: std::collections::HashSet<i64> = found.guessed.iter().map(|r| r.id).collect();
-    rows.retain(|r| fit.get(&r.id) != Some(&Fit::Begun) || !guessed_ids.contains(&r.id));
+    rows.retain(|r| !matches!(fit.get(&r.id), Some(Fit::Begun | Fit::BegunApart)) || !guessed_ids.contains(&r.id));
     let read: std::collections::HashSet<i64> = rows.iter().map(|r| r.id).collect();
     let mut guessed = found.guessed;
     guessed.retain(|r| !read.contains(&r.id));
@@ -343,6 +344,8 @@ pub async fn items_kept(
             _ => scattered.push(row),
         }
     }
+    // Only now, of those `keep` keeps: guesses another kind or library would take every place of.
+    begun.truncate(BEGUN);
     Ok(arrange(found.rows, Found { close, guessed, begun, scattered }, limit))
 }
 
@@ -527,7 +530,7 @@ async fn matching_summaries(
     db: &Db,
     user_id: i64,
     titles: &Titles,
-    (words, written): (&[String], &[Option<String>]),
+    (words, written, may_begin): (&[String], &[Option<String>], bool),
     year: Option<i64>,
     limit: i64,
 ) -> sqlx::Result<Vec<(i64, Fit)>> {
@@ -559,6 +562,7 @@ async fn matching_summaries(
         words,
         terms: summary_terms(words, written, &others),
         others,
+        may_begin,
         year,
         summaries,
         limit: limit.clamp(0, CANDIDATES),
@@ -584,6 +588,9 @@ struct SummarySearch<'a> {
     terms: Vec<String>,
     /// Plurals and singulars that are other words.
     others: Vec<String>,
+    /// Whether the last word may be half typed: not when words were left
+    /// out after it (see [`Query::cut`]).
+    may_begin: bool,
     year: Option<i64>,
     /// How many movies and shows the index holds.
     summaries: i64,
@@ -651,8 +658,9 @@ async fn seen(conn: &mut sqlx::SqliteConnection, user_id: i64, words: &[String])
 /// The summaries [`whole_summaries`] didn't find (`whole`) with the last
 /// word of the search completed (see [`completions`]), and the others whole:
 /// those with the words side by side ("lighthouse keep" in "a lighthouse
-/// keeper"), or the one word, or, when nothing closer is found, apart; the
-/// best [`BEGUN`] of them. None when the last word isn't half typed.
+/// keeper"), or the one word, or, when nothing closer is found, apart,
+/// ranked: [`items_kept`] shows the best [`BEGUN`] of those its search
+/// keeps. None when the last word isn't half typed.
 async fn begun_summaries(
     conn: &mut sqlx::SqliteConnection,
     search: &SummarySearch<'_>,
@@ -661,7 +669,7 @@ async fn begun_summaries(
 ) -> sqlx::Result<Vec<(i64, Fit)>> {
     let words = search.words;
     let Some((last, before)) = words.split_last() else { return Ok(Vec::new()) };
-    if !may_be_begun(last, words) || typed_in_none(conn, before, &search.terms).await? {
+    if !search.may_begin || !may_be_begun(last, words) || typed_in_none(conn, before, &search.terms).await? {
         return Ok(Vec::new());
     }
     let likeliest = completions(last, &words_beginning(conn, last).await?, search.summaries);
@@ -696,8 +704,8 @@ async fn begun_summaries(
     if !titles.rows.is_empty() || close(whole) || close(&ranked) {
         ranked.retain(|r| r.1 == Fit::Close);
     }
-    ranked.truncate(BEGUN);
-    Ok(ranked.into_iter().map(|(id, fit)| (id, if fit == Fit::Close { Fit::Begun } else { fit })).collect())
+    let begun = |fit| if fit == Fit::Close { Fit::Begun } else { Fit::BegunApart };
+    Ok(ranked.into_iter().map(|(id, fit)| (id, begun(fit))).collect())
 }
 
 /// The movies and shows `search.user_id` may see whose summaries' index
@@ -941,6 +949,8 @@ enum Fit {
     Close,
     /// As close, with the last word half typed (see [`completions`]).
     Begun,
+    /// As scattered, with the last word half typed.
+    BegunApart,
     /// The words apart ("time" here, "travel" there).
     Scattered,
 }
