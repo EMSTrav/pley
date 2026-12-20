@@ -1558,7 +1558,10 @@ async fn pull(tuner: Arc<Tuner>, http: reqwest::Client) {
     }
     let gave_nothing = tuner.state.lock().bytes_in == 0;
     // Nothing ever came for it, and not for want of a connection: offline.
-    if gave_nothing && !refused && !tuner.stop.is_cancelled() {
+    // Not a tuner's channel: an antenna's signal comes and goes, and with
+    // nothing trying its channels again (a try would take a tuner), it would
+    // stay hidden for good.
+    if gave_nothing && !refused && !tuner.device && !tuner.stop.is_cancelled() {
         let _ = tuner.played.send(Played { channel_id: tuner.channel_id, played: false });
     }
     tuner.state.lock().ended = true;

@@ -532,6 +532,11 @@ pub struct LiveTv {
     pictures_pruned: Mutex<Option<Instant>>,
     /// Guides are downloaded here before they are read.
     downloads: PathBuf,
+    /// SiliconDust's guide for each HDHomeRun, as last read from SiliconDust
+    /// (`<source id>.xml`), read again until it falls due.
+    kept_guides: PathBuf,
+    /// Where SiliconDust's guide is ([`crate::config::Config::silicondust`]).
+    silicondust: Option<String>,
     /// Sources being read now, and when each was last tried.
     refreshing: Mutex<HashSet<i64>>,
     /// Sources read once more when their read ends, their channels too when
@@ -716,6 +721,7 @@ impl LiveTv {
         events: EventBus,
         transcoder: Arc<Transcoder>,
         cache_dir: PathBuf,
+        silicondust: Option<String>,
     ) -> anyhow::Result<Arc<Self>> {
         let stored: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
             .bind(SETTINGS_KEY)
@@ -736,6 +742,7 @@ impl LiveTv {
         let tuners = Tuners::new(transcoder, events.clone(), http.clone(), device_http.clone(), played_tx);
         let pictures = cache_dir.join("live").join("pictures");
         let downloads = cache_dir.join("live").join("downloads");
+        let kept_guides = cache_dir.join("live").join("silicondust");
         let _ = std::fs::remove_dir_all(&downloads);
         let live = Arc::new(Self {
             db,
@@ -748,6 +755,8 @@ impl LiveTv {
             failed_pictures: Mutex::default(),
             pictures_pruned: Mutex::default(),
             downloads,
+            kept_guides,
+            silicondust,
             refreshing: Mutex::default(),
             again: Mutex::default(),
             tried: Mutex::default(),
@@ -1258,6 +1267,7 @@ impl LiveTv {
 
     pub async fn delete_source(&self, id: i64) -> Result<(), AppError> {
         self.tuners.stop_source(id).await;
+        let _ = tokio::fs::remove_file(self.kept_guides.join(format!("{id}.xml"))).await;
         let done = sqlx::query("DELETE FROM live_sources WHERE id = ?")
             .bind(id)
             .execute(&self.db.write)
@@ -1501,7 +1511,7 @@ impl LiveTv {
                 let found = self.discover(&base).await?;
                 let address = hdhomerun::lineup_address(&found, &base);
                 let lineup = self.device_json(&address, hdhomerun::MAX_LINEUP_BYTES).await?;
-                let entries = hdhomerun::lineup(&lineup, &base);
+                let entries = hdhomerun::lineup(&lineup, &base, found.own_host.as_deref());
                 if entries.is_empty() {
                     bail!("the HDHomeRun has no channels it can play: scan for channels in its own app first");
                 }
@@ -1514,7 +1524,7 @@ impl LiveTv {
     async fn discover(&self, base: &url::Url) -> anyhow::Result<hdhomerun::Discovered> {
         let url = base.join("discover.json").context("the HDHomeRun's address isn't one")?;
         let json = self.device_json(&url, hdhomerun::MAX_DISCOVER_BYTES).await?;
-        hdhomerun::discovered(&json, base).map_err(|e| anyhow::anyhow!(e))
+        hdhomerun::discovered(&json).map_err(|e| anyhow::anyhow!(e))
     }
 
     /// JSON from an HDHomeRun, read where it is (no redirects) and no
@@ -1627,21 +1637,11 @@ impl LiveTv {
                 .await?;
             return Ok(None);
         }
-        // SiliconDust's guide is read when it falls due, a random time a day
-        // after the last read, and when an administrator asks no more than
-        // once an hour: SiliconDust asks apps not to read it more.
-        if source.silicondust_guide() {
-            let due = source.guide_next.is_none_or(|t| now() >= t);
-            let lately = source.guide_at.is_some_and(|t| now() - t < 3600);
-            if (scheduled && !due) || (!scheduled && lately) {
-                return Ok(None);
-            }
-        }
         let device = source.kind() == SourceKind::Hdhomerun;
         // The source's guide first: channels are listed once it's here. One
         // that can't be read still leaves its channels' own guides to read.
         let downloaded = match &main {
-            Some(_) if source.silicondust_guide() => Some(self.download_silicondust_guide(&source).await),
+            Some(_) if source.silicondust_guide() => Some(self.silicondust_guide(&source, scheduled).await),
             Some(url) => Some(self.download_guide(url, &source, "").await),
             None => None,
         };
@@ -1694,11 +1694,17 @@ impl LiveTv {
                         }
                         // Made whether or not a guide channel is set, so that
                         // clearing it falls back to this at once.
-                        // A tuner's channel is also found by its number
-                        // (`5.1`), which guides name tuners' channels by.
-                        let matched = index
-                            .matching(&c.guide_id, c.display_name())
-                            .or_else(|| if device { index.matching("", &c.guide_id) } else { None });
+                        // A tuner's channel is found by its number (`5.1`) first,
+                        // which guides name tuners' channels by, as written:
+                        // `2.11` isn't `21.1`. A name that is only its number
+                        // isn't compared as a name.
+                        let matched = if device {
+                            let name = c.display_name();
+                            let name = if name == c.guide_id { "" } else { name };
+                            index.by_number(&c.guide_id).or_else(|| index.matching(&c.guide_id, name))
+                        } else {
+                            index.matching(&c.guide_id, c.display_name())
+                        };
                         if let Some(id) = matched {
                             matches.insert(c.id, id.to_owned());
                             wanted.insert(id.to_owned());
@@ -1854,14 +1860,18 @@ impl LiveTv {
         if main_failed.is_some() {
             bail!("{}", guide_error(&errors).unwrap_or_default());
         }
-        let next = source.silicondust_guide().then(|| now() + hdhomerun::next_guide_in());
-        sqlx::query("UPDATE live_sources SET guide_at = ?, guide_error = ?, guide_next = ? WHERE id = ?")
-            .bind(now())
-            .bind(guide_error(&errors))
-            .bind(next)
-            .bind(id)
-            .execute(&self.db.write)
-            .await?;
+        // When SiliconDust is asked next was set as it was asked
+        // ([`Self::silicondust_guide`]); another guide has no such time.
+        sqlx::query(
+            "UPDATE live_sources SET guide_at = ?, guide_error = ?, guide_next = CASE WHEN ? THEN guide_next END \
+             WHERE id = ?",
+        )
+        .bind(now())
+        .bind(guide_error(&errors))
+        .bind(source.silicondust_guide())
+        .bind(id)
+        .execute(&self.db.write)
+        .await?;
         Ok(Some(count))
     }
 
@@ -1968,13 +1978,55 @@ impl LiveTv {
         Ok(bytes)
     }
 
-    /// SiliconDust's guide for an HDHomeRun, read with the key the device
-    /// gives now (it changes daily), which no error or log carries.
-    async fn download_silicondust_guide(&self, source: &SourceRow) -> anyhow::Result<PathBuf> {
-        let base = hdhomerun::base(&source.url).context("the HDHomeRun's address isn't one")?;
-        let found = self.discover(&base).await?;
-        let auth = found.auth.context("the HDHomeRun gave no key to read SiliconDust's guide with")?;
-        self.download_guide(&hdhomerun::guide_url(&auth), source, &auth).await
+    /// SiliconDust's guide for an HDHomeRun, in a file to read. SiliconDust
+    /// asks apps to read it once a day, at a time of their own: it is asked
+    /// when it falls due (`guide_next`, a random 20 to 28 hours after the
+    /// last time), or when an administrator asks (`scheduled` false) and it
+    /// wasn't asked in the last hour. Otherwise the copy kept from the last
+    /// time is read again, so that channels set since find their programs.
+    /// It is read with the key the device gives just then (the key changes
+    /// daily), which no error or log carries.
+    async fn silicondust_guide(&self, source: &SourceRow, scheduled: bool) -> anyhow::Result<PathBuf> {
+        let kept = self.kept_guides.join(format!("{}.xml", source.id));
+        let kept_age =
+            tokio::fs::metadata(&kept).await.ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok());
+        let ask = if scheduled {
+            source.guide_next.is_none_or(|t| now() >= t)
+        } else {
+            kept_age.is_none_or(|age| age >= Duration::from_secs(3600))
+        };
+        if !ask {
+            tokio::fs::create_dir_all(&self.downloads).await?;
+            let path = self.downloads.join(format!("{}.xml", uuid::Uuid::new_v4().simple()));
+            if tokio::fs::copy(&kept, &path).await.is_ok() {
+                return Ok(path);
+            }
+            // None kept (the cache was emptied): asked again.
+        }
+        let asked: anyhow::Result<PathBuf> = async {
+            let base = hdhomerun::base(&source.url).context("the HDHomeRun's address isn't one")?;
+            let found = self.discover(&base).await?;
+            let auth = found.auth.context("the HDHomeRun gave no key to read SiliconDust's guide with")?;
+            let guide = self.silicondust.as_deref().context("SiliconDust's guide isn't read here")?;
+            let url = hdhomerun::guide_url(guide, &auth).context("SiliconDust's guide address isn't one")?;
+            self.download_guide(&url, source, &auth).await
+        }
+        .await;
+        // Asked again a day on, or in an hour after it failed, whatever the
+        // guide turns out to hold.
+        let next = now() + if asked.is_ok() { hdhomerun::next_guide_in() } else { 3600 };
+        sqlx::query("UPDATE live_sources SET guide_next = ? WHERE id = ?")
+            .bind(next)
+            .bind(source.id)
+            .execute(&self.db.write)
+            .await?;
+        if let Ok(path) = &asked {
+            let _ = tokio::fs::create_dir_all(&self.kept_guides).await;
+            if let Err(err) = tokio::fs::copy(path, &kept).await {
+                tracing::warn!(source = source.id, "keeping SiliconDust's guide failed: {err}");
+            }
+        }
+        asked
     }
 
     /// The guide at `url` (or a file on this computer) in a file to read;
@@ -2918,8 +2970,6 @@ fn split_region(name: &str) -> Option<(&str, &str)> {
     (!region.is_empty() && region.chars().count() <= 16 && !rest.is_empty()).then_some((region, rest))
 }
 
-/// A short id for a new source: six hex digits, like those given to the
-/// sources there were before ids.
 /// A source's address as it is kept: an Xtream server's base, an
 /// HDHomeRun's `http://host/`, a playlist's as typed.
 fn source_url(input: &SourceInput) -> String {
@@ -2930,6 +2980,8 @@ fn source_url(input: &SourceInput) -> String {
     }
 }
 
+/// A short id for a new source: six hex digits, like those given to the
+/// sources there were before ids.
 fn new_source_uid() -> String {
     uuid::Uuid::new_v4().simple().to_string()[..6].to_owned()
 }
@@ -3034,6 +3086,16 @@ impl<'a> GuideIndex<'a> {
             index.loose.remove(&loose);
         }
         index
+    }
+
+    /// The guide's channel with programs that a tuner's channel `number`
+    /// (`5.1`) is named by, written as it is, when the guide has none under
+    /// `number` as an id.
+    fn by_number(&self, number: &str) -> Option<&'a str> {
+        if self.scheduled.contains(number) {
+            return None;
+        }
+        self.as_written.get(&number.trim().to_lowercase()).copied().filter(|found| *found != number)
     }
 
     /// The guide's channel for one whose source gives it `id` and `name`,
@@ -3618,6 +3680,24 @@ mod tests {
         // Alone in its group, or not in it.
         assert_eq!(beside_in(&[7], 7, true), None);
         assert_eq!(beside_in(&ids, 5, true), None);
+    }
+
+    /// A tuner's channel is found by its number as written: `2.11` isn't
+    /// `21.1`, which only a name compared loosely would take it for.
+    #[test]
+    fn a_tuners_channel_is_found_by_its_number_as_written() {
+        let channel = |id: &str, names: &[&str]| xmltv::GuideChannel {
+            id: id.into(),
+            names: names.iter().map(|n| (*n).into()).collect(),
+            icon: None,
+        };
+        let channels = [channel("us.wtst", &["5.1 WTST", "5.1", "WTST"]), channel("us.k21", &["21.1", "KTWO"])];
+        let scheduled = channels.iter().map(|c| c.id.clone()).collect();
+        let index = GuideIndex::new(&channels, &scheduled);
+        assert_eq!(index.by_number("5.1"), Some("us.wtst"));
+        assert_eq!(index.by_number("2.11"), None);
+        assert_eq!(index.by_number("21.1"), Some("us.k21"));
+        assert_eq!(index.by_number("us.wtst"), None, "an id the guide has needs no match");
     }
 
     #[test]

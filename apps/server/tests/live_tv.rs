@@ -2028,10 +2028,15 @@ async fn a_smaller_picture_that_fails_holds_back_only_its_player() {
 struct Device {
     asked: std::sync::Mutex<Vec<String>>,
     busy: AtomicBool,
+    /// Its tuner fails to tune (`806`), as with no signal.
+    broken: AtomicBool,
     /// Requests that reached the host `moved` sends them to.
     elsewhere: AtomicUsize,
     /// A host that sends every request elsewhere, as no tuner does.
     moved: std::sync::OnceLock<String>,
+    /// Guides asked of the stand-in SiliconDust (`/api/xmltv`), with the
+    /// device's key.
+    silicondust: AtomicUsize,
 }
 
 /// A stand-in HDHomeRun with two tuners, as SiliconDust documents it:
@@ -2067,39 +2072,68 @@ async fn hdhomerun() -> (String, Arc<Device>) {
         {"GuideNumber": "7.1", "GuideName": "KFAK", "URL": format!("{base}/auto/v7.1"), "Tags": "favorite"},
         {"GuideNumber": "9.1", "GuideName": "LOCKED", "URL": format!("{base}/auto/v9.1"), "DRM": 1},
         {"GuideNumber": "11.1", "GuideName": "AWAY", "URL": "http://169.254.169.254/auto/v11.1"},
+        {"GuideNumber": "2.11", "URL": format!("{base}/auto/v2.11")},
     ]);
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
-    // Guides name a tuner's channels by their number.
+    // Guides name a tuner's channels by their number: 21.1 isn't 2.11.
     let guide = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <tv><channel id="w.test"><display-name>5.1</display-name></channel>
-  <programme channel="w.test" start="{} +0000" stop="{} +0000"><title>Local News</title></programme></tv>"#,
+  <channel id="k.test"><display-name>KFAK Morning</display-name></channel>
+  <channel id="x.test"><display-name>21.1</display-name></channel>
+  <programme channel="w.test" start="{0} +0000" stop="{1} +0000"><title>Local News</title></programme>
+  <programme channel="k.test" start="{0} +0000" stop="{1} +0000"><title>Morning Show</title></programme>
+  <programme channel="x.test" start="{0} +0000" stop="{1} +0000"><title>Elsewhere</title></programme></tv>"#,
         chrono_like(now - 300),
         chrono_like(now + 3000)
     );
-    let app = Router::new()
-        .route("/discover.json", get(move || async move { axum::Json(discover) }))
-        .route("/lineup.json", get(move || async move { axum::Json(lineup) }))
-        .route("/guide.xml", get(move || async move { ([(header::CONTENT_TYPE, "application/xml")], guide) }))
-        .route(
-            "/auto/{channel}",
-            get(|State(device): State<Arc<Device>>, Path(channel): Path<String>| async move {
-                device.asked.lock().unwrap().push(channel);
-                if device.busy.load(Ordering::SeqCst) {
-                    return (StatusCode::SERVICE_UNAVAILABLE, [("x-hdhomerun-error", "805 All Tuners In Use")])
-                        .into_response();
-                }
-                let packets = futures::stream::repeat_with(|| {
-                    Ok::<_, std::io::Error>(bytes::Bytes::from(vec![0x47u8; 188 * 10]))
-                })
-                .then(|chunk| async {
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                    chunk
-                });
-                ([(header::CONTENT_TYPE, "video/mp2t")], Body::from_stream(packets)).into_response()
-            }),
-        )
-        .with_state(device.clone());
+    let silicondust_guide = guide.clone();
+    let app =
+        Router::new()
+            .route("/discover.json", get(move || async move { axum::Json(discover) }))
+            .route("/lineup.json", get(move || async move { axum::Json(lineup) }))
+            .route("/guide.xml", get(move || async move { ([(header::CONTENT_TYPE, "application/xml")], guide) }))
+            .route(
+                "/api/xmltv",
+                get(
+                    move |State(device): State<Arc<Device>>,
+                          axum::extract::Query(query): axum::extract::Query<
+                        std::collections::HashMap<String, String>,
+                    >| {
+                        let guide = silicondust_guide.clone();
+                        async move {
+                            if query.get("DeviceAuth").map(String::as_str) != Some("device-auth-not-to-show") {
+                                return StatusCode::FORBIDDEN.into_response();
+                            }
+                            device.silicondust.fetch_add(1, Ordering::SeqCst);
+                            ([(header::CONTENT_TYPE, "application/xml")], guide).into_response()
+                        }
+                    },
+                ),
+            )
+            .route(
+                "/auto/{channel}",
+                get(|State(device): State<Arc<Device>>, Path(channel): Path<String>| async move {
+                    device.asked.lock().unwrap().push(channel);
+                    if device.broken.load(Ordering::SeqCst) {
+                        return (StatusCode::SERVICE_UNAVAILABLE, [("x-hdhomerun-error", "806 Tune Failed")])
+                            .into_response();
+                    }
+                    if device.busy.load(Ordering::SeqCst) {
+                        return (StatusCode::SERVICE_UNAVAILABLE, [("x-hdhomerun-error", "805 All Tuners In Use")])
+                            .into_response();
+                    }
+                    let packets = futures::stream::repeat_with(|| {
+                        Ok::<_, std::io::Error>(bytes::Bytes::from(vec![0x47u8; 188 * 10]))
+                    })
+                    .then(|chunk| async {
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                        chunk
+                    });
+                    ([(header::CONTENT_TYPE, "video/mp2t")], Body::from_stream(packets)).into_response()
+                }),
+            )
+            .with_state(device.clone());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     (base, device)
 }
@@ -2116,7 +2150,7 @@ async fn an_hdhomerun_tuner_is_a_source() {
     let host = base.trim_start_matches("http://");
     let test = app.post("/api/live/sources/test", &admin, json!({"name": "T", "kind": "hdhomerun", "url": host})).await;
     assert_eq!(test.status, StatusCode::OK, "{:?}", test.body);
-    assert_eq!(test.body["channels"], 2);
+    assert_eq!(test.body["channels"], 3);
     assert_eq!(
         test.body["device"],
         json!({"id": "1234ABCD", "name": "HDHomeRun Test", "model": "HDTC-2US", "tuners": 2})
@@ -2158,9 +2192,11 @@ async fn an_hdhomerun_tuner_is_a_source() {
         .iter()
         .map(|c| (c["number"].as_str().unwrap(), c["name"].as_str().unwrap()))
         .collect();
-    assert_eq!(listed, [("5.1", "WTST"), ("7.1", "KFAK")]);
-    let (five, seven) = (channels[0]["id"].as_i64().unwrap(), channels[1]["id"].as_i64().unwrap());
+    assert_eq!(listed, [("2.11", "2.11"), ("5.1", "WTST"), ("7.1", "KFAK")]);
+    let (two, five, seven) =
+        (channels[0]["id"].as_i64().unwrap(), channels[1]["id"].as_i64().unwrap(), channels[2]["id"].as_i64().unwrap());
     assert_eq!(on_now(&app, &admin, five).await["title"], "Local News");
+    assert_eq!(app.get(&format!("/api/live/channels/{two}"), &admin).await.body["now"], Value::Null, "2.11 isn't 21.1");
 
     let (status, body) = open_stream(&app, &admin, five, "tv").await;
     assert_eq!(status, StatusCode::OK);
@@ -2178,5 +2214,70 @@ async fn an_hdhomerun_tuner_is_a_source() {
     assert!(error.as_str().is_some_and(|e| e.contains("every tuner of the HDHomeRun is in use")), "{tuners:?}");
     let lineup = app.get("/api/live/lineup", &admin).await.body;
     assert!(lineup.as_array().unwrap().iter().all(|c| c["offline"] != true), "{lineup:?}");
+    // A channel that doesn't tune (no signal now) is tried again, and isn't
+    // taken for offline: nothing would try it again.
+    device.busy.store(false, Ordering::SeqCst);
+    device.broken.store(true, Ordering::SeqCst);
+    let (_, _failing) = open_stream(&app, &admin, two, "radio").await;
+    for _ in 0..200 {
+        if device.asked.lock().unwrap().iter().filter(|c| c.as_str() == "v2.11").count() >= 5 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(device.asked.lock().unwrap().iter().filter(|c| c.as_str() == "v2.11").count(), 5);
+    let lineup = app.get("/api/live/lineup", &admin).await.body;
+    assert!(lineup.as_array().unwrap().iter().all(|c| c["offline"] != true), "{lineup:?}");
     assert!(!app.get("/api/live/sources", &admin).await.body.to_string().contains("device-auth-not-to-show"));
+}
+
+/// An HDHomeRun's guide comes from SiliconDust, asked with the device's key
+/// once until it falls due again: a refresh or a channel set by hand reads
+/// the copy kept. Typed by name, the device's channels (listed by IP
+/// address) are kept and played at the name typed.
+#[tokio::test]
+async fn an_hdhomeruns_guide_comes_from_silicondust_once_a_day() {
+    let (base, device) = hdhomerun().await;
+    let guide = format!("{base}/api/xmltv");
+    let app = TestApp::with_config(|c| c.silicondust = Some(guide)).await;
+    let admin = app.setup_admin().await;
+    let port = base.rsplit(':').next().unwrap();
+    let added = app
+        .post(
+            "/api/live/sources",
+            &admin,
+            json!({"name": "Tuner", "kind": "hdhomerun", "url": format!("localhost:{port}")}),
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
+    let id = added.body["id"].as_i64().unwrap();
+    let source = wait_until_read(&app, &admin).await;
+    assert_eq!(source["guide_error"], Value::Null, "{source:?}");
+    assert_eq!(device.silicondust.load(Ordering::SeqCst), 1);
+    let channels = app.get("/api/live/channels", &admin).await.body;
+    let lineup = app.get("/api/live/lineup", &admin).await.body;
+    assert_eq!(channels.as_array().unwrap().len(), 3, "{lineup:?}");
+    let five = channels[1]["id"].as_i64().unwrap();
+    let seven = channels[2]["id"].as_i64().unwrap();
+    assert_eq!(on_now(&app, &admin, five).await["title"], "Local News");
+    let (status, body) = open_stream(&app, &admin, five, "tv").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(first_bytes(body).await.0[0], 0x47);
+
+    // An administrator's refresh within the hour reads the copy kept.
+    assert_eq!(
+        app.post(&format!("/api/live/sources/{id}/refresh"), &admin, json!({})).await.status,
+        StatusCode::ACCEPTED
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    wait_until_read(&app, &admin).await;
+    assert_eq!(device.silicondust.load(Ordering::SeqCst), 1, "SiliconDust isn't asked again within the hour");
+    // So does a channel given a guide channel by hand.
+    let set = app.patch("/api/live/lineup", &admin, json!({"ids": [seven], "guide_id": "k.test"})).await;
+    assert_eq!(set.status, StatusCode::NO_CONTENT);
+    assert_eq!(on_now(&app, &admin, seven).await["title"], "Morning Show");
+    assert_eq!(device.silicondust.load(Ordering::SeqCst), 1);
+    let sources = app.get("/api/live/sources", &admin).await.body.to_string();
+    assert!(!sources.contains("device-auth-not-to-show"));
 }

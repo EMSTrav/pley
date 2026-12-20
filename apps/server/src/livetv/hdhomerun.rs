@@ -49,8 +49,11 @@ pub struct Device {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Discovered {
     pub device: Device,
-    /// Where its lineup is, when it's on the device itself.
-    pub lineup_url: Option<url::Url>,
+    /// The path its `LineupURL` names, read at the address typed.
+    pub lineup_path: Option<String>,
+    /// The host it names itself by (`BaseURL`), which its lineup's
+    /// addresses use: its IP address where it was typed by name.
+    pub own_host: Option<String>,
     pub auth: Option<String>,
 }
 
@@ -76,45 +79,52 @@ pub fn base(typed: &str) -> Option<url::Url> {
     Some(url)
 }
 
-/// Whether `url` is on the device at `base`: lineups name streams on the
-/// device itself (port 5004), and nothing elsewhere is followed.
-pub fn on_device(url: &url::Url, base: &url::Url) -> bool {
-    url.scheme() == "http" && url.host() == base.host() && url.username().is_empty() && url.password().is_none()
+/// A stream address from the lineup of the device at `base`, as Pley reads
+/// it: on the device itself (named by the address typed, or by its own
+/// name for itself, `own_host`), then always at the address typed, so that
+/// nothing elsewhere is asked for; `None` for any other address. Devices
+/// name their streams by IP address and port 5004, whatever they were
+/// reached by.
+pub fn on_device(url: &url::Url, base: &url::Url, own_host: Option<&str>) -> Option<url::Url> {
+    if url.scheme() != "http" || !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    let host = url.host_str()?;
+    if Some(host) != base.host_str() && Some(host) != own_host {
+        return None;
+    }
+    let mut url = url.clone();
+    url.set_host(base.host_str()).ok()?;
+    Some(url)
 }
 
 /// Reads `discover.json`.
-pub fn discovered(json: &Value, base: &url::Url) -> Result<Discovered, String> {
+pub fn discovered(json: &Value) -> Result<Discovered, String> {
     let text = |key: &str| json[key].as_str().map(|s| bounded(s, MAX_TEXT)).filter(|s| !s.is_empty());
     let id = text("DeviceID").ok_or_else(|| "the address doesn't answer as an HDHomeRun does".to_owned())?;
     let tuners = json["TunerCount"].as_i64().filter(|n| (1..=MAX_TUNERS).contains(n)).unwrap_or(1);
     let model = text("ModelNumber").unwrap_or_default();
     let name = text("FriendlyName").unwrap_or_else(|| model.clone());
-    let lineup_url = json["LineupURL"]
-        .as_str()
-        .and_then(|u| url::Url::parse(u).ok())
-        .filter(|u| on_device(u, base) || same_device_name(u, base));
+    let parsed = |key: &str| json[key].as_str().and_then(|u| url::Url::parse(u).ok()).filter(|u| u.scheme() == "http");
+    // Only its path is taken: the lineup is read at the address typed.
+    let lineup_path = parsed("LineupURL").map(|u| u.path().to_owned()).filter(|p| p.len() <= MAX_TEXT);
+    let own_host = parsed("BaseURL").and_then(|u| u.host_str().map(str::to_owned)).filter(|h| h.len() <= MAX_TEXT);
     let auth = json["DeviceAuth"].as_str().filter(|a| !a.is_empty() && a.len() <= MAX_AUTH).map(str::to_owned);
-    Ok(Discovered { device: Device { id, name, model, tuners }, lineup_url, auth })
-}
-
-/// A lineup named by the device's own `.local` name (`hdhr-10afffff.local`)
-/// where it was reached by its address: followed only at the address typed.
-fn same_device_name(url: &url::Url, base: &url::Url) -> bool {
-    url.scheme() == "http" && url.host_str().is_some_and(|h| h.ends_with(".local")) && base.host().is_some()
+    Ok(Discovered { device: Device { id, name, model, tuners }, lineup_path, own_host, auth })
 }
 
 /// Where the lineup is read: the device's own `LineupURL`, at the address
 /// typed, else `lineup.json` there.
 pub fn lineup_address(found: &Discovered, base: &url::Url) -> url::Url {
-    let path = found.lineup_url.as_ref().map(|u| u.path().to_owned()).unwrap_or_else(|| "/lineup.json".to_owned());
+    let path = found.lineup_path.clone().unwrap_or_else(|| "/lineup.json".to_owned());
     let mut url = base.clone();
     url.set_path(&path);
     url
 }
 
 /// Reads `lineup.json` into channels, leaving out those it can't play
-/// (copy-protected) and any whose stream isn't on the device.
-pub fn lineup(json: &Value, base: &url::Url) -> Vec<m3u::Entry> {
+/// (copy-protected) and any whose stream isn't on the device ([`on_device`]).
+pub fn lineup(json: &Value, base: &url::Url, own_host: Option<&str>) -> Vec<m3u::Entry> {
     let mut entries = Vec::new();
     for channel in json.as_array().into_iter().flatten() {
         if entries.len() >= MAX_CHANNELS {
@@ -130,7 +140,8 @@ pub fn lineup(json: &Value, base: &url::Url) -> Vec<m3u::Entry> {
         else {
             continue;
         };
-        let Some(url) = channel["URL"].as_str().and_then(|u| url::Url::parse(u).ok()).filter(|u| on_device(u, base))
+        let Some(url) =
+            channel["URL"].as_str().and_then(|u| url::Url::parse(u).ok()).and_then(|u| on_device(&u, base, own_host))
         else {
             continue;
         };
@@ -153,11 +164,12 @@ pub fn lineup(json: &Value, base: &url::Url) -> Vec<m3u::Entry> {
     entries
 }
 
-/// SiliconDust's guide for a device whose key is `auth`.
-pub fn guide_url(auth: &str) -> String {
-    let mut url = url::Url::parse(GUIDE).unwrap_or_else(|_| unreachable!("GUIDE is a URL"));
+/// SiliconDust's guide at `guide` ([`GUIDE`]) for a device whose key is
+/// `auth`.
+pub fn guide_url(guide: &str, auth: &str) -> Option<String> {
+    let mut url = url::Url::parse(guide).ok()?;
     url.query_pairs_mut().append_pair("DeviceAuth", auth);
-    url.into()
+    Some(url.into())
 }
 
 /// Seconds until SiliconDust's guide is read again after a read: a time
@@ -216,13 +228,10 @@ mod tests {
 
     #[test]
     fn discover_says_what_the_device_is() {
-        let found = discovered(
-            &json!({
-                "FriendlyName": "HDHomeRun FLEX 4K", "ModelNumber": "HDFX-4K", "DeviceID": "10AFFFFF",
-                "DeviceAuth": "abc", "LineupURL": "http://192.168.1.20/lineup.json", "TunerCount": 4
-            }),
-            &device(),
-        )
+        let found = discovered(&json!({
+            "FriendlyName": "HDHomeRun FLEX 4K", "ModelNumber": "HDFX-4K", "DeviceID": "10AFFFFF",
+            "DeviceAuth": "abc", "LineupURL": "http://192.168.1.20/lineup.json", "TunerCount": 4
+        }))
         .unwrap();
         assert_eq!(
             found.device,
@@ -230,22 +239,43 @@ mod tests {
         );
         assert_eq!(found.auth.as_deref(), Some("abc"));
         assert_eq!(lineup_address(&found, &device()).as_str(), "http://192.168.1.20/lineup.json");
-        assert!(discovered(&json!({"hello": "world"}), &device()).is_err());
+        assert!(discovered(&json!({"hello": "world"})).is_err());
     }
 
     #[test]
     fn a_lineup_elsewhere_is_read_on_the_device() {
-        let found = discovered(&json!({"DeviceID": "1", "LineupURL": "http://169.254.169.254/lineup.json"}), &device())
-            .unwrap();
+        let found = discovered(&json!({"DeviceID": "1", "LineupURL": "http://169.254.169.254/lineup.json"})).unwrap();
         assert_eq!(lineup_address(&found, &device()).as_str(), "http://192.168.1.20/lineup.json");
-        let named =
-            discovered(&json!({"DeviceID": "1", "LineupURL": "http://hdhr-1.local/lineup.json"}), &device()).unwrap();
+        let named = discovered(&json!({"DeviceID": "1", "LineupURL": "http://hdhr-1.local/lineup.json"})).unwrap();
         assert_eq!(lineup_address(&named, &device()).as_str(), "http://192.168.1.20/lineup.json");
+        let moved =
+            discovered(&json!({"DeviceID": "1", "LineupURL": "http://hdhr-1.local/v2/lineup.json?x=1"})).unwrap();
+        assert_eq!(lineup_address(&moved, &device()).as_str(), "http://192.168.1.20/v2/lineup.json");
+    }
+
+    /// Typed by name, a device still lists its streams by IP address: they
+    /// are read at the name typed.
+    #[test]
+    fn a_device_typed_by_name_keeps_its_channels() {
+        let base = base("hdhomerun.local").unwrap();
+        let found = discovered(&json!({"DeviceID": "1", "BaseURL": "http://192.168.1.20:80"})).unwrap();
+        assert_eq!(found.own_host.as_deref(), Some("192.168.1.20"));
+        let entries = lineup(
+            &json!([
+                {"GuideNumber": "5.1", "URL": "http://192.168.1.20:5004/auto/v5.1"},
+                {"GuideNumber": "6.1", "URL": "http://hdhomerun.local:5004/auto/v6.1"},
+                {"GuideNumber": "7.1", "URL": "http://192.168.1.21:5004/auto/v7.1"}
+            ]),
+            &base,
+            found.own_host.as_deref(),
+        );
+        let urls: Vec<&str> = entries.iter().map(|e| e.url.as_str()).collect();
+        assert_eq!(urls, ["http://hdhomerun.local:5004/auto/v5.1", "http://hdhomerun.local:5004/auto/v6.1"]);
     }
 
     #[test]
     fn tuners_are_bounded() {
-        let count = |n: Value| discovered(&json!({"DeviceID": "1", "TunerCount": n}), &device()).unwrap().device.tuners;
+        let count = |n: Value| discovered(&json!({"DeviceID": "1", "TunerCount": n})).unwrap().device.tuners;
         assert_eq!(count(json!(2)), 2);
         assert_eq!(count(json!(0)), 1);
         assert_eq!(count(json!(10_000)), 1);
@@ -265,6 +295,7 @@ mod tests {
                 {"GuideNumber": "12.1", "URL": "http://192.168.1.20:5004/auto/v12.1"}
             ]),
             &device(),
+            None,
         );
         let got: Vec<(&str, &str, &str)> =
             entries.iter().map(|e| (e.key.as_str(), e.name.as_str(), e.url.as_str())).collect();
@@ -281,7 +312,10 @@ mod tests {
 
     #[test]
     fn the_guide_is_read_with_the_devices_key() {
-        assert_eq!(guide_url("a b&c"), "https://api.hdhomerun.com/api/xmltv?DeviceAuth=a+b%26c");
+        assert_eq!(
+            guide_url(GUIDE, "a b&c").as_deref(),
+            Some("https://api.hdhomerun.com/api/xmltv?DeviceAuth=a+b%26c")
+        );
         for _ in 0..100 {
             assert!((20 * 3600..28 * 3600).contains(&next_guide_in()));
         }

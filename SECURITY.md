@@ -609,8 +609,9 @@ can write one ([CONFIGURATION.md](docs/CONFIGURATION.md#strm-files)).
   Pley elsewhere. With no guide of its own, its guide comes from
   SiliconDust (`api.hdhomerun.com`) over HTTPS, read with the key the
   device gives at that moment, which is never stored, logged or shown,
-  no more than once a day at a random time, and at most hourly when an
-  administrator asks.
+  no more than once a day at a random time, at most hourly when an
+  administrator asks, and an hour after a read that failed. Between reads,
+  the copy last read is read again.
 - A profile picture is decoded only up to 4096 pixels.
 - What the metadata services answer is read up to a limit, whatever its
   headers say, and refused past it: 32 MiB from TMDB, 16 MiB from TheTVDB,
