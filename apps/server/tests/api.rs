@@ -1852,3 +1852,79 @@ async fn show_extras_stay_out_of_seasons() {
     let children = app.get(&format!("/api/items/{show}/children"), &admin).await;
     assert_eq!(titles(&children.body["items"]), vec!["Season 1"]);
 }
+
+/// What a word half typed is completed to, at the edges: what the profile
+/// may see, a word in no summary as typed, a plural typed whole, a year that
+/// may be a word.
+#[tokio::test]
+async fn a_word_half_typed_is_completed_to_what_the_profile_may_find() {
+    let app = TestApp::new().await;
+    let token = app.setup_admin().await;
+    app.media_file("movies/Seed (2000)/Seed (2000).mkv", 1024);
+    let movies = app.library(&token, "Movies", "movies", "movies").await;
+    let mut rows: Vec<(String, String, i64, Option<i64>)> = Vec::new();
+    for word in ["martinez", "martini", "martha", "marty", "martyr", "martino", "martinique", "martell"] {
+        for i in 0..2 {
+            rows.push((format!("Adult {word} {i}"), format!("{word} returns."), 2000, Some(17)));
+        }
+    }
+    rows.push(("Red Planet".into(), "A martian lands.".into(), 2000, Some(7)));
+    rows.push(("Derby".into(), "Inter fans watch the galaxy.".into(), 2000, None));
+    rows.push(("Family".into(), "The Rivers family moves.".into(), 2000, None));
+    for i in 0..20 {
+        rows.push((format!("Water {i}"), "A river runs.".into(), 2000, None));
+    }
+    for i in 0..11 {
+        rows.push((format!("Blues {i}"), "Riverside blues.".into(), 2000, None));
+    }
+    rows.push(("Coastline".into(), "The lighthouse keepers wave.".into(), 2000, None));
+    rows.push(("Harbor".into(), "The storm of 1987 changed the town.".into(), 2005, None));
+    rows.push(("Chasers".into(), "Stormchasers ride out.".into(), 1987, None));
+    for i in 0..10 {
+        rows.push((format!("Return {i}"), "Stormchasers return.".into(), 2000, None));
+    }
+    for (n, (title, summary, year, age)) in rows.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO items (library_id, kind, key, title, sort_title, summary, year, content_rating, rating_age,
+                 added_at, updated_at)
+             VALUES (?, 'movie', ?, ?, ?, ?, ?, CASE WHEN ? = 17 THEN 'R' WHEN ? = 7 THEN 'PG' END, ?, 0, 0)",
+        )
+        .bind(movies)
+        .bind(format!("movie:edge:{n}"))
+        .bind(title)
+        .bind(title)
+        .bind(summary)
+        .bind(year)
+        .bind(age)
+        .bind(age)
+        .bind(age)
+        .execute(&app.state.db.write)
+        .await
+        .unwrap();
+    }
+    let kid = json!({"username": "kid", "password": "kid-password", "all_libraries": true, "max_age": 12});
+    assert_eq!(app.post("/api/users", &token, kid).await.status, StatusCode::CREATED);
+    let kid = login_as(&app, "kid", "kid-password", "Pley Web").await;
+    let search = |q: &'static str, token: String| {
+        let app = &app;
+        async move {
+            let query = url::form_urlencoded::Serializer::new(String::new()).append_pair("q", q).finish();
+            titles(&app.get(&format!("/api/search?{query}"), &token).await.body["items"])
+        }
+    };
+    let none: Vec<String> = Vec::new();
+
+    // Words of titles the profile can't see are commoner, but aren't completions for it.
+    assert_eq!(search("mart", kid.clone()).await, ["Red Planet"], "martian");
+    // A word in no summary as typed is half typed: not read as its singular ("inter"), and its plural is a
+    // completion.
+    assert_eq!(search("inters galax", token.clone()).await, none);
+    assert_eq!(search("keeper", token.clone()).await, ["Coastline"], "keepers");
+    assert_eq!(search("lighthouse keeper", token.clone()).await, ["Coastline"]);
+    // A plural typed whole is as common as its singular: "rivers" isn't half of "riverside".
+    let rivers = search("rivers", token.clone()).await;
+    assert_eq!(rivers.len(), 21, "the Rivers family, and a river: {rivers:?}");
+    assert!(rivers.iter().all(|t| !t.starts_with("Blues")), "{rivers:?}");
+    // The year as a word finds the words as typed, before guesses at the word before it in that year.
+    assert_eq!(search("storm 1987", token.clone()).await, ["Harbor"]);
+}

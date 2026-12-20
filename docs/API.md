@@ -2051,9 +2051,11 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   last, of four letters or more and not a number, may be half typed: when
   no summary has it whole, or it is ten times rarer than the likeliest
   word it begins ("mart" in a few summaries, "martin" in hundreds), it
-  also finds the eight words it begins that the most summaries have, but
-  for those in too many to tell them apart (see below): "mart" finds
-  "martin" and "martial", while "star" doesn't find "starring". First come
+  also finds the eight words it begins that the most summaries have, of
+  those in a summary the profile can see, but for those in too many to
+  tell them apart (see below): "mart" finds "martin" and "martial", while
+  "star" doesn't find "starring". A word no summary has as typed is half
+  typed, and finds its plural too ("keeper" finds "keepers"). First come
   those with the words side by side (a common word at either end aside) or
   in their title with the rest side by side in the summary, then titles
   found only by reading a word of `q` as another ("heist" read as "hoist":

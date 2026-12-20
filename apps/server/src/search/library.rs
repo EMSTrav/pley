@@ -41,6 +41,10 @@ const BEGUN_WORD: usize = 4;
 /// the most summaries have.
 const COMPLETIONS: usize = 8;
 
+/// How many of a word's likeliest completions are looked at for the
+/// [`COMPLETIONS`] that summaries a profile may see have.
+const LOOKED_AT: usize = 4 * COMPLETIONS;
+
 /// How many times rarer than its likeliest completion a word some summaries
 /// have whole is taken as half typed all the same (see [`completions`]).
 const RARER: i64 = 10;
@@ -297,14 +301,24 @@ pub async fn items_kept(
                 (query.all_words(), query.all_written(), None),
             ],
         };
+        // A reading that finds only guesses at a word half typed gives way to one that finds the words as typed.
+        let mut guesses = Vec::new();
         for (words, written, year) in readings {
             match matching_summaries(db, user_id, &found, (&words, &written), year, limit as i64).await {
-                Ok(found) => summaries = found,
+                Ok(found) if found.iter().all(|r| r.1 == Fit::Begun) => {
+                    if guesses.is_empty() {
+                        guesses = found;
+                    }
+                }
+                Ok(found) => {
+                    summaries = found;
+                    break;
+                }
                 Err(e) => tracing::warn!("search: summaries weren't searched: {e}"),
             }
-            if !summaries.is_empty() {
-                break;
-            }
+        }
+        if summaries.is_empty() {
+            summaries = guesses;
         }
     }
     let ids: Vec<i64> = summaries.iter().map(|&(id, _)| id).collect();
@@ -584,11 +598,8 @@ async fn whole_summaries(
     titles: &Titles,
 ) -> sqlx::Result<Vec<(i64, Fit)>> {
     let (words, terms) = (search.words, &search.terms);
-    // A word in no summary as typed is taken as half typed ("inters"), not looked for as its plural or singular.
-    for (word, term) in words.iter().zip(terms) {
-        if *term != quoted(word, false) && !term.contains('*') && !is_in_any(conn, &quoted(word, false)).await? {
-            return Ok(Vec::new());
-        }
+    if typed_in_none(conn, words, terms).await? {
+        return Ok(Vec::new());
     }
     let mut telling = Vec::new();
     for (word, term) in words.iter().zip(terms).filter(|(w, _)| is_long(w, search.summaries)) {
@@ -605,6 +616,38 @@ async fn whole_summaries(
     Ok(rank_summaries(found, words, &in_title, &search.others, false))
 }
 
+/// Whether a word of `words`, looked for in other forms too (`terms`), is in
+/// no summary as typed: it's taken as half typed ("inters"), and isn't
+/// looked for as its plural or singular.
+async fn typed_in_none(conn: &mut sqlx::SqliteConnection, words: &[String], terms: &[String]) -> sqlx::Result<bool> {
+    for (word, term) in words.iter().zip(terms) {
+        if *term != quoted(word, false) && !term.contains('*') && !is_in_any(conn, &quoted(word, false)).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Those of `words`, in order, that a summary `user_id` may see has: the
+/// index counts every library's.
+async fn seen(conn: &mut sqlx::SqliteConnection, user_id: i64, words: &[String]) -> sqlx::Result<Vec<String>> {
+    let terms = serde_json::to_string(&words.iter().map(|w| quoted(w, false)).collect::<Vec<_>>())
+        .unwrap_or_else(|_| "[]".into());
+    let found: sqlx::Result<Vec<i64>> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "{ME_CTE} SELECT w.key FROM json_each(?) w
+         WHERE EXISTS (
+             SELECT 1 FROM items_summary_fts f JOIN items i ON i.id = f.rowid
+                 LEFT JOIN items p ON p.id = i.parent_id LEFT JOIN items gp ON gp.id = i.grandparent_id
+             WHERE items_summary_fts MATCH w.value AND {VISIBLE})
+         ORDER BY w.key"
+    )))
+    .bind(user_id)
+    .bind(terms)
+    .fetch_all(conn)
+    .await;
+    Ok(unless_unreadable(found)?.into_iter().filter_map(|n| words.get(n as usize).cloned()).collect())
+}
+
 /// The summaries [`whole_summaries`] didn't find (`whole`) with the last
 /// word of the search completed (see [`completions`]), and the others whole:
 /// those with the words side by side ("lighthouse keep" in "a lighthouse
@@ -618,10 +661,19 @@ async fn begun_summaries(
 ) -> sqlx::Result<Vec<(i64, Fit)>> {
     let words = search.words;
     let Some((last, before)) = words.split_last() else { return Ok(Vec::new()) };
-    if !may_be_begun(last, words) {
+    if !may_be_begun(last, words) || typed_in_none(conn, before, &search.terms).await? {
         return Ok(Vec::new());
     }
-    let completed = completions(last, &words_beginning(conn, last).await?, search.summaries);
+    let likeliest = completions(last, &words_beginning(conn, last).await?, search.summaries);
+    // Those the profile may see, the likeliest first: a few at a time, as most profiles see them all.
+    let mut completed = Vec::new();
+    for some in likeliest.chunks(COMPLETIONS).take(LOOKED_AT / COMPLETIONS) {
+        completed.extend(seen(conn, search.user_id, some).await?);
+        if completed.len() >= COMPLETIONS {
+            break;
+        }
+    }
+    completed.truncate(COMPLETIONS);
     if completed.is_empty() {
         return Ok(Vec::new());
     }
@@ -698,9 +750,10 @@ fn may_be_begun(word: &str, words: &[String]) -> bool {
         && !beside_cjk(words).any(|w| w == word)
 }
 
-/// The words of the summaries' index that begin with `word`, `word` too
-/// when it has it, with how many summaries have each: through a table of
-/// the connection's own (temp) schema, as [`read`] reads the titles' words.
+/// The words of the summaries' index that begin with `word`, and `word`
+/// and its other forms ("river" for "rivers") when it has them, with how
+/// many summaries have each: through a table of the connection's own
+/// (temp) schema, as [`read`] reads the titles' words.
 async fn words_beginning(conn: &mut sqlx::SqliteConnection, word: &str) -> sqlx::Result<Vec<(String, i64)>> {
     sqlx::query(
         "CREATE VIRTUAL TABLE IF NOT EXISTS temp.search_summary_words USING fts5vocab(main, items_summary_fts, row)",
@@ -711,22 +764,36 @@ async fn words_beginning(conn: &mut sqlx::SqliteConnection, word: &str) -> sqlx:
     let found = sqlx::query_as("SELECT term, doc FROM temp.search_summary_words WHERE term >= ? AND term <= ?")
         .bind(word)
         .bind(format!("{word}\u{10FFFF}"))
-        .fetch_all(conn)
+        .fetch_all(&mut *conn)
         .await;
-    unless_unreadable(found)
+    let mut found: Vec<(String, i64)> = unless_unreadable(found)?;
+    for form in forms(word).into_iter().filter(|f| f.as_str() < word) {
+        let docs = sqlx::query_scalar("SELECT doc FROM temp.search_summary_words WHERE term = ?")
+            .bind(&form)
+            .fetch_optional(&mut *conn)
+            .await;
+        if let Some(docs) = unless_unreadable(docs)? {
+            found.push((form, docs));
+        }
+    }
+    Ok(found)
 }
 
-/// What the last word of a search, `word`, is completed to in summaries,
-/// from the words of the index from it on (`found`, with how many summaries
-/// have each), or nothing when it isn't half typed. It is when no summary
-/// has it whole, nor as its plural, or when it's [`RARER`] times rarer
-/// than its likeliest completion ("mart" in a few summaries, "martin" in
-/// hundreds); "star" isn't, beside "starring". Completions in too many
-/// summaries to tell them apart are left out ("ther" isn't completed to
-/// "there"), and its plural, which it finds whole; of the rest, the
-/// [`COMPLETIONS`] in the most summaries, the likeliest meant.
+/// What the last word of a search, `word`, may be completed to in
+/// summaries, the likeliest first (those in the most summaries), from the
+/// words of the index that begin with it and its forms (`found`, with how
+/// many summaries have each, see [`words_beginning`]), or nothing when it
+/// isn't half typed. It is when no summary has it whole, nor as its plural
+/// or singular, or when it's [`RARER`] times rarer than its likeliest
+/// completion ("mart" in a few summaries, "martin" in hundreds); "star"
+/// isn't, beside "starring". Completions in too many summaries to tell
+/// them apart are left out ("ther" isn't completed to "there"), and its
+/// plural, which it finds whole, unless no summary has the word as typed:
+/// it's half typed then, as [`whole_summaries`] takes it ("keeper" to
+/// "keepers").
 fn completions(word: &str, found: &[(String, i64)], summaries: i64) -> Vec<String> {
-    let forms = forms(word);
+    let typed = found.iter().any(|(w, docs)| w == word && *docs > 0);
+    let forms = if typed { forms(word) } else { Vec::new() };
     let whole: i64 = found.iter().filter(|(w, _)| forms.contains(w)).map(|(_, docs)| docs).sum();
     let mut begun: Vec<&(String, i64)> = found
         .iter()
@@ -735,7 +802,7 @@ fn completions(word: &str, found: &[(String, i64)], summaries: i64) -> Vec<Strin
     begun.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     match begun.first() {
         Some((_, likeliest)) if whole == 0 || whole.saturating_mul(RARER) < *likeliest => {
-            begun.into_iter().take(COMPLETIONS).map(|(w, _)| w.clone()).collect()
+            begun.into_iter().map(|(w, _)| w.clone()).collect()
         }
         _ => Vec::new(),
     }
@@ -1241,17 +1308,20 @@ mod tests {
         // Whole about as often as the words it begins: meant as typed.
         let star = found(&[("star", 900), ("starring", 1_200), ("stars", 300), ("start", 2_000)]);
         assert_eq!(completions("star", &star, 250_000), none(), "star isn't starring");
-        // Its plural counts as the word whole, and isn't a completion: it's found whole already.
-        let keeper = found(&[("keeper", 0), ("keepers", 30), ("keepersake", 1)]);
+        // Its plural and singular count as the word whole, and aren't completions: they're found whole already.
+        let keeper = found(&[("keeper", 30), ("keepers", 3), ("keepersake", 40)]);
+        assert_eq!(completions("keepers", &keeper, 50_000), none(), "keeper, before it, counts");
         assert_eq!(completions("keeper", &keeper, 50_000), none());
+        // Unless no summary has the word as typed: it's half typed, and its plural the likeliest completion.
+        let keepers = found(&[("keepers", 30), ("keepersake", 1)]);
+        assert_eq!(completions("keeper", &keepers, 50_000), ["keepers", "keepersake"]);
         // Too common to tell summaries apart: left out, and the next in line kept.
         let ther = found(&[("therapist", 20), ("there", 9_000), ("these", 4_000)]);
         assert_eq!(completions("ther", &ther, 50_000), ["therapist"]);
         assert_eq!(completions("ther", &found(&[("there", 9_000)]), 50_000), none());
-        // At most eight, ties in order; nothing that doesn't begin with it ("marts" isn't for "marti").
+        // Ties in order; nothing that doesn't begin with it ("marts" isn't for "marti").
         let many: Vec<(String, i64)> = (0..12).map(|i| (format!("marti{i:02}"), 5)).collect();
-        assert_eq!(completions("marti", &many, 50_000).len(), COMPLETIONS);
-        assert_eq!(completions("marti", &many, 50_000)[0], "marti00");
+        assert_eq!(completions("marti", &many, 50_000)[..2], ["marti00", "marti01"]);
         assert_eq!(completions("marti", &found(&[("martz", 9)]), 50_000), none());
 
         fn none() -> Vec<String> {
