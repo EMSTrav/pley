@@ -161,9 +161,10 @@ protect your server.
   administrators see a title's labels and a profile's rules, so a child
   doesn't read what a label says. The limits decide what Pley shows, not
   what's on the disk: anyone who can read the media folders sees it all.
-  Search decides whether a word is too common to look for in summaries by
-  counting it over every library, so whether a search finds summaries can
-  depend on titles a profile can't see, but never shows one.
+  Search decides whether a word is too common to look for in summaries, and
+  which words a word half typed is completed to, by counting them over
+  every library, so what a search finds in summaries can depend on titles
+  a profile can't see, but never shows one.
 - A remote casting to a device of another of the household's profiles
   switches that device to its own profile, signed in as it already, by a
   switch's rules from the device's profile: a freer profile (an

@@ -473,7 +473,7 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
     assert!(search("harbor amelie").await.contains(&"Harbor".to_owned()));
     assert_eq!(search("smuggler").await, none, "episodes' summaries aren't searched");
     assert_eq!(search("son").await, none, "short words aren't looked for in so few summaries");
-    assert_eq!(search("lighth").await, ["Lighthouse"], "nor a word half typed");
+    assert_eq!(search("lighth").await, ["Lighthouse", "Harbor", "Storm 1987", "Coast"], "the last word half typed");
     assert_eq!(search("keeper").await, ["The Keeper", "Coast"], "the title, then the word in a summary");
     assert_eq!(search("keepers").await, ["The Keeper"], "a word no summary has as typed is half typed");
     assert_eq!(search("stormy 1984").await, ["Storm 1987", "Harbor"], "a year narrows them, after a title alike");
@@ -667,6 +667,107 @@ async fn search_finds_movies_and_shows_by_their_summary_after_titles() {
         sqlx::query(drop).execute(&app.state.db.write).await.unwrap();
     }
     assert_eq!(search("lighthouse").await, ["Lighthouse"]);
+}
+
+#[tokio::test]
+async fn search_completes_a_word_still_being_typed_in_summaries() {
+    let app = TestApp::new().await;
+    let token = app.setup_admin().await;
+    for name in [
+        "Star Quest (2012)",
+        "Stage (2001)",
+        "Spider-Man (2002)",
+        "Spiderwoman (2010)",
+        "Arachnophobia (1990)",
+        "Kings Row (1942)",
+        "Dojo (2015)",
+        "Abroad (2019)",
+        "Rocky (1976)",
+    ] {
+        app.media_file(&format!("movies/{name}/{name}.mkv"), 1024);
+    }
+    let movies = app.library(&token, "Movies", "movies", "movies").await;
+    let set = |title: &'static str, summary: &'static str| {
+        let app = &app;
+        async move {
+            let done = sqlx::query("UPDATE items SET summary = ? WHERE kind = 'movie' AND title = ?")
+                .bind(summary)
+                .bind(title)
+                .execute(&app.state.db.write)
+                .await
+                .unwrap();
+            assert_eq!(done.rows_affected(), 1, "{title}");
+        }
+    };
+    set("Spider-Man", "Bitten by a radioactive spider, Peter Parker becomes a hero.").await;
+    set("Spiderwoman", "Jessica Drew fights crime in the city.").await;
+    set("Arachnophobia", "A deadly spider invades a quiet town.").await;
+    set("Kings Row", "Doctor Martin Ross returns to his hometown.").await;
+    set("Dojo", "A teacher of martial arts opens a school.").await;
+    set("Abroad", "Przyjaciółki spotykają się w Krakowie.").await;
+    set("Rocky", "A small-time boxer gets a shot at the title.").await;
+    set("Stage", "An actor starring in his last play.").await;
+    let search = |q: &'static str| {
+        let app = &app;
+        let token = token.clone();
+        async move {
+            let query = url::form_urlencoded::Serializer::new(String::new()).append_pair("q", q).finish();
+            titles(&app.get(&format!("/api/search?{query}"), &token).await.body["items"])
+        }
+    };
+    let none: Vec<String> = Vec::new();
+
+    // Titles are found by the beginning of their words; a summary has the word whole.
+    assert_eq!(search("spider").await, ["Spiderwoman", "Spider-Man", "Arachnophobia"]);
+    assert_eq!(search("spiderwo").await, ["Spiderwoman"]);
+    // The last word, half typed, finds the words it begins, from four letters.
+    assert_eq!(search("mart").await, ["Dojo", "Kings Row"], "martial, Martin");
+    assert_eq!(search("marti").await, ["Dojo", "Kings Row"]);
+    assert_eq!(search("martin").await, ["Kings Row"], "whole, the word typed");
+    assert_eq!(search("mar").await, none, "too few letters");
+    assert_eq!(search("boxe").await, ["Rocky"]);
+    assert_eq!(search("przyjac").await, ["Abroad"], "folded as the summaries are");
+    // Only the last word: the others were typed whole.
+    assert_eq!(search("radioactive spid").await, ["Spider-Man"]);
+    assert_eq!(search("spid radioactive").await, none);
+    assert_eq!(search("teacher mart").await, ["Dojo"], "apart, when nothing closer is found");
+    // A title read from the word as another comes first: both are guesses, and the title's the better.
+    assert_eq!(search("starr").await, ["Star Quest", "Stage"]);
+
+    // A word too common to tell summaries apart isn't a completion, and a word some summary has whole, as
+    // often as its completions, is meant as typed.
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 110)
+         INSERT INTO items (library_id, kind, key, title, sort_title, summary, added_at, updated_at)
+         SELECT ?, 'movie', 'movie:road:' || i, 'Road ' || i, 'Road ' || i, 'There is a long road.', 0, 0 FROM n
+         UNION ALL SELECT ?, 'movie', 'movie:couch', 'Couch', 'Couch', 'A therapist listens.', 0, 0
+         UNION ALL SELECT ?, 'movie', 'movie:shop', 'Corner Shop', 'Corner Shop', 'Life at a corner mart.', 0, 0",
+    )
+    .bind(movies)
+    .bind(movies)
+    .bind(movies)
+    .execute(&app.state.db.write)
+    .await
+    .unwrap();
+    assert_eq!(search("ther").await, ["Couch"], "not there");
+    assert_eq!(search("mart").await, ["Corner Shop"]);
+    // Far rarer than the words it begins, it's half typed all the same: whole first, then at most ten begun.
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12)
+         INSERT INTO items (library_id, kind, key, title, sort_title, summary, rating, rating_votes, added_at,
+             updated_at)
+         SELECT ?, 'movie', 'movie:home:' || i, 'Home ' || i, 'Home ' || printf('%02d', i), 'Martin goes home.',
+             5.0, 100, 0, 0
+         FROM n",
+    )
+    .bind(movies)
+    .execute(&app.state.db.write)
+    .await
+    .unwrap();
+    let mart = search("mart").await;
+    assert_eq!(mart.len(), 11, "{mart:?}");
+    assert_eq!(mart[..3], ["Corner Shop", "Dojo", "Kings Row"], "whole, then the best rated");
+    assert_eq!(mart[3..], ["Home 1", "Home 2", "Home 3", "Home 4", "Home 5", "Home 6", "Home 7", "Home 8"]);
 }
 
 #[tokio::test]

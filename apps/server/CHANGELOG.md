@@ -9,6 +9,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Search finds movies and shows by a word of their summary while you're still
+  typing it, from four letters: "mart" finds "Martin".
+
 ## [0.1.30] - 2026-12-19
 
 ### Added
