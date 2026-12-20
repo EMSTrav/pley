@@ -57,19 +57,38 @@ describe("MetadataSettings", () => {
     expect(within(section("Subtitles")).getByLabelText("OpenSubtitles API key")).toBeInTheDocument();
   });
 
-  it("goes back to Automatic for TV shows once the chosen source's key is gone, and saves both", async () => {
+  it("goes back to Automatic for TV shows once TMDB's key is gone, and saves both", async () => {
     const user = userEvent.setup();
     const requests = mockApi({
-      "GET /api/settings": () => ({ ...SETTINGS, tvdb_api_key: "key", tv_metadata: "tvdb" }),
+      "GET /api/settings": () => ({ ...SETTINGS, tmdb_api_key: "key", tv_metadata: "tmdb" }),
       "PUT /api/settings": (req) => ({ ...SETTINGS, ...(req.body as Partial<Settings>) }),
     });
     renderWithProviders(<MetadataSettings />);
-    expect(await screen.findByLabelText("TV shows")).toHaveValue("tvdb");
-    await user.clear(screen.getByLabelText("TheTVDB API key"));
+    expect(await screen.findByLabelText("TV shows")).toHaveValue("tmdb");
+    await user.clear(screen.getByLabelText("TMDB API key"));
     expect(screen.getByLabelText("TV shows")).toHaveValue("auto");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ tvdb_api_key: "", tv_metadata: "auto" }));
+    await waitFor(() => expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ tmdb_api_key: "", tv_metadata: "auto" }));
+  });
+
+  it("offers TheTVDB without a key, and asks for a PIN only with a key of one's own", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /api/settings": () => SETTINGS });
+    renderWithProviders(<MetadataSettings />);
+    const source = await screen.findByLabelText("TV shows");
+    expect(within(source).getByRole("option", { name: "Automatic (TheTVDB)" })).toBeInTheDocument();
+    expect(within(source).getByRole("option", { name: "TheTVDB" })).toBeEnabled();
+    expect(screen.getByLabelText("TheTVDB API key")).toHaveAttribute("placeholder", "Pley's key");
+    expect(screen.queryByLabelText("TheTVDB PIN")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("TheTVDB API key"), "mine");
+    await user.type(screen.getByLabelText("TheTVDB PIN"), "1234");
+    expect(screen.getByLabelText("TV shows")).toHaveValue("auto");
+    // The PIN goes with the key it came with.
+    await user.clear(screen.getByLabelText("TheTVDB API key"));
+    await user.type(screen.getByLabelText("TheTVDB API key"), "other");
+    expect(screen.getByLabelText("TheTVDB PIN")).toHaveValue("");
   });
 
   it("has no Audiobooks section on a server before audiobooks", async () => {

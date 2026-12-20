@@ -9,6 +9,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- TheTVDB needs no key of your own, and Automatic uses it for TV shows when
+  there's no TMDB key; those shows are fetched again once.
+
 ## [0.1.30] - 2026-12-19
 
 ### Added
