@@ -44,15 +44,13 @@ export function MetadataSettings() {
       return { ...f, tmdb_api_key: value, ...(orphaned ? { tv_metadata: "auto" as const } : {}) };
     });
 
-  // A PIN belongs to the key it came with: it goes once that key does.
-  const setTvdbKey = (value: string) => setForm((f) => (f ? { ...f, tvdb_api_key: value, ...(value.trim() ? {} : { tvdb_pin: "" }) } : f));
-
   return (
     <SettingsForm draft={draft} title={t("metadata.title")} description={t("metadata.description")}>
       {(form) => {
         const hasTmdb = form.tmdb_api_key.trim() !== "";
-        // A PIN goes with a TheTVDB key of one's own; Pley's needs none.
-        const ownTvdbKey = form.tvdb_api_key.trim() !== "";
+        // Pley has its own TheTVDB key, so only a subscriber's PIN is asked
+        // for. A key of one's own saved before stays there, to be cleared.
+        const savedTvdbKey = (draft.settings.data?.tvdb_api_key ?? "").trim() !== "";
         return (
           <>
             <Group title={t("metadata.sections.video")}>
@@ -79,31 +77,26 @@ export function MetadataSettings() {
                 </Select>
                 <TestButton label={t("metadata.testTvmaze")} test={{ service: "tvmaze" }} />
               </Row>
-              <Row
-                label={t("metadata.tvdbKey")}
-                htmlFor="tvdb-key"
-                hint={t("metadata.tvdbKeyHint")}
-              >
-                <SecretInput
-                  id="tvdb-key"
-                  what="key"
-                  value={form.tvdb_api_key}
-                  placeholder={t("metadata.tvdbKeyPlaceholder")}
-                  onChange={setTvdbKey}
-                />
-                {ownTvdbKey ? null : <TestButton label={t("metadata.testTvdb")} test={{ service: "tvdb", api_key: "" }} />}
-              </Row>
-              {ownTvdbKey ? (
-                <Row label={t("metadata.tvdbPin")} htmlFor="tvdb-pin" hint={t("metadata.tvdbPinHint")}>
-                  <SecretInput id="tvdb-pin" what="pin" value={form.tvdb_pin} onChange={(v) => set("tvdb_pin", v)} />
-                  <TestButton
-                    key={`${form.tvdb_api_key}
-${form.tvdb_pin}`}
-                    label={t("metadata.testTvdb")}
-                    test={{ service: "tvdb", api_key: form.tvdb_api_key, pin: form.tvdb_pin }}
+              {savedTvdbKey ? (
+                <Row label={t("metadata.tvdbKey")} htmlFor="tvdb-key" hint={t("metadata.tvdbKeyHint")}>
+                  <SecretInput
+                    id="tvdb-key"
+                    what="key"
+                    value={form.tvdb_api_key}
+                    placeholder={t("metadata.tvdbKeyPlaceholder")}
+                    onChange={(v) => set("tvdb_api_key", v)}
                   />
                 </Row>
               ) : null}
+              <Row label={t("metadata.tvdbPin")} htmlFor="tvdb-pin" hint={t("metadata.tvdbPinHint")}>
+                <SecretInput id="tvdb-pin" what="pin" value={form.tvdb_pin} onChange={(v) => set("tvdb_pin", v)} />
+                <TestButton
+                  key={`${form.tvdb_api_key}
+${form.tvdb_pin}`}
+                  label={t("metadata.testTvdb")}
+                  test={{ service: "tvdb", api_key: form.tvdb_api_key, pin: form.tvdb_pin }}
+                />
+              </Row>
               <Row label={t("metadata.language")} htmlFor="meta-lang" hint={t("metadata.languageHint")}>
                 <Select id="meta-lang" value={form.metadata_language} onChange={(e) => set("metadata_language", e.target.value)} className="w-full">
                   {metadataLanguageChoices(form.metadata_language).map((l) => (

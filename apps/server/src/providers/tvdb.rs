@@ -23,7 +23,7 @@ use crate::settings::Settings;
 
 pub const API: &str = "https://api4.thetvdb.com/v4";
 /// Pley's project key. TheTVDB gives keys to projects, not to the people
-/// who use them, and this one signs in without a subscriber's PIN, so every
+/// who use them, and this one needs no subscriber's PIN, so every
 /// server can use TheTVDB without a key of its own. Project keys ship in
 /// open-source servers' code; this one is no secret.
 pub const PROJECT_KEY: &str = "69c47db3-3735-442d-88d0-9aee61091465";
@@ -50,13 +50,14 @@ struct Credentials {
 }
 
 impl Credentials {
-    /// The administrator's key and PIN, or Pley's key without a PIN: a PIN
-    /// belongs to a user-supported key, which Pley's isn't.
+    /// The administrator's key, else Pley's, with the subscriber's PIN if
+    /// there is one. Pley's key signs in with a PIN or without one.
     fn of(key: &str, pin: &str) -> Self {
-        match key.trim() {
-            "" => Self { key: PROJECT_KEY.to_owned(), pin: String::new() },
-            key => Self { key: key.to_owned(), pin: pin.trim().to_owned() },
-        }
+        let key = match key.trim() {
+            "" => PROJECT_KEY,
+            key => key,
+        };
+        Self { key: key.to_owned(), pin: pin.trim().to_owned() }
     }
 }
 

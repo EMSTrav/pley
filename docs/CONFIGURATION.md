@@ -92,7 +92,7 @@ its console window, or signing out.
 | Library | Source | Key |
 |---|---|---|
 | Movies | [TMDB](https://www.themoviedb.org) | Free API key |
-| TV shows | TMDB, [TheTVDB](https://thetvdb.com) or [TVmaze](https://www.tvmaze.com) | TMDB's key; none for TheTVDB, which has Pley's (or your own, with its subscriber PIN for a user-supported key); none for TVmaze |
+| TV shows | TMDB, [TheTVDB](https://thetvdb.com) or [TVmaze](https://www.tvmaze.com) | TMDB's key; none for TheTVDB, which has Pley's (a subscriber's PIN is optional); none for TVmaze |
 | Music | [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org); artists' pictures from [fanart.tv](https://fanart.tv) | None; fanart.tv's free personal key for artists' pictures |
 | Audiobooks | [Open Library](https://openlibrary.org), and [Audnexus](https://audnex.us) for books with an Audible ASIN | None |
 

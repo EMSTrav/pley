@@ -133,10 +133,8 @@ pub async fn settings_changed(db: &Db, before: &Settings, after: &Settings) -> s
             .await?;
     }
     let tmdb_key = before.tmdb_api_key != after.tmdb_api_key && !after.tmdb_api_key.is_empty();
-    // A PIN counts only with a key of one's own: Pley's takes none.
-    let own_tvdb_key = !after.tvdb_api_key.trim().is_empty();
-    let tvdb_key = (before.tvdb_api_key != after.tvdb_api_key || (before.tvdb_pin != after.tvdb_pin && own_tvdb_key))
-        && tv == Some(TvSource::Tvdb);
+    let tvdb_key =
+        (before.tvdb_api_key != after.tvdb_api_key || before.tvdb_pin != after.tvdb_pin) && tv == Some(TvSource::Tvdb);
     let music = after.music_metadata && !before.music_metadata;
     // A new fanart.tv key: artists with a MusicBrainz id that lack a picture
     // are looked up again, now or once music metadata is turned on. Those

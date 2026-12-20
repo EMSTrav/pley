@@ -101,9 +101,10 @@ async fn start_mock() -> (Mock, String) {
         .route(
             "/tvdb/login",
             post(|State(mock): State<Mock>, body: axum::Json<Value>| async move {
-                // An administrator's key, or Pley's, which takes no PIN.
+                // The administrator's key, which takes no PIN, or Pley's,
+                // which takes one or none.
                 let key = body["apikey"].as_str().unwrap_or_default();
-                if ![TEST_KEY, PROJECT_KEY].contains(&key) || body.get("pin").is_some() {
+                if !(key == PROJECT_KEY || key == TEST_KEY && body.get("pin").is_none()) {
                     return StatusCode::UNAUTHORIZED.into_response();
                 }
                 let n = mock.tvdb_logins.fetch_add(1, Ordering::SeqCst) + 1;
@@ -538,8 +539,7 @@ async fn settings_test_keys_and_services() {
     assert!(message.starts_with("TheTVDB rejected this key."), "{message}");
     let (ok, message) = test(json!({"service": "tvdb", "api_key": TEST_KEY, "pin": "1234"})).await;
     assert_eq!((ok, message.as_str()), (false, "TheTVDB rejected this key and PIN."));
-    // Nothing saved and nothing typed: Pley's key, without the PIN, which
-    // belongs to a key of one's own.
+    // Nothing saved and nothing typed: Pley's key, with the PIN.
     let (ok, message) = test(json!({"service": "tvdb", "pin": "1234"})).await;
     assert_eq!((ok, message.as_str()), (true, "TheTVDB accepted Pley's key."));
     assert_eq!(mock.requested("POST /tvdb/login"), 4);

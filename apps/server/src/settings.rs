@@ -69,7 +69,8 @@ pub struct Settings {
     pub tv_metadata: TvMetadata,
     /// The administrator's own TheTVDB key; empty uses Pley's.
     pub tvdb_api_key: String,
-    /// Subscriber PIN, for an administrator's TheTVDB key that needs one.
+    /// TheTVDB subscriber PIN, sent with either key; a user-supported key
+    /// needs one.
     pub tvdb_pin: String,
     /// Look artists and albums up on MusicBrainz (covers from the Cover Art Archive).
     pub music_metadata: bool,
