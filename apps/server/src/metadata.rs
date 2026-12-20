@@ -539,8 +539,11 @@ impl MetadataAgent {
                     let source =
                         if kind == "show" { self.providers.tv_source().map_or("TMDB", TvSource::name) } else { "TMDB" };
                     if source == "TheTVDB" && self.settings.get().tvdb_api_key.trim().is_empty() {
-                        // Nothing in Settings to fix: Pley's own key.
-                        tracing::error!("TheTVDB rejected Pley's key");
+                        // Pley's own key: what an administrator can do is use
+                        // another source.
+                        tracing::error!(
+                            "TheTVDB rejected Pley's key; choose TVmaze or add a TMDB key in Settings → Metadata"
+                        );
                     } else {
                         tracing::error!("{source} rejected the API key; check Settings → Metadata");
                     }

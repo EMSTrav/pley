@@ -277,7 +277,9 @@ pub async fn test_service(
             ok: false,
             refused: true,
             message: match req.service {
-                Service::Tvdb if !own_key => "TheTVDB rejected Pley's key.".into(),
+                Service::Tvdb if !own_key => {
+                    "TheTVDB rejected Pley's key. Choose TVmaze, or add a TMDB key, for TV shows.".into()
+                }
                 Service::Tvdb if pin.is_empty() => {
                     "TheTVDB rejected this key. A user-supported key also needs your subscriber PIN.".into()
                 }

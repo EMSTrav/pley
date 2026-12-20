@@ -97,7 +97,9 @@ its console window, or signing out.
 | Audiobooks | [Open Library](https://openlibrary.org), and [Audnexus](https://audnex.us) for books with an Audible ASIN | None |
 
 - *Automatic* uses TMDB for TV when it has a key, else TheTVDB. TVmaze is
-  used when chosen. Changing the source fetches every show again.
+  used when chosen. Changing the source fetches every show again. Should
+  TheTVDB refuse Pley's key, choosing TVmaze or adding a TMDB key brings
+  shows' details back.
 - A title a source finds nothing for is looked up again a day later, then
   less and less often, up to once a month: one the source adds later gets
   its details by itself, and Refresh looks it up at once. A source that
