@@ -11,6 +11,9 @@ describes how they are made.
 
 ### Changed
 
+- TheTVDB needs no key of your own, and Automatic uses it for TV shows when
+  there's no TMDB key. Those shows are fetched again once, so their details
+  and specials' numbers can change; choosing TVmaze keeps them as they were.
 - Search finds movies and shows by a word of their summary while you're still
   typing it, from four letters: "mart" finds "Martin".
 

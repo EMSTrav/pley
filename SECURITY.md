@@ -607,6 +607,11 @@ can write one ([CONFIGURATION.md](docs/CONFIGURATION.md#strm-files)).
   TVmaze, MusicBrainz, fanart.tv and the audiobooks' sources, 4 MiB from
   OpenSubtitles' API. So is the HLS playlist a Live TV channel's stream
   comes as, at 2 MiB.
+- Pley's TheTVDB project key is in its code on purpose, as other
+  open-source servers' keys are in theirs: it reads TheTVDB's public
+  metadata and opens nothing of Pley's or its users'. It goes only to
+  TheTVDB's sign-in, never to logs or answers. An administrator's own key
+  and subscriber PIN are kept and shown as the other keys are.
 - NFO files are read up to 1 MiB, as XML with no DTD and none but XML's
   own entities. What they say is bounded (500 characters for a title,
   20,000 for a summary, 50 genres, 100 entries a file) and ids are checked
