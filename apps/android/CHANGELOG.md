@@ -8,6 +8,13 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Fixed
+
+On Android TV:
+
+- OK on Live TV's search box opens the keyboard every time, and the
+  keyboard opens only on OK.
+
 ## [0.1.30] - 2026-12-19
 
 ### Changed
