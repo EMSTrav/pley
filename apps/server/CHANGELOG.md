@@ -9,18 +9,20 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-20
+
 ### Changed
 
-- TheTVDB needs no key of your own, and Automatic uses it for TV shows when
-  there's no TMDB key. Those shows are fetched again once, so their details
-  and specials' numbers can change; choosing TVmaze keeps them as they were.
-- Search finds movies and shows by a word of their summary while you're still
-  typing it, from four letters: "mart" finds "Martin".
+- TheTVDB no longer needs a key of your own, and Automatic uses it for TV
+  shows when there's no TMDB key. Those shows are fetched again once, which
+  can change their details and how specials are numbered; choose TVmaze to
+  keep them as they are.
+- Search finds movies and shows by a word in their summary as you type it,
+  from the fourth letter: "mart" finds "Martin".
 
 ### Fixed
 
-- Search no longer takes seconds while a large library is first scanned, or
-  for a while after.
+- Search stays fast during and after a large library's first scan.
 
 ## [0.1.30] - 2026-12-19
 
@@ -1666,7 +1668,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-19...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-20...HEAD
+[0.1.31]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-20
 [0.1.30]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
 [0.1.29]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
