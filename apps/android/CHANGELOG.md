@@ -10,9 +10,10 @@ describes how they are made.
 
 ### Fixed
 
-- On a TV, OK on Live TV's search box opens the keyboard every time; it no
-  longer moves to All channels, and the keyboard no longer opens on its own
-  when you come back up to the box.
+On Android TV:
+
+- OK on Live TV's search box opens the keyboard every time, and the
+  keyboard opens only on OK.
 
 ## [0.1.30] - 2026-12-19
 
