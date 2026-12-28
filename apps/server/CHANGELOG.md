@@ -16,6 +16,10 @@ describes how they are made.
   or an episode you pick is remembered. Without either, each device plays
   the version it plays best. Jellyfin apps play the version you picked,
   else the default.
+- Watch Together, in the web player: start a room for a movie or an episode
+  and share its link or code, and others on the server watch along on their
+  own screens. You play, pause and seek for everyone, and the room waits for
+  whoever is still loading. The account menu has Watch together, for a code.
 - In Settings → Libraries, choose Mixed to detect movies and TV shows in the
   same folder or set each folder's type. Browse them together and in
   collections. A mixed library has an icon of its own, and its

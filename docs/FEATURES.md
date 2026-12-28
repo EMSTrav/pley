@@ -103,6 +103,9 @@ iPhone, iPad and Mac.
   ([API.md](API.md#remote-control)).
 - Play on… sends a title, music, a playlist or a Live TV channel to another
   device ([API.md](API.md#casting)).
+- Watch Together: start a room in the web player, share its link or code, and
+  others on the server watch along on their own screens
+  ([API.md](API.md#watch-together)).
 - Cast to Chromecast, Google TV, Apple TV and AirPlay 2 TVs, in 4K and HDR
   where supported. Off by default; turn it on in Settings → Network.
 - [Pley for Home Assistant](https://github.com/pley-media-server/pley-homeassistant)
