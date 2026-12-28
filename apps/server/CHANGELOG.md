@@ -53,6 +53,12 @@ describes how they are made.
   that hide it from a profile.
 - Jellyfin apps that ask for titles up to an age rating, as some
   screensavers do, get only those.
+- Titles that sync tools such as CrossWatch mark watched through the
+  Jellyfin-compatible API keep the date they were watched, instead of the
+  time of the sync. A change for another account than the tool's token gets
+  an error, instead of being made to the token's own account.
+- Marking a show or a season watched keeps the dates of the episodes that
+  were watched already.
 - Signing in again in a browser ends its earlier session, which stayed in
   the list of devices.
 - A damaged WebP picture can no longer make the server run out of memory.
