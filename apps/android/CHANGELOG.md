@@ -8,6 +8,68 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-23
+
+### Added
+
+- Live TV has Recordings, beside Guide and Channels, once something is
+  recorded: shows and films play from there, resuming where you stopped.
+
+### Fixed
+
+- Lists no longer stay out of date when several things change at once, such
+  as recordings deleted together.
+
+On Android TV:
+- Focus stays in sight when the title it is on moves along its row.
+- A profile with a PIN asks for it when you come back to a video or a
+  channel after the system closed the app.
+- A video left open plays on from where it was after the system closed the
+  app.
+- A video left paused is still paused when you come back to it.
+
+On phones and tablets:
+- A video no longer starts playing when you turn the screen off as it opens.
+- Playing something while another video is in picture in picture opens the new
+  one, instead of the old one's last picture.
+
+## [0.1.32] - 2026-12-22
+
+### Fixed
+
+On Android TV:
+
+- Along a season's episodes, the metadata line at the top follows the
+  episode focus is on: its air date, runtime and rating, not the page's.
+- Back from Switch profile goes back to the page you were on instead of
+  leaving the app.
+- A profile with a PIN asks for it when you come back after the system
+  closed the app.
+- "Who's watching?" always starts on the profile in use.
+- On "Who's watching?", the focus ring no longer crosses a profile's lock,
+  nor is it cut off while the profile opens.
+
+## [0.1.31] - 2026-12-20
+
+### Fixed
+
+On Android TV:
+
+- Pressing OK on Live TV's search box always opens the keyboard, and only OK
+  opens it.
+
+## [0.1.30] - 2026-12-19
+
+### Changed
+
+- Search lists the title you typed first.
+
+## [0.1.29] - 2026-12-17
+
+### Changed
+
+- An error about TMDB's key points to Settings → Metadata on the web.
+
 ## [0.1.28] - 2026-12-12
 
 ### Added
@@ -1159,7 +1221,12 @@ On Android TV:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-12...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[0.1.33]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
+[0.1.32]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
+[0.1.31]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-20
+[0.1.30]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
+[0.1.29]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-09

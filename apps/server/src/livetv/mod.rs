@@ -1,5 +1,5 @@
-//! Live TV (IPTV): channels from M3U playlists and Xtream Codes accounts,
-//! their guide from XMLTV, watched through this server.
+//! Live TV: channels from M3U playlists, Xtream Codes accounts and
+//! HDHomeRun tuners, their guide from XMLTV, watched through this server.
 //!
 //! The server holds the connections to the provider ([`tuner`]): a channel
 //! is pulled once however many watch it, and a source plays no more channels
@@ -9,12 +9,18 @@
 //! Logos and program pictures come through the server too: the web app
 //! loads nothing from elsewhere.
 
+pub mod folder;
+pub mod hdhomerun;
 pub mod m3u;
+pub mod paths;
+pub mod plan;
+pub mod recordings;
+mod timeline;
 pub mod tuner;
 pub mod xmltv;
 pub mod xtream;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -99,6 +105,20 @@ pub enum Access {
     Admins,
 }
 
+/// Who sees the recordings others asked for (administrators see them all;
+/// profiles with an age limit only their own).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SeenBy {
+    /// Only those who asked for them.
+    Owners,
+    /// The household: accounts in Home see one another's.
+    #[default]
+    Home,
+    /// Everyone who watches Live TV.
+    Everyone,
+}
+
 /// Live TV's settings (administrators', in Settings → Live TV).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -125,6 +145,65 @@ pub struct LiveSettings {
     /// don't (administrators always do).
     pub allowed_users: Vec<i64>,
     pub denied_users: Vec<i64>,
+    /// Recording Live TV is on: a feature in beta, off until an
+    /// administrator turns it on.
+    pub recording_enabled: bool,
+    /// Who may record, of those who may watch (administrators always do).
+    pub recording: Access,
+    /// Who sees the recordings others asked for.
+    pub recordings_seen_by: SeenBy,
+    /// The folder recordings go in (an absolute path, in no library's
+    /// folder). `None`: Pley's own, `recordings` in its data folder.
+    pub recordings_folder: Option<String>,
+    /// Seconds recorded before a program starts and after it ends, unless
+    /// whoever records it says otherwise.
+    pub recordings_padding_before: i64,
+    pub recordings_padding_after: i64,
+    /// What a recording leaves free on its disk worked out from the disk:
+    /// [`AUTO_FREE_SHARE`] of it, within [`AUTO_FREE_LEAST`] and
+    /// [`AUTO_FREE_MOST`]. Otherwise `recordings_min_free_gb`.
+    pub recordings_min_free_auto: bool,
+    /// A recording doesn't start, and stops, with less free on its disk, in
+    /// GB, unless that is worked out from the disk.
+    pub recordings_min_free_gb: u32,
+    /// The most space all recordings take, in GB; 0: as much as the disks
+    /// have, leaving what they keep free (Automatic).
+    pub recordings_max_gb: u32,
+    /// Recordings are deleted this many days after they end; 0: kept.
+    pub recordings_keep_days: u32,
+    /// The oldest recordings are deleted when a recording needs their room.
+    pub recordings_make_room: bool,
+}
+
+/// The share of its disk a recording leaves free when that is automatic.
+pub const AUTO_FREE_SHARE: u64 = 20; // 1/20th: 5 %
+/// The least and the most an automatic free space is, in bytes.
+pub const AUTO_FREE_LEAST: u64 = 10 << 30;
+pub const AUTO_FREE_MOST: u64 = 100 << 30;
+
+impl LiveSettings {
+    /// The bytes a recording leaves free on a disk of `total` bytes (none:
+    /// its size unknown).
+    pub fn min_free_bytes(&self, total: Option<u64>) -> u64 {
+        if self.recordings_min_free_auto {
+            total.map_or(AUTO_FREE_LEAST, |total| (total / AUTO_FREE_SHARE).clamp(AUTO_FREE_LEAST, AUTO_FREE_MOST))
+        } else {
+            u64::from(self.recordings_min_free_gb) << 30
+        }
+    }
+
+    /// Settings stored before free space could be automatic: automatic when
+    /// they kept the default, as chosen otherwise.
+    fn from_stored(json: &str) -> Option<Self> {
+        let mut settings: Self = serde_json::from_str(json).ok()?;
+        let has_auto = serde_json::from_str::<serde_json::Value>(json)
+            .ok()
+            .is_some_and(|v| v.get("recordings_min_free_auto").is_some());
+        if !has_auto {
+            settings.recordings_min_free_auto = settings.recordings_min_free_gb == 10;
+        }
+        Some(settings)
+    }
 }
 
 impl Default for LiveSettings {
@@ -140,6 +219,17 @@ impl Default for LiveSettings {
             hide_offline: true,
             allowed_users: Vec::new(),
             denied_users: Vec::new(),
+            recording_enabled: false,
+            recording: Access::Admins,
+            recordings_seen_by: SeenBy::Home,
+            recordings_folder: None,
+            recordings_padding_before: recordings::PADDING_BEFORE,
+            recordings_padding_after: recordings::PADDING_AFTER,
+            recordings_min_free_auto: true,
+            recordings_min_free_gb: 10,
+            recordings_max_gb: 0,
+            recordings_keep_days: 0,
+            recordings_make_room: false,
         }
     }
 }
@@ -158,6 +248,25 @@ impl LiveSettings {
         if self.max_height.is_some_and(|h| !(240..=2160).contains(&h)) {
             return Err(AppError::bad_request("max_height must be between 240 and 2160"));
         }
+        if self.recordings_min_free_gb > 100_000 {
+            return Err(AppError::bad_request("recordings_min_free_gb must be between 0 and 100,000"));
+        }
+        if self.recordings_max_gb > 1_000_000 {
+            return Err(AppError::bad_request("recordings_max_gb must be between 0 and 1,000,000"));
+        }
+        if self.recordings_keep_days > 3650 {
+            return Err(AppError::bad_request("recordings_keep_days must be between 0 and 3,650"));
+        }
+        for padding in [self.recordings_padding_before, self.recordings_padding_after] {
+            if !(0..=recordings::MAX_PADDING).contains(&padding) {
+                return Err(AppError::bad_request("recordings' padding must be between 0 and 3,600 seconds"));
+            }
+        }
+        if let Some(folder) = &self.recordings_folder
+            && (folder.len() > 1024 || !std::path::Path::new(folder).is_absolute())
+        {
+            return Err(AppError::bad_request("recordings_folder must be an absolute path"));
+        }
         Ok(())
     }
 }
@@ -167,6 +276,8 @@ impl LiveSettings {
 pub enum SourceKind {
     M3u,
     Xtream,
+    /// An HDHomeRun tuner on the network ([`hdhomerun`]).
+    Hdhomerun,
 }
 
 impl SourceKind {
@@ -174,6 +285,7 @@ impl SourceKind {
         match self {
             SourceKind::M3u => "m3u",
             SourceKind::Xtream => "xtream",
+            SourceKind::Hdhomerun => "hdhomerun",
         }
     }
 }
@@ -204,6 +316,8 @@ pub struct Source {
     pub guide_at: Option<i64>,
     pub guide_error: Option<String>,
     pub account: Option<xtream::Account>,
+    /// What an HDHomeRun says it is.
+    pub device: Option<hdhomerun::Device>,
     /// Channels it lists now, and of those hidden.
     pub channel_count: i64,
     pub hidden_count: i64,
@@ -254,6 +368,7 @@ pub struct SourceTest {
     pub groups: usize,
     pub guide_url: Option<String>,
     pub account: Option<xtream::Account>,
+    pub device: Option<hdhomerun::Device>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -277,20 +392,44 @@ struct SourceRow {
     guide_at: Option<i64>,
     guide_error: Option<String>,
     account: Option<String>,
+    guide_next: Option<i64>,
 }
 
 impl SourceRow {
     fn kind(&self) -> SourceKind {
-        if self.kind == "xtream" { SourceKind::Xtream } else { SourceKind::M3u }
+        match self.kind.as_str() {
+            "xtream" => SourceKind::Xtream,
+            "hdhomerun" => SourceKind::Hdhomerun,
+            _ => SourceKind::M3u,
+        }
     }
 
-    /// The guide read for it: its own, or an Xtream account's.
+    /// The guide read for it: its own, an Xtream account's, or an
+    /// HDHomeRun's from SiliconDust ([`hdhomerun::GUIDE`], which is read
+    /// with the device's key of the moment).
     fn effective_guide_url(&self) -> Option<String> {
         if !self.guide_url.trim().is_empty() {
             return Some(self.guide_url.trim().to_owned());
         }
-        (self.kind() == SourceKind::Xtream)
-            .then(|| xtream::guide_url(&xtream::base(&self.url), &self.username, &self.password))
+        match self.kind() {
+            SourceKind::Xtream => Some(xtream::guide_url(&xtream::base(&self.url), &self.username, &self.password)),
+            SourceKind::Hdhomerun => Some(hdhomerun::GUIDE.to_owned()),
+            SourceKind::M3u => None,
+        }
+    }
+
+    /// Whether its guide is SiliconDust's, which is read once a day at a
+    /// time of its own ([`hdhomerun::next_guide_in`]).
+    fn silicondust_guide(&self) -> bool {
+        self.kind() == SourceKind::Hdhomerun && self.guide_url.trim().is_empty()
+    }
+
+    /// What an HDHomeRun said it is, kept in `account`.
+    fn device(&self) -> Option<hdhomerun::Device> {
+        if self.kind() != SourceKind::Hdhomerun {
+            return None;
+        }
+        self.account.as_deref().and_then(|a| serde_json::from_str(a).ok())
     }
 }
 
@@ -311,6 +450,11 @@ pub struct Program {
     pub is_new: bool,
     pub is_live: bool,
     pub rating: Option<String>,
+    /// The asker's recording of it: `scheduled`, `recording`, `waiting` (under
+    /// way, but with no connection yet) or `conflict`.
+    pub recording: Option<&'static str>,
+    /// One of the asker's series records it.
+    pub series_rule: bool,
 }
 
 /// A channel, as apps get it.
@@ -465,6 +609,8 @@ impl ProgramRow {
             is_new: self.is_new,
             is_live: self.is_live,
             rating: self.rating.clone(),
+            recording: None,
+            series_rule: false,
         }
     }
 }
@@ -489,6 +635,9 @@ pub struct LiveTv {
     events: EventBus,
     settings: RwLock<Arc<LiveSettings>>,
     http: reqwest::Client,
+    /// For HDHomeRun tuners: their answers are read where they are, and a
+    /// redirect elsewhere isn't followed.
+    device_http: reqwest::Client,
     pub tuners: Arc<Tuners>,
     /// Logos and program pictures, kept a while ([`PICTURE_FRESH`]).
     pictures: PathBuf,
@@ -498,6 +647,15 @@ pub struct LiveTv {
     pictures_pruned: Mutex<Option<Instant>>,
     /// Guides are downloaded here before they are read.
     downloads: PathBuf,
+    /// SiliconDust's guide for each HDHomeRun, as last read from SiliconDust
+    /// (`<source id>.xml`), read again until it falls due.
+    kept_guides: PathBuf,
+    /// Where SiliconDust's guide is ([`crate::config::Config::silicondust`]).
+    silicondust: Option<String>,
+    /// When SiliconDust was last asked for each HDHomeRun's guide, and why
+    /// it failed if it did: it isn't asked again within the hour, whatever
+    /// asks ([`LiveTv::silicondust_guide`]).
+    silicondust_asked: Mutex<HashMap<i64, (Instant, Option<String>)>>,
     /// Sources being read now, and when each was last tried.
     refreshing: Mutex<HashSet<i64>>,
     /// Sources read once more when their read ends, their channels too when
@@ -520,6 +678,8 @@ pub struct LiveTv {
     /// What's on, as search finds it, read again a minute later or after a
     /// change (see [`LiveTv::airing_titled`]).
     airing: Mutex<Option<Arc<Airing>>>,
+    /// What records, and what is recording ([`recordings`]).
+    recorder: recordings::Recorder,
 }
 
 /// The programs on (and starting within the minute) when read, their
@@ -577,6 +737,22 @@ impl Lineup {
 impl Lineup {
     fn shown(&self) -> impl Iterator<Item = &ChannelRow> {
         self.rows.iter().zip(&self.shown).filter(|(_, shown)| **shown).map(|(c, _)| c)
+    }
+
+    /// The same channel on the other sources ([`LiveTv::twins`]).
+    fn twins(&self, channel: &ChannelRow) -> Vec<&ChannelRow> {
+        let Some(key) = channel.guide_key() else { return Vec::new() };
+        if !self.failover.contains(&channel.source_id) {
+            return Vec::new();
+        }
+        let mut twins: Vec<&ChannelRow> = self
+            .rows
+            .iter()
+            .filter(|c| c.source_id != channel.source_id && self.failover.contains(&c.source_id))
+            .filter(|c| c.offline_since.is_none() && c.guide_key() == Some(key))
+            .collect();
+        twins.sort_by_key(|c| (c.source_id, c.position));
+        twins
     }
 }
 
@@ -682,32 +858,44 @@ impl LiveTv {
         events: EventBus,
         transcoder: Arc<Transcoder>,
         cache_dir: PathBuf,
+        silicondust: Option<String>,
+        recorder: recordings::Recorder,
     ) -> anyhow::Result<Arc<Self>> {
         let stored: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
             .bind(SETTINGS_KEY)
             .fetch_optional(&db.read)
             .await?;
-        let settings: LiveSettings = stored.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let settings = stored.as_deref().and_then(LiveSettings::from_stored).unwrap_or_default();
         let http = reqwest::Client::builder()
             .user_agent(concat!("pley/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(10))
             .build()?;
+        let device_http = reqwest::Client::builder()
+            .user_agent(concat!("pley/", env!("CARGO_PKG_VERSION")))
+            .connect_timeout(Duration::from_secs(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?;
         let settings = RwLock::new(Arc::new(settings));
         let (played_tx, played) = tokio::sync::mpsc::unbounded_channel();
-        let tuners = Tuners::new(transcoder, events.clone(), http.clone(), played_tx);
+        let tuners = Tuners::new(transcoder, events.clone(), http.clone(), device_http.clone(), played_tx);
         let pictures = cache_dir.join("live").join("pictures");
         let downloads = cache_dir.join("live").join("downloads");
+        let kept_guides = cache_dir.join("live").join("silicondust");
         let _ = std::fs::remove_dir_all(&downloads);
         let live = Arc::new(Self {
             db,
             events,
             settings,
             http,
+            device_http,
             tuners,
             pictures,
             failed_pictures: Mutex::default(),
             pictures_pruned: Mutex::default(),
             downloads,
+            kept_guides,
+            silicondust,
+            silicondust_asked: Mutex::default(),
             refreshing: Mutex::default(),
             again: Mutex::default(),
             tried: Mutex::default(),
@@ -718,6 +906,7 @@ impl LiveTv {
             generation: AtomicU64::new(0),
             logos_ahead: Mutex::default(),
             airing: Mutex::default(),
+            recorder,
         });
         // Whether channels played, as the tuners find out (until Live TV goes).
         let weak = Arc::downgrade(&live);
@@ -743,8 +932,25 @@ impl LiveTv {
         self.settings.read().clone()
     }
 
-    pub async fn save_settings(&self, settings: LiveSettings) -> Result<Arc<LiveSettings>, AppError> {
+    /// Checks and keeps `settings`.
+    pub async fn save_settings(self: &Arc<Self>, mut settings: LiveSettings) -> Result<Arc<LiveSettings>, AppError> {
+        settings.recordings_folder = settings.recordings_folder.map(|f| f.trim().to_owned()).filter(|f| !f.is_empty());
+        // Pley's own folder named is no folder chosen.
+        if settings.recordings_folder.as_deref().map(std::path::Path::new) == Some(self.own_recordings_dir()) {
+            settings.recordings_folder = None;
+        }
         settings.check()?;
+        let _changing = self.changing_folders().await;
+        // Made before they're kept: nothing is kept that can't be written.
+        self.check_recordings_folder(&settings, &self.settings()).await?;
+        self.store_settings(settings).await
+    }
+
+    /// Keeps `settings`, checked already, and goes by them.
+    pub(crate) async fn store_settings(
+        self: &Arc<Self>,
+        settings: LiveSettings,
+    ) -> Result<Arc<LiveSettings>, AppError> {
         let json = serde_json::to_string(&settings).map_err(|e| AppError::Internal(e.into()))?;
         sqlx::query(
             "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -755,32 +961,72 @@ impl LiveTv {
         .await
         .map_err(|e| AppError::Internal(e.into()))?;
         let settings = Arc::new(settings);
-        *self.settings.write() = settings.clone();
+        let was = std::mem::replace(&mut *self.settings.write(), settings.clone());
         self.changed();
+        self.settings_changed(was.recordings_seen_by).await;
+        self.recordings_changed();
+        self.end_revoked().await;
         Ok(settings)
     }
 
-    /// Whether `user` may watch Live TV.
+    /// Ends what the accounts that may no longer watch Live TV are watching:
+    /// who may is asked as they start, and a stream goes on for hours.
+    pub async fn end_revoked(self: &Arc<Self>) {
+        let ending = self.tuners.watchers().into_iter().map(|user_id| self.end_if_revoked(user_id));
+        futures::future::join_all(ending).await;
+    }
+
+    /// Ends what `user_id` is watching if it may no longer watch Live TV. In a
+    /// task of its own: the request that took it may be dropped as this
+    /// waits, and nothing would ask again.
+    pub async fn end_if_revoked(self: &Arc<Self>, user_id: i64) {
+        let this = self.clone();
+        let _ = tokio::spawn(async move { this.end_unless_allowed(user_id).await }).await;
+    }
+
+    async fn end_unless_allowed(&self, user_id: i64) {
+        let may = match AuthUser::load(&self.db, user_id).await {
+            Ok(Some(user)) => self.allowed(&user).await,
+            // Disabled or deleted.
+            Ok(None) => Ok(false),
+            Err(err) => Err(err),
+        };
+        match may {
+            Ok(true) => {}
+            Ok(false) => {
+                if self.tuners.stop_user(user_id) {
+                    tracing::info!(user = user_id, "Live TV was taken from an account watching it: stopped");
+                }
+            }
+            Err(err) => tracing::warn!("whether account {user_id} may still watch Live TV isn't known: {err}"),
+        }
+    }
+
     /// Whether `user` may watch Live TV: administrators always (whatever
     /// signed them in), the people let in or kept out by name as they were,
     /// and the rest as `access` says.
     pub async fn may_watch(&self, user: &AuthUser) -> bool {
+        self.allowed(user).await.unwrap_or(false)
+    }
+
+    /// [`Self::may_watch`], or why that isn't known.
+    pub(crate) async fn allowed(&self, user: &AuthUser) -> sqlx::Result<bool> {
         let settings = self.settings();
         if user.is_admin || self.account_is_admin(user.id).await {
-            return true;
+            return Ok(true);
         }
         if settings.denied_users.contains(&user.id) {
-            return false;
+            return Ok(false);
         }
         if settings.allowed_users.contains(&user.id) {
-            return true;
+            return Ok(true);
         }
         let age = user.max_age.is_none() || settings.age_limited;
-        match settings.access {
+        Ok(match settings.access {
             Access::Admins => false,
-            Access::Home => age && self.in_home(user.id).await,
+            Access::Home => age && self.in_home(user.id).await?,
             Access::Everyone => age,
-        }
+        })
     }
 
     pub async fn check_access(&self, user: &AuthUser) -> Result<(), AppError> {
@@ -814,19 +1060,18 @@ impl LiveTv {
     }
 
     /// Whether the account is one of the household's (in Home).
-    async fn in_home(&self, user_id: i64) -> bool {
-        sqlx::query_scalar::<_, bool>("SELECT home FROM users WHERE id = ?")
+    pub(crate) async fn in_home(&self, user_id: i64) -> sqlx::Result<bool> {
+        let home = sqlx::query_scalar::<_, bool>("SELECT home FROM users WHERE id = ?")
             .bind(user_id)
             .fetch_optional(&self.db.read)
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or(false)
+            .await?;
+        Ok(home.unwrap_or(false))
     }
 
     /// Reads sources that are due, every minute, until `stopping`.
     pub fn start(self: &Arc<Self>, stopping: CancellationToken) {
         self.tuners.start(stopping.clone());
+        self.start_recordings(stopping.clone());
         let this = self.clone();
         tokio::spawn(async move {
             // Leave start-up to the libraries first.
@@ -862,7 +1107,12 @@ impl LiveTv {
             let tried_lately = self.tried.lock().get(&source.id).is_some_and(|t| t.elapsed() < RETRY_AFTER);
             let channels_due = source.channels_at.is_none_or(|t| now() - t >= every);
             let guided = source.effective_guide_url().is_some() || own_guided.contains(&source.id);
-            let guide_due = guided && source.guide_at.is_none_or(|t| now() - t >= every);
+            let guide_due = guided
+                && if source.silicondust_guide() {
+                    source.guide_next.is_none_or(|t| now() >= t)
+                } else {
+                    source.guide_at.is_none_or(|t| now() - t >= every)
+                };
             if (channels_due || guide_due) && !tried_lately {
                 self.refresh(source.id, channels_due, true).await;
             }
@@ -950,7 +1200,9 @@ impl LiveTv {
     /// nobody is watching (a try takes one of their connections).
     async fn recheck_offline(&self) {
         let Ok(sources) = self.source_rows().await else { return };
-        for source in sources.into_iter().filter(|s| s.enabled) {
+        // A try would take one of an HDHomeRun's tuners, which a recording or
+        // another app may need; its channels play again when someone tunes.
+        for source in sources.into_iter().filter(|s| s.enabled && s.kind() != SourceKind::Hdhomerun) {
             let sql = format!(
                 "SELECT {CHANNEL_COLUMNS} FROM live_channels c WHERE c.source_id = ? AND c.offline_since IS NOT NULL \
                  AND c.missing_since IS NULL AND c.hidden = 0 AND (c.offline_checked IS NULL OR c.offline_checked < ?) \
@@ -1062,7 +1314,10 @@ impl LiveTv {
                     counts.iter().find(|(id, ..)| *id == r.id).map(|(_, c, h)| (*c, *h)).unwrap_or((0, 0));
                 Source {
                     kind: r.kind(),
-                    account: r.account.as_deref().and_then(|a| serde_json::from_str(a).ok()),
+                    account: (r.kind() == SourceKind::Xtream)
+                        .then(|| r.account.as_deref().and_then(|a| serde_json::from_str(a).ok()))
+                        .flatten(),
+                    device: r.device(),
                     password_set: !r.password.is_empty(),
                     channel_count: count,
                     hidden_count: hidden,
@@ -1105,9 +1360,18 @@ impl LiveTv {
         if input.name.trim().is_empty() {
             return Err(AppError::bad_request("a source needs a name"));
         }
-        let url = url::Url::parse(input.url.trim()).map_err(|_| AppError::bad_request("the address isn't a URL"))?;
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err(AppError::bad_request("the address must start with http:// or https://"));
+        if input.kind == SourceKind::Hdhomerun {
+            if hdhomerun::base(&input.url).is_none() {
+                return Err(AppError::bad_request(
+                    "the HDHomeRun's address must be its name or IP address, such as hdhomerun.local or 192.168.1.20",
+                ));
+            }
+        } else {
+            let url =
+                url::Url::parse(input.url.trim()).map_err(|_| AppError::bad_request("the address isn't a URL"))?;
+            if !matches!(url.scheme(), "http" | "https") {
+                return Err(AppError::bad_request("the address must start with http:// or https://"));
+            }
         }
         if input.kind == SourceKind::Xtream && input.username.trim().is_empty() {
             return Err(AppError::bad_request("an Xtream Codes account needs its user name"));
@@ -1130,10 +1394,7 @@ impl LiveTv {
 
     pub async fn add_source(self: &Arc<Self>, input: SourceInput) -> Result<Source, AppError> {
         Self::check_input(&input)?;
-        let url = match input.kind {
-            SourceKind::Xtream => xtream::base(&input.url),
-            SourceKind::M3u => input.url.trim().to_owned(),
-        };
+        let url = source_url(&input);
         let id: i64 = sqlx::query_scalar(
             "INSERT INTO live_sources (uid, name, kind, url, username, password, guide_url, user_agent, \
              max_connections, enabled, sort_groups, failover, created_at) \
@@ -1162,10 +1423,7 @@ impl LiveTv {
     pub async fn update_source(self: &Arc<Self>, id: i64, input: SourceInput) -> Result<Source, AppError> {
         Self::check_input(&input)?;
         let before = self.source_row(id).await?;
-        let url = match input.kind {
-            SourceKind::Xtream => xtream::base(&input.url),
-            SourceKind::M3u => input.url.trim().to_owned(),
-        };
+        let url = source_url(&input);
         let password = input.password.clone().unwrap_or(before.password.clone());
         let reread = url != before.url
             || input.kind != before.kind()
@@ -1195,6 +1453,7 @@ impl LiveTv {
         // Before its tuners stop: a channel asked for meanwhile finds no copy on it.
         self.changed();
         if !input.enabled {
+            self.stop_recordings_of(None, Some(id));
             self.tuners.stop_source(id).await;
         }
         if reread {
@@ -1204,7 +1463,10 @@ impl LiveTv {
     }
 
     pub async fn delete_source(&self, id: i64) -> Result<(), AppError> {
+        self.stop_recordings_of(None, Some(id));
         self.tuners.stop_source(id).await;
+        let _ = tokio::fs::remove_file(self.kept_guides.join(format!("{id}.xml"))).await;
+        self.silicondust_asked.lock().remove(&id);
         let done = sqlx::query("DELETE FROM live_sources WHERE id = ?")
             .bind(id)
             .execute(&self.db.write)
@@ -1245,7 +1507,7 @@ impl LiveTv {
             uid: String::new(),
             name: input.name.clone(),
             kind: input.kind.as_str().into(),
-            url: if input.kind == SourceKind::Xtream { xtream::base(&input.url) } else { input.url.trim().into() },
+            url: source_url(&input),
             username: input.username.trim().into(),
             password,
             guide_url: input.guide_url.trim().into(),
@@ -1260,6 +1522,7 @@ impl LiveTv {
             guide_at: None,
             guide_error: None,
             account: None,
+            guide_next: None,
         };
         let listed = self.list_channels(&row).await.map_err(|e| AppError::BadRequest(format!("{e:#}")))?;
         let groups: HashSet<&str> = listed.entries.iter().map(|e| e.group.as_str()).collect();
@@ -1268,6 +1531,7 @@ impl LiveTv {
             groups: groups.len(),
             guide_url: listed.guide_url.or_else(|| row.effective_guide_url()).map(|u| redact(&u, &row.password)),
             account: listed.account,
+            device: listed.device,
         })
     }
 
@@ -1402,7 +1666,7 @@ impl LiveTv {
                 if playlist.entries.is_empty() {
                     bail!("the playlist lists no channels");
                 }
-                Ok(Listed { entries: playlist.entries, guide_url: playlist.guide_url, account: None })
+                Ok(Listed { entries: playlist.entries, guide_url: playlist.guide_url, account: None, device: None })
             }
             SourceKind::Xtream => {
                 let base = xtream::base(&source.url);
@@ -1439,9 +1703,48 @@ impl LiveTv {
                         user_agent: None,
                     })
                     .collect();
-                Ok(Listed { entries, guide_url: None, account: Some(account) })
+                Ok(Listed { entries, guide_url: None, account: Some(account), device: None })
+            }
+            SourceKind::Hdhomerun => {
+                let base = hdhomerun::base(&source.url).context("the HDHomeRun's address isn't one")?;
+                let found = self.discover(&base).await?;
+                let address = hdhomerun::lineup_address(&found, &base);
+                let lineup = self.device_json(&address, hdhomerun::MAX_LINEUP_BYTES).await?;
+                let entries = hdhomerun::lineup(&lineup, &base, found.own_host.as_deref());
+                if entries.is_empty() {
+                    bail!("the HDHomeRun has no channels it can play: scan for channels in its own app first");
+                }
+                Ok(Listed { entries, guide_url: None, account: None, device: Some(found.device) })
             }
         }
+    }
+
+    /// What the HDHomeRun at `base` says it is (`discover.json`).
+    async fn discover(&self, base: &url::Url) -> anyhow::Result<hdhomerun::Discovered> {
+        let url = base.join("discover.json").context("the HDHomeRun's address isn't one")?;
+        let json = self.device_json(&url, hdhomerun::MAX_DISCOVER_BYTES).await?;
+        hdhomerun::discovered(&json).map_err(|e| anyhow::anyhow!(e))
+    }
+
+    /// JSON from an HDHomeRun, read where it is (no redirects) and no
+    /// larger than `max`.
+    async fn device_json(&self, url: &url::Url, max: usize) -> anyhow::Result<serde_json::Value> {
+        let mut resp = self
+            .device_http
+            .get(url.clone())
+            .timeout(Duration::from_secs(20))
+            .send()
+            .await
+            .map_err(|e| anyhow::anyhow!("{}", describe(&e)))?;
+        if !resp.status().is_success() {
+            bail!("the HDHomeRun answered {}", resp.status());
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = resp.chunk().await.map_err(|e| anyhow::anyhow!("{}", describe(&e)))? {
+            anyhow::ensure!(bytes.len() + chunk.len() <= max, "the HDHomeRun's answer is too large");
+            bytes.extend_from_slice(&chunk);
+        }
+        serde_json::from_slice(&bytes).context("the address doesn't answer as an HDHomeRun does")
     }
 
     async fn refresh_channels(&self, id: i64) -> anyhow::Result<()> {
@@ -1449,6 +1752,7 @@ impl LiveTv {
         let listed = self.list_channels(&source).await?;
         let at = now();
         let mut tx = self.db.write.begin().await?;
+        keep_moved_channels(&mut tx, id, &listed.entries).await?;
         sqlx::query("UPDATE live_channels SET missing_since = COALESCE(missing_since, ?) WHERE source_id = ?")
             .bind(at)
             .bind(id)
@@ -1488,8 +1792,12 @@ impl LiveTv {
         if source.guide_url.is_empty() && listed.guide_url.is_some() {
             set.push_str(", guide_url = ?");
         }
-        if listed.account.is_some() {
+        if listed.account.is_some() || listed.device.is_some() {
             set.push_str(", account = ?");
+        }
+        // A tuner has as many connections as it has tuners.
+        if listed.device.is_some() {
+            set.push_str(", max_connections = ?");
         }
         set.push_str(" WHERE id = ?");
         let mut query = sqlx::query(sqlx::AssertSqlSafe(set.as_str())).bind(at);
@@ -1500,6 +1808,11 @@ impl LiveTv {
         }
         if let Some(account) = &listed.account {
             query = query.bind(serde_json::to_string(account)?);
+        } else if let Some(device) = &listed.device {
+            query = query.bind(serde_json::to_string(device)?);
+        }
+        if let Some(device) = &listed.device {
+            query = query.bind(device.tuners);
         }
         query.bind(id).execute(&mut *tx).await?;
         tx.commit().await?;
@@ -1524,10 +1837,12 @@ impl LiveTv {
                 .await?;
             return Ok(None);
         }
+        let device = source.kind() == SourceKind::Hdhomerun;
         // The source's guide first: channels are listed once it's here. One
         // that can't be read still leaves its channels' own guides to read.
         let downloaded = match &main {
-            Some(url) => Some(self.download_guide(url, &source).await),
+            Some(_) if source.silicondust_guide() => Some(self.silicondust_guide(&source, scheduled).await),
+            Some(url) => Some(self.download_guide(url, &source, "").await),
             None => None,
         };
         // Channels set by hand until now are seen by this read: no guide read
@@ -1579,7 +1894,18 @@ impl LiveTv {
                         }
                         // Made whether or not a guide channel is set, so that
                         // clearing it falls back to this at once.
-                        if let Some(id) = index.matching(&c.guide_id, c.display_name()) {
+                        // A tuner's channel is found by its number (`5.1`) first,
+                        // which guides name tuners' channels by, as written:
+                        // `2.11` isn't `21.1`. A name that is only its number
+                        // isn't compared as a name.
+                        let matched = if device {
+                            let name = c.display_name();
+                            let name = if name == c.guide_id { "" } else { name };
+                            index.by_number(&c.guide_id).or_else(|| index.matching(&c.guide_id, name))
+                        } else {
+                            index.matching(&c.guide_id, c.display_name())
+                        };
+                        if let Some(id) = matched {
                             matches.insert(c.id, id.to_owned());
                             wanted.insert(id.to_owned());
                         }
@@ -1707,8 +2033,8 @@ impl LiveTv {
             for p in batch {
                 sqlx::query(
                     "INSERT OR REPLACE INTO live_programs (source_id, guide_id, start, stop, title, subtitle, description, \
-                     categories, image, season, episode, is_new, is_live, rating) \
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     categories, image, season, episode, is_new, is_live, rating, program_key, title_key) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(id)
                 .bind(&p.channel)
@@ -1724,22 +2050,41 @@ impl LiveTv {
                 .bind(p.is_new)
                 .bind(p.is_live)
                 .bind(&p.rating)
+                .bind(&p.program_key)
+                .bind(plan::fold(&p.title))
                 .execute(&mut *tx)
                 .await?;
             }
             tx.commit().await?;
+        }
+        // Whether it marks anything new: one that marks nothing has a series
+        // of new episodes record each episode once. One read in part only
+        // says it does.
+        let marks_new = programs.iter().any(|p| p.is_new);
+        if marks_new || (main_failed.is_none() && !programs.is_empty()) {
+            sqlx::query("UPDATE live_sources SET guide_marks_new = ? WHERE id = ?")
+                .bind(marks_new)
+                .bind(id)
+                .execute(&self.db.write)
+                .await?;
         }
         // A source's guide that failed is read again soon, as it was before
         // channels had guides of their own: its time stays.
         if main_failed.is_some() {
             bail!("{}", guide_error(&errors).unwrap_or_default());
         }
-        sqlx::query("UPDATE live_sources SET guide_at = ?, guide_error = ? WHERE id = ?")
-            .bind(now())
-            .bind(guide_error(&errors))
-            .bind(id)
-            .execute(&self.db.write)
-            .await?;
+        // When SiliconDust is asked next was set as it was asked
+        // ([`Self::silicondust_guide`]); another guide has no such time.
+        sqlx::query(
+            "UPDATE live_sources SET guide_at = ?, guide_error = ?, guide_next = CASE WHEN ? THEN guide_next END \
+             WHERE id = ?",
+        )
+        .bind(now())
+        .bind(guide_error(&errors))
+        .bind(source.silicondust_guide())
+        .bind(id)
+        .execute(&self.db.write)
+        .await?;
         Ok(Some(count))
     }
 
@@ -1763,7 +2108,7 @@ impl LiveTv {
         from: i64,
         to: i64,
     ) -> anyhow::Result<Vec<OwnRead>> {
-        let path = self.download_guide(&guide.url, source).await?;
+        let path = self.download_guide(&guide.url, source, "").await?;
         // What each address names after `#`, and its channels' ids and names.
         let wanted = guide
             .channels
@@ -1839,15 +2184,88 @@ impl LiveTv {
             bail!("the provider answered {}", resp.status());
         }
         let mut bytes = Vec::new();
-        while let Some(chunk) = resp.chunk().await? {
+        while let Some(chunk) = resp.chunk().await.map_err(reqwest::Error::without_url)? {
             anyhow::ensure!(bytes.len() + chunk.len() <= max, "the answer is larger than {} MB", max >> 20);
             bytes.extend_from_slice(&chunk);
         }
         Ok(bytes)
     }
 
-    /// The guide at `url` (or a file on this computer) in a file to read.
-    async fn download_guide(&self, url: &str, source: &SourceRow) -> anyhow::Result<PathBuf> {
+    /// SiliconDust's guide for an HDHomeRun, in a file to read. SiliconDust
+    /// asks apps to read it once a day, at a time of their own: it is asked
+    /// when it falls due (`guide_next`, a random 20 to 28 hours after the
+    /// last time), or when an administrator asks (`scheduled` false) and it
+    /// wasn't asked in the last hour. Otherwise the copy kept from the last
+    /// time is read again, so that channels set since find their programs.
+    /// Whatever asks, it isn't asked twice within the hour: after a read that
+    /// failed, that failure is given again meanwhile. It is read with the key
+    /// the device gives just then (the key changes daily), which no error or
+    /// log carries.
+    async fn silicondust_guide(&self, source: &SourceRow, scheduled: bool) -> anyhow::Result<PathBuf> {
+        const HOUR: Duration = Duration::from_secs(3600);
+        let kept = self.kept_guides.join(format!("{}.xml", source.id));
+        let kept_age =
+            tokio::fs::metadata(&kept).await.ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok());
+        // Asked within the hour, and the error if that failed.
+        let lately = self
+            .silicondust_asked
+            .lock()
+            .get(&source.id)
+            .filter(|(at, _)| at.elapsed() < HOUR)
+            .map(|(_, failed)| failed.clone());
+        let ask = lately.is_none()
+            && if scheduled {
+                source.guide_next.is_none_or(|t| now() >= t)
+            } else {
+                kept_age.is_none_or(|age| age >= HOUR)
+            };
+        if !ask {
+            tokio::fs::create_dir_all(&self.downloads).await?;
+            let path = self.downloads.join(format!("{}.xml", uuid::Uuid::new_v4().simple()));
+            if tokio::fs::copy(&kept, &path).await.is_ok() {
+                return Ok(path);
+            }
+            match lately {
+                Some(Some(failed)) => bail!("{failed}"),
+                Some(None) => bail!("SiliconDust's guide wasn't kept: it is asked for again within the hour"),
+                // None kept (the cache was emptied): asked again.
+                None => {}
+            }
+        }
+        let asked: anyhow::Result<PathBuf> = async {
+            let base = hdhomerun::base(&source.url).context("the HDHomeRun's address isn't one")?;
+            let found = self.discover(&base).await?;
+            let auth = found.auth.context("the HDHomeRun gave no key to read SiliconDust's guide with")?;
+            let guide = self.silicondust.as_deref().context("SiliconDust's guide isn't read here")?;
+            let url = hdhomerun::guide_url(guide, &auth).context("SiliconDust's guide address isn't one")?;
+            self.download_guide(&url, source, &auth).await
+        }
+        .await;
+        self.silicondust_asked
+            .lock()
+            .insert(source.id, (Instant::now(), asked.as_ref().err().map(|e| format!("{e:#}"))));
+        // Asked again a day on, or in an hour after it failed, whatever the
+        // guide turns out to hold.
+        let next = now() + if asked.is_ok() { hdhomerun::next_guide_in() } else { 3600 };
+        sqlx::query("UPDATE live_sources SET guide_next = ? WHERE id = ?")
+            .bind(next)
+            .bind(source.id)
+            .execute(&self.db.write)
+            .await?;
+        if let Ok(path) = &asked {
+            let _ = tokio::fs::create_dir_all(&self.kept_guides).await;
+            if let Err(err) = tokio::fs::copy(path, &kept).await {
+                tracing::warn!(source = source.id, "keeping SiliconDust's guide failed: {err}");
+            }
+        }
+        asked
+    }
+
+    /// The guide at `url` (or a file on this computer) in a file to read;
+    /// `secret`, a key the address carries besides the source's password,
+    /// is kept out of errors too.
+    async fn download_guide(&self, url: &str, source: &SourceRow, secret: &str) -> anyhow::Result<PathBuf> {
+        let hide = |text: String| redact(&redact(&text, &source.password), secret);
         use tokio::io::AsyncWriteExt;
         tokio::fs::create_dir_all(&self.downloads).await?;
         let path = self.downloads.join(format!("{}.xml", uuid::Uuid::new_v4().simple()));
@@ -1870,16 +2288,14 @@ impl LiveTv {
         if !source.user_agent.is_empty() {
             req = req.header(reqwest::header::USER_AGENT, &source.user_agent);
         }
-        let mut resp = req.send().await.map_err(|e| anyhow::anyhow!("{}", redact(&describe(&e), &source.password)))?;
+        let mut resp = req.send().await.map_err(|e| anyhow::anyhow!("{}", hide(describe(&e))))?;
         if !resp.status().is_success() {
             bail!("the guide's server answered {}", resp.status());
         }
         let mut file = tokio::fs::File::create(&path).await?;
         let written: anyhow::Result<()> = async {
             let mut written = 0u64;
-            while let Some(chunk) =
-                resp.chunk().await.map_err(|e| anyhow::anyhow!("{}", redact(&describe(&e), &source.password)))?
-            {
+            while let Some(chunk) = resp.chunk().await.map_err(|e| anyhow::anyhow!("{}", hide(describe(&e))))? {
                 written += chunk.len() as u64;
                 anyhow::ensure!(written <= MAX_GUIDE_BYTES, "the guide is larger than {} GB", MAX_GUIDE_BYTES >> 30);
                 file.write_all(&chunk).await?;
@@ -1936,27 +2352,15 @@ impl LiveTv {
     /// hides the copies to list a channel once), but not offline ones. A
     /// channel without a guide channel has none. From the lineup kept.
     pub(crate) async fn twins(&self, channel: &ChannelRow) -> Result<Vec<ChannelRow>, AppError> {
-        let Some(key) = channel.guide_key() else { return Ok(Vec::new()) };
-        let lineup = self.lineup().await?;
-        if !lineup.failover.contains(&channel.source_id) {
-            return Ok(Vec::new());
-        }
-        let mut twins: Vec<ChannelRow> = lineup
-            .rows
-            .iter()
-            .filter(|c| c.source_id != channel.source_id && lineup.failover.contains(&c.source_id))
-            .filter(|c| c.offline_since.is_none() && c.guide_key() == Some(key))
-            .cloned()
-            .collect();
-        twins.sort_by_key(|c| (c.source_id, c.position));
-        Ok(twins)
+        Ok(self.lineup().await?.twins(channel).into_iter().cloned().collect())
     }
 
     /// The channel's source: its connection limit and user agent.
-    pub(crate) async fn source_of(&self, channel: &ChannelRow) -> Result<(String, i64, String), AppError> {
+    pub(crate) async fn source_of(&self, channel: &ChannelRow) -> Result<SourceOf, AppError> {
         let s = self.source_row(channel.source_id).await?;
+        let device = s.kind() == SourceKind::Hdhomerun;
         let agent = channel.user_agent.clone().filter(|a| !a.is_empty()).unwrap_or(s.user_agent);
-        Ok((s.name, s.max_connections, agent))
+        Ok(SourceOf { name: s.name, max_connections: s.max_connections, user_agent: agent, device })
     }
 
     async fn favorites(&self, user_id: i64) -> Result<HashSet<i64>, AppError> {
@@ -2118,7 +2522,8 @@ impl LiveTv {
     /// Channels as apps get them, with what's on now and next.
     async fn channels_out(&self, user: &AuthUser, rows: &[&ChannelRow]) -> Result<Vec<Channel>, AppError> {
         let favorites = self.favorites(user.id).await?;
-        let programs = self.programs_of(rows, now(), now() + 12 * 3600).await?;
+        let mut programs = self.programs_of(rows, now(), now() + 12 * 3600).await?;
+        self.mark_recordings(user.id, &mut programs).await?;
         let uids = self.source_uids().await?;
         Ok(rows
             .iter()
@@ -2365,7 +2770,7 @@ impl LiveTv {
     /// (every channel `user` sees when `None`).
     pub async fn guide(
         &self,
-        _user: &AuthUser,
+        user: &AuthUser,
         from: i64,
         to: i64,
         ids: Option<&HashSet<i64>>,
@@ -2375,7 +2780,8 @@ impl LiveTv {
         }
         let lineup = self.lineup().await?;
         let rows: Vec<&ChannelRow> = lineup.shown().filter(|c| ids.is_none_or(|ids| ids.contains(&c.id))).collect();
-        let programs = self.programs_of(&rows, from, to).await?;
+        let mut programs = self.programs_of(&rows, from, to).await?;
+        self.mark_recordings(user.id, &mut programs).await?;
         Ok(Guide { from, to, programs })
     }
 
@@ -2615,7 +3021,8 @@ impl LiveTv {
         let failed = match tokio::time::timeout(Duration::from_secs(20), fetched).await {
             Ok(Ok(path)) => return Ok(path),
             Ok(Err(err)) => {
-                tracing::debug!(url, "live TV picture not downloaded: {err:#}");
+                // Not its address, which may carry the provider's password.
+                tracing::debug!("live TV picture not downloaded: {err:#}");
                 "the picture can't be downloaded"
             }
             Err(_) => "the picture took too long to download",
@@ -2705,10 +3112,20 @@ fn lightened(img: &image::DynamicImage) -> Option<image::RgbaImage> {
     Some(rgba)
 }
 
+/// What tuning a channel needs of its source ([`LiveTv::source_of`]).
+pub(crate) struct SourceOf {
+    pub name: String,
+    pub max_connections: i64,
+    pub user_agent: String,
+    /// An HDHomeRun's ([`hdhomerun`]).
+    pub device: bool,
+}
+
 struct Listed {
     entries: Vec<m3u::Entry>,
     guide_url: Option<String>,
     account: Option<xtream::Account>,
+    device: Option<hdhomerun::Device>,
 }
 
 /// Channels in their order: by number where they have one (numerically),
@@ -2773,6 +3190,58 @@ fn split_region(name: &str) -> Option<(&str, &str)> {
     };
     let (region, rest) = (region.trim(), rest.trim().trim_start_matches(['|', ':', '-']).trim());
     (!region.is_empty() && region.chars().count() <= 16 && !rest.is_empty()).then_some((region, rest))
+}
+
+/// A source's address as it is kept: an Xtream server's base, an
+/// HDHomeRun's `http://host/`, a playlist's as typed.
+fn source_url(input: &SourceInput) -> String {
+    match input.kind {
+        SourceKind::Xtream => xtream::base(&input.url),
+        SourceKind::Hdhomerun => hdhomerun::base(&input.url).map(String::from).unwrap_or_default(),
+        SourceKind::M3u => input.url.trim().to_owned(),
+    }
+}
+
+/// Has the channels of source `id` that are listed at another address now
+/// (a playlist names a channel by it: a new password or domain changes them
+/// all) go on as the channels they were, with who likes them, what they are
+/// set to and the recordings scheduled on them: a new one of the same name,
+/// guide id and group as one no longer listed takes its place, in order
+/// where several are alike.
+async fn keep_moved_channels(tx: &mut sqlx::SqliteConnection, id: i64, listed: &[m3u::Entry]) -> sqlx::Result<()> {
+    let known: Vec<(i64, String, String, String, String)> = sqlx::query_as(
+        "SELECT id, key, name, guide_id, group_name FROM live_channels WHERE source_id = ? \
+         ORDER BY missing_since IS NOT NULL, position",
+    )
+    .bind(id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let still: HashSet<&str> = listed.iter().map(|e| e.key.as_str()).collect();
+    let mut gone: HashMap<(&str, &str, &str), VecDeque<i64>> = HashMap::new();
+    for (channel, key, name, guide_id, group) in &known {
+        if !still.contains(key.as_str()) {
+            gone.entry((name, guide_id, group)).or_default().push_back(*channel);
+        }
+    }
+    if gone.is_empty() {
+        return Ok(());
+    }
+    // One listed twice (an Xtream channel in two groups) is one channel.
+    let mut seen: HashSet<&str> = known.iter().map(|(_, key, ..)| key.as_str()).collect();
+    for e in listed {
+        if !seen.insert(&e.key) {
+            continue;
+        }
+        let alike = gone.get_mut(&(e.name.as_str(), e.guide_id.as_str(), e.group.as_str()));
+        if let Some(channel) = alike.and_then(VecDeque::pop_front) {
+            sqlx::query("UPDATE live_channels SET key = ? WHERE id = ?")
+                .bind(&e.key)
+                .bind(channel)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 /// A short id for a new source: six hex digits, like those given to the
@@ -2881,6 +3350,16 @@ impl<'a> GuideIndex<'a> {
             index.loose.remove(&loose);
         }
         index
+    }
+
+    /// The guide's channel with programs that a tuner's channel `number`
+    /// (`5.1`) is named by, written as it is, when the guide has none under
+    /// `number` as an id.
+    fn by_number(&self, number: &str) -> Option<&'a str> {
+        if self.scheduled.contains(number) {
+            return None;
+        }
+        self.as_written.get(&number.trim().to_lowercase()).copied().filter(|found| *found != number)
     }
 
     /// The guide's channel for one whose source gives it `id` and `name`,
@@ -3435,6 +3914,82 @@ fn beside_in(ids: &[i64], id: i64, forward: bool) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn channels_at_new_addresses_are_the_ones_they_were() {
+        use super::{Db, keep_moved_channels, m3u};
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("pley.db")).await.unwrap();
+        let insert =
+            "INSERT INTO live_sources (id, name, kind, url, uid, created_at) VALUES (1, 'P', 'm3u', 'a', 'u', 0)";
+        sqlx::query(insert).execute(&db.write).await.unwrap();
+        // Two alike, one that stays, one gone, and one of the same name missing for longer.
+        for (id, key, name, missing) in [
+            (1, "old/1", "Twin", None),
+            (2, "old/2", "Twin", None),
+            (3, "same/3", "Stays", None),
+            (4, "old/4", "Gone", None),
+            (5, "older/1", "Twin", Some(5)),
+        ] {
+            let insert = "INSERT INTO live_channels (id, source_id, key, name, stream_url, position, missing_since) \
+                          VALUES (?1, 1, ?2, ?3, ?2, ?1, ?4)";
+            sqlx::query(insert).bind(id).bind(key).bind(name).bind(missing).execute(&db.write).await.unwrap();
+        }
+        let entry = |key: &str, name: &str| m3u::Entry { key: key.into(), name: name.into(), ..Default::default() };
+        // An Xtream account may list a channel twice, in two groups.
+        let listed = [
+            entry("new/1", "Twin"),
+            entry("new/1", "Twin"),
+            entry("same/3", "Stays"),
+            entry("new/2", "Twin"),
+            entry("new/9", "Another"),
+        ];
+        let mut tx = db.write.begin().await.unwrap();
+        keep_moved_channels(&mut tx, 1, &listed).await.unwrap();
+        tx.commit().await.unwrap();
+        let keys: Vec<String> =
+            sqlx::query_scalar("SELECT key FROM live_channels ORDER BY id").fetch_all(&db.read).await.unwrap();
+        assert_eq!(keys, ["new/1", "new/2", "same/3", "old/4", "older/1"]);
+    }
+
+    #[test]
+    fn recording_is_off_on_a_new_server_and_an_updated_one() {
+        use super::LiveSettings;
+        assert!(!LiveSettings::default().recording_enabled);
+        // As a server kept them before Live TV recorded.
+        let before = r#"{"access":"everyone","age_limited":false,"deinterlace":true,"max_height":null,
+            "timeshift_minutes":5,"refresh_hours":24,"guide_days":7,"hide_offline":true,
+            "allowed_users":[],"denied_users":[]}"#;
+        let kept = LiveSettings::from_stored(before).expect("the settings kept are read");
+        assert!(!kept.recording_enabled && kept.timeshift_minutes == 5);
+    }
+
+    #[test]
+    fn free_space_is_automatic_unless_chosen() {
+        use super::LiveSettings;
+        const GB: u64 = 1 << 30;
+        let auto = LiveSettings::default();
+        assert!(auto.recordings_min_free_auto);
+        // 5 % of the disk, within 10 and 100 GB; 10 GB on a disk of no known size.
+        assert_eq!(auto.min_free_bytes(Some(1_000 * GB)), 50 * GB);
+        assert_eq!(auto.min_free_bytes(Some(100 * GB)), 10 * GB);
+        assert_eq!(auto.min_free_bytes(Some(16_000 * GB)), 100 * GB);
+        assert_eq!(auto.min_free_bytes(None), 10 * GB);
+        let fixed = LiveSettings { recordings_min_free_auto: false, recordings_min_free_gb: 0, ..auto };
+        assert_eq!(fixed.min_free_bytes(Some(1_000 * GB)), 0);
+        // Stored before it could be automatic: the default kept is
+        // automatic, a value chosen stays.
+        let stored = |gb: u32| {
+            let mut v = serde_json::to_value(LiveSettings::default()).unwrap();
+            v.as_object_mut().unwrap().remove("recordings_min_free_auto");
+            v["recordings_min_free_gb"] = gb.into();
+            LiveSettings::from_stored(&v.to_string()).unwrap()
+        };
+        assert!(stored(10).recordings_min_free_auto);
+        assert!(!stored(20).recordings_min_free_auto);
+        let chosen = LiveSettings { recordings_min_free_auto: false, ..LiveSettings::default() };
+        assert!(!LiveSettings::from_stored(&serde_json::to_string(&chosen).unwrap()).unwrap().recordings_min_free_auto);
+    }
+
     #[test]
     fn guide_addresses_name_their_channel_after_a_hash() {
         use super::split_guide_address as split;
@@ -3465,6 +4020,24 @@ mod tests {
         // Alone in its group, or not in it.
         assert_eq!(beside_in(&[7], 7, true), None);
         assert_eq!(beside_in(&ids, 5, true), None);
+    }
+
+    /// A tuner's channel is found by its number as written: `2.11` isn't
+    /// `21.1`, which only a name compared loosely would take it for.
+    #[test]
+    fn a_tuners_channel_is_found_by_its_number_as_written() {
+        let channel = |id: &str, names: &[&str]| xmltv::GuideChannel {
+            id: id.into(),
+            names: names.iter().map(|n| (*n).into()).collect(),
+            icon: None,
+        };
+        let channels = [channel("us.wtst", &["5.1 WTST", "5.1", "WTST"]), channel("us.k21", &["21.1", "KTWO"])];
+        let scheduled = channels.iter().map(|c| c.id.clone()).collect();
+        let index = GuideIndex::new(&channels, &scheduled);
+        assert_eq!(index.by_number("5.1"), Some("us.wtst"));
+        assert_eq!(index.by_number("2.11"), None);
+        assert_eq!(index.by_number("21.1"), Some("us.k21"));
+        assert_eq!(index.by_number("us.wtst"), None, "an id the guide has needs no match");
     }
 
     #[test]

@@ -5,7 +5,7 @@ How Pley is built, tested and released.
 ## Architecture
 
 <p align="center">
-  <img src="images/architecture.svg" alt="Pley's architecture: the apps, Jellyfin's, and tools built on Plex's API talk to the pley server over HTTP; the server starts the transcoder and talks to it over HTTP and JSON; the transcoder runs FFmpeg, on the GPU where there is one; the server reads metadata sources and IPTV providers, sends requests to Radarr and Sonarr, and scans your media folders, which the transcoder reads too." width="1000">
+  <img src="images/architecture.svg" alt="Pley's architecture: Pley's apps, Home Assistant, Jellyfin clients, and tools built on Plex's API talk to the Pley server over HTTP; the server casts to Chromecast and AirPlay devices, and starts the transcoder and talks to it over HTTP and JSON; the transcoder runs FFmpeg, on the GPU where there is one; the server reads metadata sources, IPTV providers and HDHomeRun tuners, sends requests to Radarr and Sonarr, and scans your media folders, which the transcoder reads too." width="1000">
 </p>
 
 The transcoder is a separate program, the only one that runs FFmpeg, and the
@@ -27,13 +27,19 @@ server talks to it only over HTTP ([TRANSCODER.md](TRANSCODER.md)).
 | `packages/tv` | The Samsung TV app's screens, player and API client (TypeScript, Preact) |
 | `packages/placeholder` | The placeholder of a picture that hasn't come, as every app draws it: the title's gradient, and Pley's mark with a glyph for each kind of library |
 | `packages/transcoder-api` | Protocol types shared by server and transcoder |
-| `deploy/` | Docker, systemd and launchd setups, the Windows installer, store listings |
+| `deploy/` | Docker, Unraid, Synology, systemd and launchd setups, the Windows installer, the Mac app, pley-ffmpeg, store listings |
 | `docs/` | Documentation |
 | `scripts/` | Versions and releases (`version.mjs`, `release.mjs`), release builds, the license checks, the apps' icons and store pictures (`render-icons.mjs`), the placeholder mark's pictures (`render-placeholder-marks.mjs`), marking a pull request's screenshots and animations (`mark-screenshot.mjs`, `mark-animation.mjs`), recording the Android app's animations (`record-android.mjs`) |
 
 ## Requirements
 
 - Rust 1.95 or newer.
+- Optionally, [mr boxington](https://github.com/jdx/mr-boxington) (`mbx`),
+  a build cache for Rust: worktrees and checkouts share compiled crates,
+  and `target` folders stay within a disk budget. Install it with
+  `cargo install mbx --locked` and `mbx setup`; `mbx adopt --recursive
+  <folder>` takes in the `target` folders already there. CI's Linux x86_64
+  Rust job builds through it.
 - [Bun](https://bun.sh) 1.4 or newer (`package.json` pins 1.4.4) to build the
   web app and the other JavaScript apps. Bun installs packages from
   `bun.lock` and runs their scripts and tools (each package's `bunfig.toml`
@@ -55,7 +61,7 @@ server talks to it only over HTTP ([TRANSCODER.md](TRANSCODER.md)).
   only. On macOS the transcoder runs the `ffmpeg` beside it first, then
   Homebrew's `ffmpeg-full`, then the one on `PATH`. Elsewhere, a build
   with NVENC, QSV, AMF or VAAPI and libplacebo: jellyfin-ffmpeg or the
-  distribution's on Linux ([deploy/README.md](../deploy/README.md)).
+  distribution's on Linux ([deploy/linux](../deploy/linux/README.md#ffmpeg)).
 
 ## Running from source
 
@@ -74,7 +80,7 @@ Then follow [First start](CONFIGURATION.md#first-start).
 | `bun run dev` | The web app with hot reload on `http://localhost:5173`, proxying `/api` to the server on port 7539. Debug builds of the server read `apps/web/dist` from disk, so `bun run build` shows up without recompiling |
 | `bun install --frozen-lockfile` | Installs exactly what `bun.lock` holds, as CI and the Docker build do |
 | `cargo test --workspace` | The Rust tests, including end-to-end tests of both APIs; [`cargo nextest run --workspace`](https://nexte.st) runs them as CI does, every test program at once |
-| `cargo test -p pley-server --test providers -- --ignored` | Also checks the real TVmaze and MusicBrainz (and TheTVDB with `PLEY_TEST_TVDB_KEY` and, if needed, `PLEY_TEST_TVDB_PIN`) |
+| `cargo test -p pley-server --test integration providers:: -- --ignored` | Also checks the real TVmaze, MusicBrainz and TheTVDB (with Pley's key, or `PLEY_TEST_TVDB_KEY` and, if needed, `PLEY_TEST_TVDB_PIN`) |
 | `cargo clippy --workspace --all-targets`, `cargo fmt --all` | Lint and format the Rust code |
 | `scripts/check-licenses.ps1` | Checks that no copyleft-only crate is in the server, the transcoder or the LG app ([LICENSING.md](../LICENSING.md)) |
 | `bun run check` | The web app's and desktop app's type check, ESLint and tests (Vitest) |
@@ -87,7 +93,7 @@ Then follow [First start](CONFIGURATION.md#first-start).
 | `swift test --package-path apps/apple/PleyKit` | Tests the Apple apps' packages on a Mac; [APPLE.md](APPLE.md#building-and-testing) has the simulator tests and the apps' `xcodebuild` builds |
 | `scripts/build.ps1` (or `build.sh`) | Builds the server's release archive locally; on a Mac, `build.sh --archive` makes PleyServer.app's disk image too |
 | `scripts/build-spk.sh` | Builds the Synology package from the static Linux archive ([deploy/synology](../deploy/synology/README.md)) |
-| `scripts/build-app.sh` | Builds PleyServer.app and its disk image from a macOS release folder, on a Mac ([deploy/README.md](../deploy/README.md#macos)) |
+| `scripts/build-app.sh` | Builds PleyServer.app and its disk image from a macOS release folder, on a Mac ([deploy/macos](../deploy/macos/README.md)) |
 
 Rust tests that open a database, start a server or run FFmpeg make their
 temporary folders with `testing::tempdir()` (`common::tempdir()` in the
@@ -96,6 +102,22 @@ files are still open when a test's `TempDir` is dropped, so its folder would
 stay behind in the temporary folder; these are removed once the test's
 thread ends. The LG app's tests do the same with
 `pley_core::device::scratch_dir()`, which `FakeDevice::new` uses too.
+
+The server's integration tests are one test program, `integration`
+(`apps/server/tests/main.rs`), with each file of `apps/server/tests` a module
+of it: a program of their own each would link the whole server again, about
+120 MB of disk apiece. A new file goes in `tests/main.rs`'s list, which a
+test checks. `cargo test -p pley-server --test integration live_tv::` runs the
+tests whose names contain `live_tv::`, here one file's (`api::` also matches
+`plex_api::`). `lifecycle.rs`, `logging.rs` and `shutdown.rs` are programs of
+their own, as they change what their whole process shares: the servers that
+`lifecycle.rs` starts keep Ctrl+C and SIGTERM from ending it.
+
+A server these tests start (`common::start`) doesn't watch its library
+folders. The file system may report files written just before a library was
+added as changed, and Pley would scan it again ten seconds later, in the
+middle of a test that takes as long on a busy machine. A test that needs a
+scan asks for one.
 
 `apps/server/clippy.toml` and `apps/transcoder/clippy.toml` name what the
 server and the transcoder mustn't call themselves, and why: an HTTP client
@@ -145,6 +167,28 @@ pull request, each app's workflow only when that app (or what it is built
 from) changes. The server's runs on Linux, macOS and Windows, with a build on
 the oldest supported Rust, the license check and the Docker build
 ([RELEASING.md](RELEASING.md#ci)).
+
+### Disk space
+
+Tested, linted, built and edited a few times, the server's `target` folder
+takes about 14 GB, most of it Cargo's state for incremental builds, and each
+rebuild of the tests after an edit writes about 5 GB. Less is needed when:
+
+- A checkout you build once, such as a worktree for a review, is built with
+  `CARGO_INCREMENTAL=0`: it takes half the space, writes a third less and
+  builds as fast. Where you edit, leave incremental builds on: without them a
+  rebuild takes seven times the processor time.
+- Rust is 1.100 or newer. From 1.92 to 1.99 it keeps the incremental state
+  of each crate twice.
+- A worktree's `target` folder goes when the worktree does, also one that
+  `CARGO_TARGET_DIR` puts elsewhere: Cargo never deletes old files from it.
+  Don't share one between worktrees, which would each compile Pley's crates
+  over the other's. `mbx` deletes the folders of worktrees that are gone.
+
+Dependencies are compiled without debug info, so a backtrace names their
+functions but not the lines. To see those, set `debug` to
+`"line-tables-only"` under `[profile.dev.package."*"]` in `Cargo.toml` for
+as long as you need them.
 
 ### Casting to Google Cast without a device
 

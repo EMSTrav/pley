@@ -189,9 +189,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   offers only Original.
 - On Apple TV:
   - Home shows the backdrop of the title you rest on behind the page.
+- Live TV has Recordings, beside Guide and Channels: recorded shows and films play from there, resuming
+  where you stopped.
 
 ### Changed
 
+- Search puts the group with the title you typed first, before titles found by their summary.
 - The remote bar says what plays first, then "Playing on" or "Paused on" the device.
 - The Playlists tab on iPhone and Apple TV is now Listen: recently played albums, your
   playlists (video ones marked), artists and your music libraries.

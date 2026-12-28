@@ -27,7 +27,7 @@ use crate::cast::{
 use crate::cx::{AppCx, NavCommand, Requests, ToastRequest};
 use crate::notice::Notices;
 use crate::overlay::{self, DIM_AFTER, TOAST_TOP, TOAST_TOP_PLAYER, Toasts};
-use crate::rail::{Rail, RailEntries, RailView, current_entry, rail_entries};
+use crate::rail::{Rail, RailEntries, RailView, current_entry, rail_entries, rail_id};
 use crate::route::{PlayRequest, Route};
 use crate::screen::{AppEvent, Chrome, Overlay, Registry, Screen};
 use crate::state::AppState;
@@ -292,6 +292,7 @@ impl Shell {
         for e in state.update(now) {
             self.deliver(e, state, ui, now);
         }
+        self.close_gone(state, ui, now);
         match self.casts.take(state.generation()) {
             Some(CastNews::Switched { profile, cast }) => self.switched_for_cast(profile, cast, state, ui, now),
             Some(CastNews::Refused(e)) => {
@@ -319,6 +320,29 @@ impl Shell {
         }
     }
 
+    /// Closes the pages whose subject is gone ([`Screen::gone`]): the one on top as Back does, focus
+    /// in the open rail staying there; one under another page leaves the stack. The stack's first
+    /// page stays.
+    fn close_gone(&mut self, state: &mut AppState, ui: &mut UiState, now: f64) {
+        for at in (1..self.stack.len()).rev() {
+            let mut cx = AppCx::new(state, &mut self.requests, now);
+            if !self.stack[at].screen.gone(&mut cx) {
+                continue;
+            }
+            log::info!("page {} closes: what it showed is gone", self.stack[at].route.name());
+            if at + 1 == self.stack.len() {
+                let in_rail = ui.focused().filter(|_| self.rail.is_open());
+                self.apply(NavCommand::Pop, state, ui, now);
+                if let Some(entry) = in_rail {
+                    ui.request_focus(entry);
+                }
+            } else {
+                let old = self.stack.remove(at);
+                self.drop_entry(old, state);
+            }
+        }
+    }
+
     /// The app was shown (`true`) or hidden: the state follows, the page hears it, and coming back
     /// never finds the screen dimmed. Hidden, a cast still being found plays nothing.
     pub fn visible(&mut self, visible: bool, state: &mut AppState, ui: &mut UiState, now: f64) {
@@ -338,8 +362,8 @@ impl Shell {
     }
 
     /// Tells the page on top `event` (the pages under it hear [`AppEvent::Changed`] when on top
-    /// again); a sign-in the server ended goes back to its code screen; a cast for this TV starts
-    /// being found.
+    /// again, and [`AppEvent::RecordingsChanged`] at once); a sign-in the server ended goes back to
+    /// its code screen; a cast for this TV starts being found.
     pub fn deliver(&mut self, event: AppEvent, state: &mut AppState, ui: &mut UiState, now: f64) {
         if let AppEvent::Server(e) = &event {
             self.hear_cast(e, state, ui, now);
@@ -352,6 +376,13 @@ impl Shell {
             let n = self.stack.len();
             for e in self.stack.iter_mut().take(n.saturating_sub(1)) {
                 e.missed = true;
+            }
+        }
+        if event == AppEvent::RecordingsChanged {
+            let n = self.stack.len();
+            for e in self.stack.iter_mut().take(n.saturating_sub(1)) {
+                let mut cx = AppCx::new(state, &mut self.requests, now);
+                e.screen.event(&event, &mut cx);
             }
         }
         if let Some(top) = self.stack.last_mut() {
@@ -386,7 +417,7 @@ impl Shell {
             let from = EntriesFrom {
                 libraries: state.libraries().unwrap_or(&[]),
                 queued: state.music.as_ref().is_some_and(|m| m.queued()),
-                live: state.live_available(),
+                live: state.live_shown(),
                 requests: state.request_summary(),
                 // The drive's entry shows only while the app can read it: a drive the jail hides
                 // has nothing to open.
@@ -529,6 +560,10 @@ impl Shell {
                 let same = self.stack.len() == 1 && self.stack[0].route == chosen.route;
                 if same {
                     self.rail.close();
+                } else if chosen.route == Route::Profiles {
+                    // Switching profile opens over the page, so Back keeps the profile and the page.
+                    self.rail.close();
+                    self.requests.nav.push(NavCommand::Push(chosen.route));
                 } else {
                     self.rail.hand_over_later(&chosen.id);
                     self.requests.nav.push(NavCommand::Reset(chosen.route));
@@ -634,6 +669,11 @@ impl Shell {
             }
             self.requests.nav.push(NavCommand::Reset(Route::Home));
             self.carry_out(state, ui, now);
+        } else if let Some(top) = self.stack.pop() {
+            // "Who's watching?" stays, without the pages under it: they are the profile's before.
+            for old in std::mem::replace(&mut self.stack, vec![top]) {
+                self.drop_entry(old, state);
+            }
         }
         match cast {
             Some(cast) if self.takes_casts(state) => self.casts.start(cast, state, now),
@@ -799,6 +839,10 @@ impl Shell {
     fn apply_to_stack(&mut self, cmd: NavCommand, state: &mut AppState, ui: &mut UiState, now: f64) {
         match cmd {
             NavCommand::Push(route) => {
+                // Opened from the rail (Switch profile), which closed: the page keeps its own focus.
+                if !self.rail.is_open() {
+                    ui.leave_trap(rail_id());
+                }
                 if let Some(top) = self.stack.last_mut() {
                     top.memory = ui.export_page();
                 }

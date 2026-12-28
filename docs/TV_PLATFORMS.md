@@ -173,7 +173,8 @@ it, for the native app too.
 ### Live TV
 
 Live TV works as in the [Android app](ANDROID.md#live-tv). The rail
-shows it after Home, remembered on the TV so it shows at launch. On this TV:
+shows it after Home when there are channels, or recordings to play
+without them, remembered on the TV so it shows at launch. On this TV:
 
 - **Categories:** Left from the channels opens them, with Search at their
   head (the TV's own keyboard). Back leaves search results for the category
@@ -232,6 +233,19 @@ shows it after Home, remembered on the TV so it shows at launch. On this TV:
   stopped" with the server's words, and Watch again in place of Try again.
   The card stays when the app is hidden and shown again; nothing is tuned
   until Watch again.
+- **Recordings:** Live TV's third view, beside Guide and Channels while
+  there are recordings, lists what has been recorded in rows of wide
+  tiles: Recently recorded (the newest 20), Shows (a tile a show, with
+  its episodes and how many aren't watched, opening them newest first
+  on a page that closes when the last is deleted)
+  and Films. OK plays a recording, resuming where you stopped. Live TV
+  opens on Guide or Channels, as kept; without channels, it shows the
+  recordings alone. When the last recording goes while they show, the
+  kept view takes their place. A connection a recording holds says so
+  when every one is in use, and is never offered to be taken over.
+  Recording, keeping and deleting are done in the web app.
+  `packages/tv/test/fixtures/recordings.json` pins which recordings
+  show, in which rows, where they start and which views Live TV has.
 
 ### Remote control
 
@@ -430,7 +444,11 @@ also what waits for them, in red while some failed.
   TV's keyboard), Mark as added by hand, Delete, Try again, Request
   again. Approve is plain: the settings' profile and folder, the seasons
   asked.
-- **Search:** under the libraries' results, Discover for a profile that
+- **Search:** the libraries' results come in a row per kind (Movies,
+  Shows, Episodes…), in the order the server first lists each, so the row
+  with the title typed leads those found by their summary; then Live TV
+  and People. `packages/tv/test/fixtures/search-groups.json` pins that
+  order for both Samsung apps. Under them, Discover for a profile that
   may ask: up to 20 movies and shows the libraries lack, read from at
   most 3 of TMDB's pages, asked beside the libraries so they never wait
   for it. A title opens its page, where it is requested. See all opens
@@ -937,7 +955,8 @@ Exit key always exits
 - No subtitle upload or delete.
 - No audiobooks, in this app or the native one: the server gives them no
   audiobook library, nor their books on Home, in search or in history.
-  They are in the web and desktop apps.
+  They are in the web and desktop apps, on Android and Kodi, and in the
+  Apple apps.
 
 ## The native Samsung app
 
@@ -950,15 +969,17 @@ the network, an address typed on the TV's keyboard, forgetting a server),
 its sign-in with a code and a QR code (the server proving itself before
 a token goes, [Telling servers apart](API.md#telling-servers-apart), and
 saying when the server requires two-step sign-in, which the approving
-phone sets up), Who's watching? with PINs, and
+phone sets up), Who's watching? with PINs (opened with Switch profile,
+Back keeps the profile in use and goes back to the page), and
 Home: the hero, the server's rows and the rail, and item pages: the hero
 and its buttons, seasons and episodes, Extras, Cast and More Like This,
 and the side panels; library pages (the chips and panels, the filters by
 resolution and dynamic range among them, the grid with the A to Z jump,
 Recommended, and Collections grouped by category with the Category chip,
 as [Collections](#collections) describes) and the Libraries page;
-search (the field and the TV's keyboard, results in rows, each with all
-the server finds, up to 200, Live TV's channels in a row before People
+search (the field and the TV's keyboard, results in rows in the order
+the server first lists each kind, each with all the server finds, up to
+200, Live TV's channels in a row before People
 that play the one chosen, recent searches); people's pages (the photo, the name and a row per role); the
 rail's Collections, a collection's page with Play and Shuffle, and the
 merged page of a Home row of several libraries' collections; the
@@ -970,9 +991,10 @@ page's address and QR code, signing out, and Appearance's themes and accents,
 [Appearance](#appearance)); Diagnostics (the TV's facts and
 what it tells the server it plays); Live TV's page (the categories and
 their search, the guide and the channels' tiles, a program's details
-and favorites) and its live player (changing channel, number keys, what's
-on, the channel list on OK and the controls on OK held, Playback details,
-and why a channel doesn't play); music's artist and
+and favorites, and the recordings and a recorded show's page) and its
+live player (changing channel, number keys, what's on, the channel list
+on OK and the controls on OK held, Playback details, and why a channel
+doesn't play); music's artist and
 album pages (Play, Shuffle, the albums, the tracks by disc) and Now Playing
 (the scrubber, the controls and the queue), with the
 music playing on behind the other pages, driven by the remote's media keys
@@ -1103,7 +1125,21 @@ Someone taking over a channel's connection (the server's
 `live_taken_over`) stops it at once, as on Android TV: the card says "Live
 TV stopped" with the server's words, Watch again first and focused. The
 card stays when the app is hidden and shown again; nothing is tuned until
-Watch again.
+Watch again. When every connection is in use, one a recording holds says
+Recording, with who else watches it, and is never offered to be taken over.
+
+Live TV's Recordings tab, there while the profile sees recordings, lists
+them and plays them in the app's player, resuming where they were
+stopped: Recently recorded, Shows and Films, each a row of wide tiles as
+Home's rows are. A show opens its own page, its episodes in a row,
+newest first; the page closes once the last of them is deleted. The tab
+is never the view kept: Live TV opens on Guide or Channels, as left, and
+goes back there when the last recording goes.
+With recordings and no channels, Live TV is in the rail all the same and
+opens on Recordings alone, asking for no channels or guide. Recording,
+keeping and deleting are done in the web app. Which recordings show, in
+which rows, and when Live TV shows are pinned by
+`packages/tv/test/fixtures/recordings.json`, as in the other apps.
 
 The remote on the profile's other devices is obeyed as by the web app
 ([Remote control](#remote-control)) and Android TV's players: the player,

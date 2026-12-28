@@ -202,6 +202,14 @@ export interface Library {
   tmdb_collections?: boolean;
 }
 
+/** A library's cover: the wide picture Jellyfin's apps show for it. */
+export interface LibraryCover {
+  /** An administrator's picture, one Pley drew from the library's titles, or neither. */
+  kind: "custom" | "drawn" | "none";
+  /** The picture, at a version that changes with what it shows; missing when there is none. */
+  url?: string;
+}
+
 export type ItemKind =
   | "movie"
   | "show"
@@ -297,6 +305,8 @@ export interface ItemDetail extends ItemSummary {
   crew?: Credit[];
   /** On the user's My List (movies and shows). */
   in_watchlist?: boolean;
+  /** A Live TV recording: it plays, but has no page (Live TV's Recordings lists it). */
+  live_recording?: boolean;
   /** Who wrote and reads an audiobook, and its series (audiobooks only). */
   book?: Book;
 }
@@ -423,7 +433,7 @@ export interface Marker {
   kind: MarkerKind;
   start_ms: number;
   end_ms: number;
-  source: "chapter" | "fingerprint" | "frames";
+  source: "chapter" | "fingerprint" | "frames" | "introdb";
 }
 
 export interface MediaFile {
@@ -992,7 +1002,9 @@ export type ServerEvent =
    * Someone took the connection of a channel this account watched, to watch
    * another: every player of `channel_id` stops and shows `message`.
    */
-  | { type: "live_taken_over"; session_id: string; channel_id: Id; message: string }
+  | { type: "live_taken_over"; session_id: string; channel_id: Id; message: string; reason?: "recording" }
+  /** This account's Live TV recordings or series changed (everyone's, to administrators). */
+  | { type: "live_recordings_changed" }
   /**
    * A request changed (made, decided, followed, its stage, withdrawn,
    * deleted), to its maker, its followers and managers; all three `null`
@@ -1041,7 +1053,7 @@ export type HwAccel = "auto" | "none" | "nvenc" | "qsv" | "amf" | "vaapi" | "vid
 /** `auto`: the transcoder picks one from its load and how far ahead of the player it is, and changes it as they change. */
 export type TranscodePreset = "auto" | "ultrafast" | "superfast" | "veryfast" | "faster" | "fast" | "medium";
 export type ToneMapping = "auto" | "libplacebo" | "opencl" | "zscale" | "none";
-/** Where TV show metadata comes from; "auto" is TMDB, else TheTVDB (when they have a key), else TVmaze. */
+/** Where TV show metadata comes from; "auto" is TMDB when it has a key, else TheTVDB. */
 export type TvMetadata = "auto" | "tmdb" | "tvdb" | "tvmaze";
 /**
  * When library work runs: `auto`, what's likely to be watched soon at any
@@ -1065,8 +1077,9 @@ export interface Settings {
   /** Continue Watching keeps a show's latest episode alone, for every account. Absent from servers before it. */
   continue_watching_one_per_show?: boolean;
   tv_metadata: TvMetadata;
+  /** The administrator's own TheTVDB key; `""`: Pley's. */
   tvdb_api_key: string;
-  /** Subscriber PIN, for TheTVDB keys that need one. */
+  /** TheTVDB subscriber PIN, sent with either key. */
   tvdb_pin: string;
   /** Artists and albums from MusicBrainz, covers from the Cover Art Archive. */
   music_metadata: boolean;
@@ -1118,6 +1131,10 @@ export interface Settings {
   scan_interval_minutes: number;
   watch_libraries: boolean;
   detect_markers: boolean;
+  /** Ask TheIntroDB for the intros and credits Pley's own detection leaves an episode without. */
+  introdb?: boolean;
+  /** Its API key: reading needs none, and a key raises the requests Pley may make. */
+  introdb_api_key?: string;
   seek_previews: boolean;
   previews_in_background: boolean;
   /**

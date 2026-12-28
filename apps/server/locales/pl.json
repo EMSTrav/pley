@@ -61,5 +61,11 @@
   },
   "mixes": {
     "title": "Mix {{artists}}"
+  },
+  "live": {
+    "takenForRecording": "Nagranie potrzebowało połączenia tego kanału.",
+    "movedToDevice": "Oglądanie przeniesiono na inne urządzenie: {{channel}}.",
+    "takenInHome": "{{name}} ogląda teraz {{channel}} na połączeniu tego kanału.",
+    "takenOver": "Ktoś inny potrzebował połączenia tego kanału, aby oglądać inny."
   }
 }

@@ -279,5 +279,15 @@ no area fits, and say why in the pull request.
 
 - On Windows, run `cargo` from PowerShell: Git Bash's `link` can shadow
   MSVC's linker.
+- When `mbx` is on `PATH` (mr boxington, a build cache for Rust:
+  [DEVELOPMENT.md](docs/DEVELOPMENT.md#requirements)), build, check, lint
+  and test Rust through it: `mbx clippy`, `mbx test`, `mbx nextest run` take
+  Cargo's arguments. A worktree then takes the crates another one already
+  compiled from mbx's store instead of compiling them again. `cargo fmt` stays
+  `cargo`; without `mbx`, run the checks' `cargo` commands as they are.
+- Build a checkout that isn't edited, for a review or to check a branch, with
+  `CARGO_INCREMENTAL=0`: it takes half the disk space and builds as fast.
+  Delete a worktree's `target` folder with it
+  ([DEVELOPMENT.md](docs/DEVELOPMENT.md#disk-space)).
 - Debug builds of the server read the web app from `apps/web/dist`, so
   `bun run build` shows up without recompiling the server.

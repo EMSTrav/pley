@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { queryOptions, useInfiniteQuery, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, errorMessage, isApiError, qs, request } from "./client";
 import { reordered } from "./lists";
+import { liveKeys } from "./livetv";
 import { t } from "@/i18n";
 import { received, type RemoteSession } from "@/lib/remote";
 import type {
@@ -23,6 +24,7 @@ import type {
   ItemSummary,
   LabelUse,
   Library,
+  LibraryCover,
   LibraryFilters,
   LibraryItemsQuery,
   LibraryItemsResponse,
@@ -61,6 +63,7 @@ export const keys = {
   libraries: ["libraries"] as const,
   sharedLibraries: ["libraries", "shared"] as const,
   library: (id: Id) => ["library", id] as const,
+  libraryCover: (id: Id) => ["library", id, "cover"] as const,
   libraryItems: (id: Id, q: LibraryItemsQuery) => ["library", id, "items", q] as const,
   libraryFilters: (id: Id) => ["library", id, "filters"] as const,
   libraryHubs: (id: Id) => ["library", id, "hubs"] as const,
@@ -560,6 +563,30 @@ export function useDeleteLibrary() {
   });
 }
 
+/** A library's cover, asked for where it is set: lists of libraries don't carry it. */
+export function useLibraryCover(id: Id) {
+  return useQuery({ queryKey: keys.libraryCover(id), queryFn: () => api.get<LibraryCover>(`/api/libraries/${id}/artwork/cover`) });
+}
+
+/** Uploads a picture as a library's cover, for everyone to see. */
+export function useUploadLibraryCover() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, file }: { id: Id; file: File }) =>
+      request<LibraryCover>(`/api/libraries/${id}/artwork/cover/upload`, { method: "POST", rawBody: file }),
+    onSuccess: (cover, { id }) => qc.setQueryData(keys.libraryCover(id), cover),
+  });
+}
+
+/** Back to a library's drawn cover, from an uploaded one. */
+export function useResetLibraryCover() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: Id) => api.del<LibraryCover>(`/api/libraries/${id}/artwork/cover`),
+    onSuccess: (cover, id) => qc.setQueryData(keys.libraryCover(id), cover),
+  });
+}
+
 /**
  * The order libraries are listed in, for everyone who hasn't sorted their
  * own (`ids`: all of them). Lists show it at once, the sidebar too while it
@@ -727,12 +754,13 @@ export function fetchNext(qc: QueryClient, id: Id) {
     .then((d) => d.item);
 }
 
-/** Invalidate everything that shows watch state. */
+/** Invalidate everything that shows watch state, Live TV's recordings too. */
 export function invalidateWatchState(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: ["item"] });
   void qc.invalidateQueries({ queryKey: ["library"] });
   void qc.invalidateQueries({ queryKey: ["hubs"] });
   void qc.invalidateQueries({ queryKey: ["search"] });
+  void qc.invalidateQueries({ queryKey: liveKeys.recordings });
 }
 
 export function useSetWatched() {

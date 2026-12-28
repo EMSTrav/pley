@@ -136,6 +136,10 @@ Each endpoint table has a **Who** column:
   `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`,
   `Cross-Origin-Opener-Policy: same-origin` and a `Content-Security-Policy`
   that loads only Pley's own scripts and styles.
+- Every answer, the compatibility APIs' included, carries
+  `X-Robots-Tag: noindex, nofollow`, and `GET /robots.txt` (`public`)
+  answers `User-agent: *` and `Disallow: /`: search engines are asked to
+  list nothing of a server reachable from the internet.
 - Password checks queue, a few at a time. One that has waited 10 seconds
   answers `503`, as does one the server hasn't the memory for: neither
   counts as a wrong password or PIN.
@@ -191,7 +195,8 @@ Non-2xx answers carry:
 
 **Attempt limits.** Sign-in, PIN, password and code attempts: 5 failures in
 15 minutes, counting attempts still being checked. Sign-ins count per
-account from each address, and 50 from all addresses together. Then `429`.
+account from each address (an IPv6 /64 on the internet counts as one), and
+50 from all addresses together. Then `429`.
 
 The OAuth token and revocation endpoints answer errors in OAuth's own form
 instead (see [Tokens](#tokens)).
@@ -255,6 +260,13 @@ interface Library {
                                     // with labels they never see don't see it until a run finishes
   tmdb_collections: boolean;        // Pley makes collections from TMDB in it; only a movie library uses it,
                                     // and the others are always true
+}
+
+interface LibraryCover {
+  kind: "custom" | "drawn" | "none"; // an administrator's picture, one Pley drew from the library's
+                                    // titles, or neither
+  url?: string;                     // the picture, at a version that changes with what it shows; absent
+                                    // when there is none
 }
 
 type ItemKind = "movie" | "show" | "season" | "episode" | "artist" | "album" | "track"
@@ -329,6 +341,7 @@ interface ItemDetail extends ItemSummary {
   cast: Credit[];                   // actors in billing order; episodes: guest stars; seasons: the show's
   crew: Credit[];                   // creators, directors, writers, producers
   in_watchlist: boolean;            // in the user's My List (movies and shows)
+  live_recording?: true;            // a Live TV recording: it plays, but is in no library (Recordings)
   book?: Book;                      // audiobooks only
 }
 
@@ -559,6 +572,7 @@ information page shows only what lists carry (Kodi).
 | GET | `/api/oauth/device/qr?code=` | `public` | where to type a TV's code, as a QR code (PNG): see [TVs](#tvs) |
 | POST | `/api/setup` | `public` | `{ username, password, setup_code }` → `{ user: User, token? }`: creates the first (admin) account and signs in |
 | POST | `/api/auth/login` | `public` | `{ username, password, code?, setup_id? }` → `{ user: User, token?, recovery_codes? }` |
+| GET | `/robots.txt` | `public` | asks every crawler to fetch nothing ([Headers](#headers)) |
 
 - `/api/server`: `id` is the one [discovery](#discovery) answers with.
   `language` is the server [language](#language), for devices in a
@@ -597,7 +611,7 @@ information page shows only what lists carry (Kodi).
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| POST | `/api/auth/logout` | `public` | `204`, cookie cleared; ends the session of the token sent, if any. With an app's token, wherever it was sent, signs that app out (its whole grant ends); with a compatibility token, revokes it |
+| POST | `/api/auth/logout` | `public` | `204`, cookie cleared; ends the session of the token sent, if any. With an app's token, wherever it was sent, signs that app out (its whole grant ends); with a compatibility token, revokes it. `403` when another site's page asks with no token in a header, as for any change made with the cookie |
 | GET | `/api/auth/me` | `any app` | `User` |
 | PUT | `/api/auth/password` | `user` | `{ current_password, new_password }` → `204` |
 | GET | `/api/auth/profiles` | `user` | `User[]`: home profiles this user can switch to (empty for non-home users) |
@@ -1396,7 +1410,9 @@ What apps see:
   with the web app and answers `403 insufficient_scope`: the server's
   settings and their tests (`/api/settings…`), the network and its AirPlay
   pairings, the transcode folder, backups, the library work's schedule, a
-  Plex import (`/api/import/plex…`, which holds a Plex token), and Live
+  Plex import (`/api/import/plex…`, which holds a Plex token),
+  [troubleshooting](#troubleshooting) (a log can name anything) with the
+  drives it forgets (`/api/libraries/{id}/drives/forget`), and Live
   TV's settings and sources, and with them its lineup and tuners
   (`/api/live/lineup`, `/api/live/tuners`). Nothing it can reach carries
   a key or a password; in `/api/system`, the transcoder's `url` comes
@@ -1728,18 +1744,56 @@ Invitations have fixed limits only.
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/api/libraries` | `library` | `Library[]` in the user's order (query `order=shared`: the shared order) |
-| POST | `/api/libraries` | `admin` | `{ name, kind, paths: string[], tmdb_collections?: boolean }` → `201` `Library`; queues a scan. `tmdb_collections: false` for a library that isn't `movies` is `400` |
+| POST | `/api/libraries` | `admin` | `{ name, kind, paths: string[], tmdb_collections?: boolean }` → `201` `Library`; queues a scan. `tmdb_collections: false` for a library that isn't `movies` is `400`; `409 recordings_folder` for a folder inside or above Live TV's recordings folder, while recording is on or some were made ([Recordings](#recordings)) |
 | PUT | `/api/libraries/order` | `admin` | `{ ids: Id[] }` (every library, once) → `Library[]` in the new shared order |
 | PUT | `/api/me/libraries/order` | `play` | `{ ids: Id[] }` (every library the user may open, once) → `Library[]` in the user's own new order |
 | DELETE | `/api/me/libraries/order` | `play` | `Library[]` in the shared order, which the user sees again |
 | GET | `/api/libraries/{id}` | `library` | `Library` |
-| PATCH | `/api/libraries/{id}` | `admin` | `{ name?, paths?, labels_pending?, tmdb_collections? }` → `Library`; `labels_pending: false` shows it sooner than a Plex import would; `tmdb_collections` [below](#collections), and `false` for a library that isn't `movies` is `400` |
+| PATCH | `/api/libraries/{id}` | `admin` | `{ name?, paths?, labels_pending?, tmdb_collections? }` → `Library`; `labels_pending: false` shows it sooner than a Plex import would; `tmdb_collections` [below](#collections), and `false` for a library that isn't `movies` is `400`; `409 recordings_folder` as for a new library |
 | DELETE | `/api/libraries/{id}` | `admin` | `204` |
 | POST | `/api/libraries/{id}/scan` | `admin` | `{ force?: boolean }` → `202`. `force` re-probes files and refreshes metadata |
 | POST | `/api/libraries/scan` | `admin` | `202`: scans every library |
+| POST | `/api/libraries/{id}/drives/forget` | `admin` | `{ path }` → `202`: forgets the [drive that is away](#drives-in-a-library-folder) at `path` and queues a scan, which removes its titles; `404` when no such drive is known in the library, `409` when it is there, or when its folder can't be read or doesn't answer |
+| GET | `/api/libraries/{id}/images/cover` | `library` | its cover as a picture (JPEG, 16:9), as this user sees it, resized to `w`; `404` when it has none, or the user may not open the library |
+| GET | `/api/libraries/{id}/artwork/cover` | `admin` | `LibraryCover`: what its cover is, and its address |
+| POST | `/api/libraries/{id}/artwork/cover/upload` | `admin` | a picture (the raw body, up to 25 MB) as the library's cover → `LibraryCover`; `400` when it isn't a picture Pley can read |
+| DELETE | `/api/libraries/{id}/artwork/cover` | `admin` | back to the drawn cover → `LibraryCover` |
 | GET | `/api/libraries/{id}/items` | `library` | `{ total, items: ItemSummary[] }`: top-level items, paged |
 | GET | `/api/libraries/{id}/filters` | `library` | `{ genres: string[], years: number[], resolutions: string[], dynamic_ranges: string[] }`: what the titles the user may see can be filtered by |
 | GET | `/api/libraries/{id}/hubs` | `library` | `{ hubs: Hub[] }`: movie and TV libraries `continue_watching:{id}`, then the collections on its Recommended tab ([Rows](#rows)); music libraries `recently_added:{id}`; audiobook libraries `continue_listening:{id}` and `recently_added:{id}`; empty hubs left out |
+
+**Covers.** A library has a cover, a wide picture (16:9) that Jellyfin's
+apps show for it ([COMPATIBILITY.md](COMPATIBILITY.md#the-jellyfin-compatible-api)):
+the picture an administrator uploads in Settings → Libraries, or, without
+one, one Pley draws. Either is at most 1280 × 720, as large as the largest
+tile an app shows it on: some apps load it whole whatever the tile's size.
+An upload is cut to 16:9 around its middle and made no larger than that, so
+every app gets what the administrator saw. A
+drawn cover shows the posters of up to five of the library's titles: the
+best rated titles the viewer may see that have a poster, the best of them
+whole and in front, in the middle, the others behind it to either side,
+each smaller and partly hidden. They stand over the backdrop of the first
+of them that has one, blurred and darkened; without a backdrop, over the
+posters' own colors. A poster keeps its shape. A music library's titles are
+its albums, in their square covers: few artists have a picture. The posters
+fill most of the cover's height and its middle, so the cover still reads on
+a small tile, and in an app that cuts it to a strip. A cover never shows a
+title its viewer may not see, and people who see the same titles get the
+same picture.
+
+The routes are shaped as other artwork's are: the picture under `images`,
+what it is and changing it under `artwork`, which is an administrator's, as
+a title's is. `LibraryCover` says which it is and where: `url` is the
+picture's address with `v`, a version that changes when what the cover
+shows does (another upload, or another title, poster or backdrop among
+those drawn). At that address the picture is kept by caches for good; at
+an older one, or without `v`, the cover answers as the one asking sees it
+now, for a few minutes. So does a cover drawn while a title's picture can't
+be read (its drive is away), without that title. A library with no upload
+and no title with a poster has `kind` `none` and no `url`, and its picture
+answers `404`. As with other artwork, `w` asks for a width. The cover isn't
+part of `Library`: Pley's own apps show none, and the web app asks for it
+where an administrator sets it.
 
 **Order.** Libraries have one shared order, chosen by administrators (new
 libraries go last). A user may choose their own (Settings → Libraries).
@@ -1813,6 +1867,32 @@ Answers to `/items` carry an `ETag` and
 `Cache-Control: private, no-cache`;
 `If-None-Match` with the same tag answers `304` while the library, the
 user's watch state and their access are unchanged.
+
+### Drives in a library folder
+
+A drive mounted below a library folder, or one a link there leads to, can
+go away while the rest of the library folder stays. A scan that finds media
+on another drive than the library folder's records which folder that drive
+begins at. When a later scan finds no media there any more:
+
+- the same folder had its files deleted, and their titles go;
+- another folder (the mount point without its drive), one that can't be
+  read, or none means that the drive is away, and its titles stay. Only a
+  missing copy goes, of a title with a file elsewhere, and the subtitles
+  people added to that copy with it;
+- a link that is gone was deleted, and its titles go.
+
+A drive on another one is told apart from it: one can go while the other
+stays. The titles of a drive that is away stay until it is back, until other media
+is found in its folder, or until an administrator has it forgotten.
+`POST /api/libraries/{id}/drives/forget` takes the path as
+[`diagnostics`](#troubleshooting) gives it, and looks at the folder first.
+A library folder that held nothing else counts as away itself, and its
+titles stay until it is removed from the library.
+
+On Windows, outside Docker, the system doesn't say which folder is which,
+and no drive is recorded. A folder that can't be read keeps its titles
+there too.
 
 ## Items
 
@@ -1912,7 +1992,7 @@ user's watch state and their access are unchanged.
   applying and `nfo_fields` is empty, until Fix Match is undone or the
   file names that entry.
 - **Audiobooks' `matches` and `match`** need Open Library and Audnexus on
-  (Settings → Server; else `400`). `matches` searches Open Library by
+  (Settings → Metadata; else `400`). `matches` searches Open Library by
   `title` (the book's own when left out) and `author` (with its own title,
   the book's first writer when `author` is left out; empty asks for no
   writer), with the book's own recording first when it
@@ -2009,7 +2089,7 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
 | `404` | a title the user can't see |
 | `409` | the title has 1000 added tracks |
 | `429` | adding a result when the day's OpenSubtitles downloads are used up (with OpenSubtitles' words: when the quota renews) |
-| `503` | search or adding a result. `{ code: "unavailable", message, setup: false }` when the server has no OpenSubtitles API key: clients say "Subtitle search isn't set up on this server" (and point administrators to Settings → Server). `setup: true` when OpenSubtitles rejects the key or account, or can't be reached |
+| `503` | search or adding a result. `{ code: "unavailable", message, setup: false }` when the server has no OpenSubtitles API key: clients say "Subtitle search isn't set up on this server" (and point administrators to Settings → Metadata). `setup: true` when OpenSubtitles rejects the key or account, or can't be reached |
 
 ## Home & search
 
@@ -2017,7 +2097,7 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
 |---|---|---|---|
 | GET | `/api/hubs/home` | `library` | `{ hubs: Hub[] }` |
 | DELETE | `/api/continue-watching/{id}` | `play` | `204`: takes a title out of the user's Continue Watching |
-| GET | `/api/search?q=&limit=` | `library` | `{ items: ItemSummary[], people: PersonSummary[], channels: LiveChannel[] }`: `items`, `people` and `channels` each up to `limit` (default 40, 1 to 200): titles, people, and Live TV channels by name, number or what's on, for those Live TV is open to. The apps ask for 200 |
+| GET | `/api/search?q=&limit=` | `library` | `{ items: ItemSummary[], people: PersonSummary[], channels: LiveChannel[] }`: `items`, `people` and `channels` each up to `limit` (default 40, 1 to 200): titles (by their name, or by their tagline and summary), people, and Live TV channels by name, number or what's on, for those Live TV is open to. The apps ask for 200 |
 
 - **Home** hubs, empty ones left out: `continue_watching` (in progress and
   next up), then `continue_listening` (audiobooks part way through; for
@@ -2031,7 +2111,13 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   and punctuation aside; a title's sort title counts, so "office" is the
   whole of "The Office"), then names that begin with it, then a word of the
   name onwards, then the rest. Items have words in their title or original
-  title starting with each word of `q`; a year ending `q` ("alien 1979")
+  title starting with each word of `q`, written as the full-text indexes
+  keep words: the accents of Latin letters aside ("amelie" finds
+  "Amélie"), but not those of other letters, which the indexes keep
+  ("чёрный", "αθήνα", "ゴジラ"; Korean syllables stay whole), and letters
+  written two ways either way ("coeur" and "cœur", "strasse" and "Straße",
+  "kadin" and "kadın"; œ, æ, ß, ł, ø, đ and ı), as compatibility forms
+  ("spec" finds "ＳＰＥＣ"); a year ending `q` ("alien 1979")
   keeps the titles of that year (or one either side), unless none has the
   other words, when it is a word of the title ("blade runner 2049"). When
   more match than `limit`, the closest are kept, movies, shows, artists and
@@ -2039,6 +2125,47 @@ WebVTT file named `.srt` is taken as WebVTT). Its language is kept as ISO
   equals, and they come by kind: movies, shows, seasons, episodes, artists,
   albums, tracks, audiobooks. An audiobook's parts are never found: they
   are its files, and one of a book in one file has the book's title.
+  In the room those leave under `limit`, `items` also has the movies and
+  shows whose tagline, summary and title have each word of `q` between
+  them ("matrix neo"), whole or as its plural or singular ("keeper" finds
+  "keepers") unless that is another word, in far more summaries ("news"
+  doesn't find "new"). A word that isn't last is found whole only. The
+  last, of four letters or more and not a number, may be half typed: when
+  no summary has it whole, or it is ten times rarer than the likeliest
+  word it begins ("mart" in a few summaries, "martin" in hundreds), it
+  also finds the eight words it begins that the most summaries have, of
+  the 32 likeliest those in a summary the profile can see, but for those
+  in too many to tell them apart (see below): "mart" finds "martin" and
+  "martial", while "star" doesn't find "starring". A word no summary has
+  as typed is half typed, and finds its plural too ("keeper" finds
+  "keepers"). In a search cut at eight words, the last kept is whole.
+  First come those with the words side by side (a common word at either
+  end aside) or in their title with the rest side by side in the summary,
+  then titles found only by reading a word of `q` as another ("heist"
+  read as "hoist": a word whole in a summary was meant as typed), then at
+  most 10 found by the last word half typed, each group by kind. Summaries with the words
+  apart come only when nothing else is found. Among them, those
+  with the most of the words in their title come first, then the best
+  rated; a rating on fewer than 10 votes (TMDB's count) counts as middling,
+  as no rating does, and one from TVmaze or an NFO file as it is. A year
+  ending `q` narrows them when it narrows the titles, and is a word when it
+  is one of the titles'; when no title has the words either way, it
+  narrows them, or else is a word. They are only looked for when `q` has a
+  word that tells summaries apart: of four letters or more (three, once
+  there are 20 summaries), or two in Chinese, Japanese or Korean, not a
+  number, and in no more than one summary in a hundred (or 100, whichever
+  is more), nor in half of them, counted over every library whoever asks.
+  A common word alone ("love", "family") finds none, and common words
+  together are looked for only when as few summaries have them all.
+  Episodes' summaries aren't searched. In Chinese, Japanese and Korean, a
+  word is found where a run of letters begins, as the summaries' index
+  keeps such a run whole, and a word in other letters beside one by its
+  beginning ("CIA" in "CIA는"). A summary written in compatibility forms
+  ("第２次") is found by a search written so. The apps that group `items`
+  by kind put the groups in the order of their first title, so the group
+  with the title typed comes first. The Plex- and Jellyfin-compatible
+  searches find them too, narrowed to the kinds and libraries they ask for
+  before `limit` is applied.
   People have words starting with each word of `q`, the most credited
   first among equals. Channels match by name (its words in any order: "f1
   sports" finds "UK| SPORTS F1"; a quality such as "hd" that no channel
@@ -2512,8 +2639,9 @@ in the user's language.
   while anything is transcoded: a playback that starts puts off every file
   being made, and a transcode all but one (which the transcoder pauses);
   they are made again later, in the order they were in, and never count as
-  failed. A file the transcoder couldn't reach (a share not mounted) is
-  asked for again the next time it is opened or scanned. Where the
+  failed. A file the transcoder couldn't reach (a share not mounted) or
+  couldn't read (a share that dropped) is asked for again the next time it
+  is opened or scanned. Where the
   transcoder makes several at once, a title someone opens is made beside
   the libraries' previews rather than after them, unless a library file
   is read from the same disk, which waits for it. Where the transcoder has
@@ -3282,7 +3410,7 @@ interface DownloadInfo {
 
 ## Intro and credits detection
 
-Markers come from three sources, best first:
+Markers come from four sources, in the order they are asked:
 
 1. **Chapters** (`source: "chapter"`) titled like an intro or credits
    (*Intro*, *Opening*, *OP*, *Opening Credits*, *Ending*, *ED*, *Credits*,
@@ -3292,15 +3420,41 @@ Markers come from three sources, best first:
    *Credits* chapters shorter than 15 s (a logo at the very end) are
    ignored. Chapters named only for more credits right after the credits
    (*Fan Club Credits*, *Dubbing Credits*) are part of them.
-2. **Audio fingerprints** of episodes (`source: "fingerprint"`), from
-   Chromaprint fingerprints of the first half (at most 10 minutes) and the
-   last 35 % (at most 8 minutes) of each episode. An intro is audio of 12 s
-   to 3 minutes near the start that the nearest episodes of the season
-   share (up to eight are compared; for a season with nothing shared, up to
-   six of the show's other seasons). Credits are shared audio near the end.
-   Fingerprints are cached per file version, so a new episode needs only
-   its own.
-3. **Key frames** (`source: "frames"`), for credits no other episode shares:
+2. **TheIntroDB** (`source: "introdb"`), a community database of intro and
+   credits times (<https://theintrodb.org>), asked by the show's TVDB, TMDB
+   or IMDb id, the episode's numbers and the file's length, which tells a
+   cut apart (`introdb`, off until an administrator turns it on; a show
+   without such an id isn't asked). It finds what the chapters don't name,
+   which a season holding one episode or a show whose intro changes every
+   week needs, and it is asked before any fingerprint work: a season it
+   answers for is never fingerprinted. Its times are the episode's rather
+   than the file's, so a different cut's may be a little off, and a segment
+   outside TheIntroDB's own limits (an intro of 5 s to 5 minutes, credits of
+   5 s or more) or outside the file is dropped. An intro it gives without a
+   start begins the file, and credits without an end run to the end of it.
+   One request a file, and the answer is kept for 30 days
+   (`introdb_lookups`), so analyzing a season again asks nothing; an answer
+   of none is asked again on a scan after that, as the community may have
+   added the episode, and so is an episode whose show is matched again or
+   gets its ids only later; offline, or while TheIntroDB says to wait, the
+   episodes keep what the chapters and the fingerprints find, and are
+   analyzed again after a later scan. Turning `introdb` on looks at every
+   library again, so episodes analyzed without it are asked too. A `429`
+   holds requests back for its `Retry-After` or `X-RateLimit-Reset`, and
+   until `X-UsageLimit-Reset` only once the day's lookups are used up.
+   `introdb_api_key` is optional: reading needs no key, and one raises what
+   may be asked from 30 requests in 10 seconds and 5,000 a day to 120 and
+   100,000, which a large library's first scan needs. A key added while
+   requests wait out a limit starts over at the higher one.
+3. **Audio fingerprints** of episodes (`source: "fingerprint"`), for what
+   neither answered, from Chromaprint fingerprints of the first half (at
+   most 10 minutes) and the last 35 % (at most 8 minutes) of each episode.
+   An intro is audio of 12 s to 3 minutes near the start that the nearest
+   episodes of the season share (up to eight are compared; for a season with
+   nothing shared, up to six of the show's other seasons). Credits are
+   shared audio near the end. Fingerprints are cached per file version, so a
+   new episode needs only its own.
+4. **Key frames** (`source: "frames"`), for credits no other episode shares:
    the last stretch of at least 15 s that is mostly text on black, in the
    last 35 % (at most 8 minutes), ending less than 2 minutes before the end
    of the file.
@@ -3358,7 +3512,8 @@ version analyzes everything again by itself.
 - Nothing is analyzed while something is transcoded (a playback's or a
   download's), not even that season.
 - Skipped when `detect_markers` is off or the transcoder's FFmpeg lacks
-  Chromaprint (chapters are still used).
+  Chromaprint (chapters are still used, and TheIntroDB's times too, which
+  need no fingerprints).
 
 ## Library work
 
@@ -3529,7 +3684,7 @@ An app's token without the route's scope is refused before all of it
 | Status | `code` | When |
 |---|---|---|
 | `503` | `unavailable` (`setup: false`) | requests are off |
-| `503` | `tmdb_key` (`setup: true`, `retry: false`) | TMDB refuses the server's key: an administrator fixes it in Settings → Server, trying again won't help |
+| `503` | `tmdb_key` (`setup: true`, `retry: false`) | TMDB refuses the server's key: an administrator fixes it in Settings → Metadata, trying again won't help |
 | `503` | `tmdb_down` (`setup: true`) | TMDB isn't answering: try again |
 | `403` | `no_access` | the account may not ask |
 | `403` | `forbidden` | a managers' route, for anyone else |
@@ -4734,9 +4889,11 @@ type ServerEvent =
                                                      // play (theirs only): see Casting
   | { type: "live_channels_changed" }                // Live TV's sources, channels or guide changed: refetch
   | { type: "live_tuners_changed" }                  // a channel was tuned or let go, or its viewers changed
-  | { type: "live_taken_over"; session_id: string; channel_id: Id; message: string }
+  | { type: "live_taken_over"; session_id: string; channel_id: Id; message: string; reason?: "recording" }
                                                      // someone took the connection of a channel watched in this
                                                      // Live TV session (theirs only): see Live TV, "Taken over"
+  | { type: "live_recordings_changed" }              // the user's recordings or series changed (theirs, and
+                                                     // administrators'): refetch (Live TV, Recordings)
   | { type: "requests_changed"; request_id: Id | null; kind: TitleKind | null; tmdb_id: number | null }
                                                      // a request changed; all three null: many did (Request events)
   | { type: "request_available"; request_id: Id; title: string; kind: TitleKind; tmdb_id: number;
@@ -4768,11 +4925,14 @@ when another channel needs the connection).
 `LiveSettings` says: `access` is `everyone`, `home` (accounts in the
 household) or `admins`; profiles with an age limit only with `age_limited`;
 `allowed_users` and `denied_users` override both. Every route below but
-`GET /api/live` answers `403` to an account Live TV isn't open to.
+`GET /api/live` answers `403` to an account Live TV isn't open to. Taking
+Live TV from an account, disabling it or deleting it
+[stops](#stopping-a-stream) what it is watching. A `stream.ts` ends within
+30 seconds of its reader being signed out.
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/api/live` | `library` | `{ available, allowed, channels, sources, recent: Id[] }`: whether to show Live TV (`allowed`: open to this account; `available`: and it has channels), the channel count, the sources set up (administrators; else 0) and the 12 channels watched last, newest first |
+| GET | `/api/live` | `library` | `{ available, allowed, channels, sources, recent: Id[], can_record, has_recordings, why_not_record }`: whether to show Live TV (`allowed`: open to this account; `available`: and it has channels), the channel count, the sources set up (administrators; else 0), the 12 channels watched last, newest first, `can_record`: recording is on and this account may record, `has_recordings`: this account sees recordings, recording on or not, and `why_not_record`: why it can't, to say so: `off` (recording is turned off; administrators alone are told) or `not_allowed` (recording isn't open to this account), else null ([Recordings](#recordings)) |
 | GET | `/api/live/channels` | `library` | `LiveChannel[]`, the shown channels by number, each with what's on now and next |
 | GET | `/api/live/groups` | `library` | `{ total, favorites, recent, groups: LiveGroup[] }`: the groups in the order they first come in the lineup (a source with `sort_groups` has its own A to Z, in the places they take), and how many channels in all, marked and watched lately |
 | GET | `/api/live/browse` | `library` | `?category=all\|favorites\|recent\|group&group=&q=&offset=&limit=&around=` → `{ total, offset, channels: LiveChannel[] }`: a page (100 by default, 500 at most) of a category's channels matching `q` as search finds them (by name, slips too, a number's beginning, or the title of what's on), the closest first as in search (`recent` keeps the order they were watched); `around` gives the page with that channel in it |
@@ -4790,11 +4950,12 @@ household) or `admins`; profiles with an age limit only with `age_limited`;
 | GET | `/api/live/media/{key}/{file}` | `public` (the key) | the same, for a session watched with `keyed_urls` |
 | DELETE | `/api/live/sessions/{session}` | `play` | `204`: stops watching; `404` when not yours (administrators: any) or already gone |
 | GET | `/api/live/settings` | `admin` | `LiveSettings` |
-| PUT | `/api/live/settings` | `admin` | `LiveSettings` → `LiveSettings`; `400` outside the ranges below |
+| PUT | `/api/live/settings` | `admin` | `LiveSettings` → `LiveSettings`; `400` outside the ranges below; `409 recordings_folder` when recording is on and recordings can't be written in a recordings folder newly chosen (checked as below; one not there yet is made) |
+| POST | `/api/live/settings/recordings/check` | `admin` | `{ path? }` → `FolderCheck`: whether recordings can be written in `path` (4,096 bytes at most), or, without it or empty, in Pley's own recordings folder, whose path it gives ([Recordings](#recordings)) |
 | GET | `/api/live/sources` | `admin` | `LiveSource[]` |
 | POST | `/api/live/sources` | `admin` | `LiveSourceInput` → `201 LiveSource`; its channels and guide are read in the background |
 | POST | `/api/live/sources/test` | `admin` | `LiveSourceInput & { source_id? }` → `{ channels, groups, guide_url, account }` without saving; `source_id` lends a saved source's password |
-| PUT | `/api/live/sources/{id}` | `admin` | `LiveSourceInput` → `LiveSource`; no `password` keeps the saved one |
+| PUT | `/api/live/sources/{id}` | `admin` | `LiveSourceInput` → `LiveSource`; no `password` keeps the saved one. Its channels, listed at new addresses (a new password or domain), stay the ones they were, by their name, guide id and group: ids, favorites, what administrators set and recordings |
 | DELETE | `/api/live/sources/{id}` | `admin` | `204`, with its channels |
 | POST | `/api/live/sources/{id}/refresh` | `admin` | `202`: reads its channels and guide again now, or after a read under way |
 | GET | `/api/live/lineup` | `admin` | `?source_id=` → `LiveLineupChannel[]`, hidden ones too |
@@ -4802,7 +4963,16 @@ household) or `admins`; profiles with an age limit only with `age_limited`;
 | GET | `/api/live/lineup/page` | `admin` | `?source_id=&group=&state=all\|shown\|hidden\|no-guide\|offline&q=&offset=&limit=` → `{ total, hidden, offset, channels: LiveLineupChannel[] }`: a page of the lineup, filtered |
 | GET | `/api/live/lineup/groups` | `admin` | `(LiveGroup & { hidden, offline })[]`: every group, hidden and offline channels counted |
 | GET | `/api/live/tuners` | `admin` | `LiveTuner[]`: the channels being pulled and who watches them |
-| DELETE | `/api/live/tuners/{channel}` | `admin` | `204`: stops pulling the channel, for everyone watching it |
+| DELETE | `/api/live/tuners/{channel}` | `admin` | `204`: stops pulling the channel, for everyone watching it, and the recordings of it ([Recordings](#recordings)) |
+| GET | `/api/live/recordings` | `play` | `?state=scheduled\|recording\|done\|failed\|deleted\|missing` → `LiveRecording[]`: those the asker sees: theirs, and those done that others own as `recordings_seen_by` shares them (administrators: everyone's, and those nobody owns any more; a profile with an age limit: its own alone), but for those someone deleted (`removed`), which only `state=deleted` lists; those to come first by start, then the rest newest first, 1,000 at most |
+| GET | `/api/live/recordings/space` | `admin` | `{ used_bytes, recordings, max_bytes, could_take_bytes, min_free_auto, min_free_bytes, keep_days, make_room, folders: { path, free_bytes, total_bytes, min_free_bytes, found, on_data_disk }[] }`: what recordings done and under way take, the most they may (`null`: Automatic), what they could take now when that's automatic (what they take, and each disk's free space beyond what it keeps, each disk once; `null`: a disk doesn't say), whether free space is automatic, what a disk of no known size keeps free, and the space on each disk recordings go to now, with what it keeps free (`null`: the disk doesn't say), whether the folder is there (`found: false`: its disk is away, and recordings fail `no_folder`), and whether it's on the data folder's disk (where Automatic takes at most half the disk) |
+| PUT | `/api/live/recordings/{id}` | `play` | `{ keep }` → `LiveRecording`: an owner keeps it, or stops keeping it; someone who may record and sees a recording done keeps it to own it too; an administrator who doesn't own it stops it being kept, for everyone (`403 not_yours` otherwise) |
+| POST | `/api/live/recordings` | `play` | `{ channel_id, start?, now?, padding_before?, padding_after? }` → `201 LiveRecording`: records the guide's program on the channel starting at `start`, or on now with `now: true`; see Recordings |
+| DELETE | `/api/live/recordings/{id}` | `play` | `?state=` → `204`: the asker lets go of it: one to come is canceled, and one under way stopped, once no owner is left; one done is deleted, its file too, once its last owner lets go; one failed, deleted or missing leaves the asker's list (everyone's, once no owner is left). An administrator who doesn't own it does so for everyone. `403 not_yours` for one the asker sees but doesn't own; `409 not_deleted` when its file can't be deleted; `409 state_changed`, nothing done, when it isn't in the `state` given any more: one asked to stop that is done meanwhile isn't deleted ([Recordings](#recordings)) |
+| GET | `/api/live/rules` | `play` | `LiveRecordingRule[]`: the asker's series |
+| POST | `/api/live/rules` | `play` | `{ title, channel_id?, new_only?, padding_before?, padding_after?, keep_latest? }` → `201 LiveRecordingRule`: records every airing titled so (on that channel only, with `channel_id`); the asker's series of that title and channel is changed instead when there is one |
+| PUT | `/api/live/rules/{id}` | `play` | `{ new_only?, padding_before?, padding_after?, keep_latest? }` → `LiveRecordingRule`; its recordings to come follow ([Recordings](#recordings)) |
+| DELETE | `/api/live/rules/{id}` | `play` | `204`: its recordings to come are canceled; one under way goes on |
 
 ```ts
 interface LiveChannel {
@@ -4823,13 +4993,61 @@ interface LiveProgram {
   subtitle: string | null; description: string | null; categories: string[];
   image: string | null; season: number | null; episode: number | null;
   is_new: boolean; is_live: boolean; rating: string | null;
+  recording: "scheduled" | "recording" | "waiting" | "conflict" | null; // the asker's recording of it; waiting: under way, but with no connection yet
+  series_rule: boolean;                // one of the asker's series records its title on this channel
+}
+interface LiveRecording {
+  id: Id; channel_id: Id | null; channel_name: string; // channel_id: null once the channel is gone
+  title: string; subtitle: string | null; description: string | null; categories: string[];
+  season: number | null; episode: number | null;
+  start: number; stop: number;          // the program's, as the guide had it
+  padding_before: number; padding_after: number; // seconds recorded before and after it
+  state: "scheduled" | "recording" | "done" | "failed"
+       | "deleted" | "missing";        // deleted: its file is gone (reason says why); missing: its file isn't where it was
+  reason: "no_tuner" | "channel_gone" | "disk_full" | "over_limit" | "write_failed"
+        | "no_folder"                  // its folder isn't there (a disk away, a share not mounted)
+        | "not_moved"                  // failed for now: recorded, but not yet moved into the recordings folder
+        | "interrupted" | "stopped" | "recording_off" // why it failed, or was cut short (done)
+        | "expired" | "made_room" | "removed" | "series_kept" | null; // why it was deleted
+  conflict: boolean;                   // the connections are taken by recordings before it
+  waiting: boolean;                    // under way, but refused a connection: it waits for one (Connections, in Recordings)
+  bytes: number;                       // its file's size, once done
+  item_id: Id | null;                  // its item once done: it plays through /api/items/{id} and /api/playback;
+                                       // /api/items/{id}/images/thumb is the guide's picture of it, or a frame of it
+  position_ms: number; watched: boolean; // where the asker stopped watching it, and whether they watched it
+  duration_ms: number | null;          // how long it plays, once done
+  mine: boolean;                       // the asker owns it: asked for it, or keeps it
+  series: boolean;                     // one of the asker's series did
+  keep: boolean;                       // the asker keeps it: it isn't deleted for its age or for room
+  expires_at: number | null;           // when it is deleted for its age, unless someone keeps it
+  film: boolean;                       // the guide names it a film
+  group: string;                       // recordings of one show share it (its title, folded)
+  owners?: { user_id: Id; username: string; series: boolean; keep: boolean }[]; // administrators only
+}
+interface FolderCheck {
+  path: string; exists: boolean;
+  will_create: boolean;                // not there yet: made when saved
+  writable: boolean;
+  free_bytes: number | null; total_bytes: number | null;
+  in_data_folder: boolean;             // in Pley's data folder: backups of it take recordings too
+  problem: "not_absolute" | "too_long" | "missing" | "not_a_folder" | "system_folder" | "in_data_folder"
+         | "not_mounted" | "library_folder" | "read_only" | "denied" | "no_space" | "write_failed" | null;
+  hint: "docker" | "unraid" | "systemd" | "synology" | "windows" | null; // how the server runs, for a problem its setup decides
+}
+interface LiveRecordingRule {
+  id: Id; title: string;
+  channel_id: Id | null; channel_name: string | null; // null: every channel
+  new_only: boolean /* true */;        // only airings the guide marks new, where it marks any
+  padding_before: number; padding_after: number; // 0-3600 s; the settings' when not given
+  keep_latest: number /* 0 */;         // its latest recordings done kept, 1-100; 0: all of them
+  scheduled: number;                   // its recordings to come
 }
 interface LiveSourceInput {
-  name: string; kind: "m3u" | "xtream";
-  url: string;                         // the playlist (m3u) or the Xtream server
+  name: string; kind: "m3u" | "xtream" | "hdhomerun";
+  url: string;                         // the playlist (m3u), the Xtream server, or the HDHomeRun's name or IP address on the network (hdhomerun.local, 192.168.1.20: http, no path)
   username?: string; password?: string; // Xtream
-  guide_url?: string;                  // XMLTV: a web address, or a file on this computer (/…, file://…), not a share; empty: the playlist's own (an http(s) address), or Xtream's
-  user_agent?: string; max_connections?: number /* 1 */; enabled?: boolean /* true */;
+  guide_url?: string;                  // XMLTV: a web address, or a file on this computer (/…, file://…), not a share; empty: the playlist's own (an http(s) address), Xtream's, or SiliconDust's for an HDHomeRun
+  user_agent?: string; max_connections?: number /* 1 */; enabled?: boolean /* true */; // an HDHomeRun's: its tuners, whatever is sent
   sort_groups?: boolean /* false */;  // its groups listed A to Z, by every app, not in the provider's order
   failover?: boolean /* false */;     // its channels play on another source with it too, when its connections are all in use (Watching, below)
 }
@@ -4841,6 +5059,7 @@ interface LiveSource extends Omit<LiveSourceInput, "password"> {
   account: { status: string;           // Xtream: "Active", "Expired", "Banned", "Disabled"
              expires_at: number | null; max_connections: number | null;
              active_connections: number | null; trial: boolean } | null;
+  device: { id: string; name: string; model: string; tuners: number } | null; // an HDHomeRun's, as it says
   channel_count: number; hidden_count: number; // every channel it lists, hidden ones too, and those hidden
   guided_count: number;                // its channels not hidden with programs now or ahead
   connections_in_use: number; refreshing: boolean;
@@ -4856,6 +5075,17 @@ interface LiveSettings {                // defaults in /* */
   refresh_hours: number;               // /* 24 */ channels and guide read again this often, 1-168
   guide_days: number;                  // /* 7 */ days of guide kept ahead, 1-14
   hide_offline: boolean;               // /* true */ channels that don't play, and divider rows, left out
+  recording: "everyone" | "home" | "admins"; /* "admins" */ // who may record, of those who may watch (administrators always)
+  recording_enabled: boolean;          // /* false */ recording is on (a beta)
+  recordings_folder: string | null;    // /* null */ where recordings go, an absolute path; null: Pley's own (Recordings)
+  recordings_seen_by: "owners" | "home" | "everyone"; /* "home" */ // who sees recordings done that others own, of those who watch Live TV
+  recordings_padding_before: number;   // /* 60 */ seconds recorded before a program unless whoever records it says otherwise, 0-3600
+  recordings_padding_after: number;    // /* 180 */ and after it, 0-3600
+  recordings_min_free_auto: boolean;   // /* true */ what a recording leaves free on its disk is 5 % of the disk, between 10 and 100 GB (10 when the disk doesn't say its size)
+  recordings_min_free_gb: number;      // /* 10 */ otherwise, a recording doesn't start, and stops, with less free on its disk, 0-100000 (Recordings)
+  recordings_max_gb: number;           // /* 0 */ the most recordings take, 0-1000000; 0: Automatic, as much as the disk has beyond what it keeps free, at most half of the data folder's disk (GB here are 1,024³ bytes, as apps show sizes)
+  recordings_keep_days: number;        // /* 0 */ recordings nobody keeps are deleted this many days after, 0-3650; 0: never
+  recordings_make_room: boolean;       // /* false */ when space runs short, recordings every owner watched are deleted first, then the oldest nobody keeps
 }
 interface LiveLineupChannel {          // a channel as administrators see it
   id: Id; source_id: Id; source_name: string;
@@ -4891,7 +5121,8 @@ interface LiveTuner {                  // a connection in use
   bytes_in: number; kbps: number;      // what the provider sends
   viewers: { session_id: string; user_id: Id; username: string;
              kind: "hls" | "stream"; started_at: number }[];
-  idle: boolean;                       // nobody watches: it goes soon
+  recordings: number;                  // recordings holding it
+  idle: boolean;                       // nobody watches or records it: it goes soon
   plan: LivePlan | null;               // what the transcoder makes of it, for HLS viewers
   transcoding: boolean;                // an HLS player asked for it: the transcoder makes it now
 }
@@ -4905,13 +5136,15 @@ interface LiveTuner {                  // a connection in use
   player opens the stream twice as it starts and keeps either. A read
   replaced later ends. When every connection of its source is in
   use (and none is idle), it answers `409` with
-  `connections: { channel_id, channel_name, watchers: string[], people, yours, can_take_over }[]`
+  `connections: { channel_id, channel_name, watchers: string[], people, yours, recording, can_take_over }[]`
   besides `code` and `message`. `watchers` names who watches, for
-  administrators only; `yours`: only the asker watches it. Asking again
+  administrators only; `yours`: only the asker watches it; `recording`: a
+  recording holds it. Asking again
   with `take_over` set to a `channel_id` whose `can_take_over` is true (all
   its viewers are the asker, or the asker is an administrator and none of
-  them is) ends that channel's viewers and takes its connection. Taking
-  over another's connection otherwise: `403`. A viewer only joins a
+  them is, and nothing records it) ends that channel's viewers and takes
+  its connection. Taking over another's connection otherwise, or one a
+  recording holds: `403`. A viewer only joins a
   channel someone already watches; nobody is ended for it.
 - **The same channel on other sources.** When the channel's source and
   others have `failover`, the channels of those others with the same
@@ -4928,7 +5161,7 @@ interface LiveTuner {                  // a connection in use
   of their own.
 - **Taken over.** Each viewer ended by a take-over gets
   `live_taken_over` (`session_id`, `channel_id`, `message`) on their event
-  streams at once, and its session answers `410` with the same `message`
+  streams at once, in their language, and its session answers `410` with the same `message`
   after it, at its keyed address too (the server remembers up to 500
   sessions ended so or [stopped](#stopping-a-stream), until it
   restarts). Every player of that channel on the account stops (a player
@@ -4941,7 +5174,12 @@ interface LiveTuner {                  // a connection in use
   account in the home, as it is at the take-over, when the taker is in it
   too ("Sam is watching News now, on the connection this channel used.").
   Anyone else is told only that the connection was needed ("Someone else
-  needed this channel's connection to watch another channel.").
+  needed this channel's connection to watch another channel."). A
+  recording that takes a connection ([Recordings](#recordings)) tells its
+  viewers "A recording needed this channel's connection." with `reason:
+  "recording"`, by which an app can word it itself. Where a source's
+  connections are counted, the next stream opens once the one before it is
+  closed (2 s later at most), so a provider that allows one never sees two.
 - **The stream.** H.264 is sent as it is; other video, and interlaced
   video while `deinterlace` is on, is made H.264 by the transcoder; audio
   that isn't AAC is made AAC stereo. Every player of a channel reads the
@@ -4983,6 +5221,208 @@ interface LiveTuner {                  // a connection in use
   guide channel, has the source's guide read again in the background; a
   read under way is followed by one more when it had already listed the
   channels.
+
+### Recordings
+
+Live TV records programs from the guide, as a DVR does, into a folder of
+its own. Recordings belong to Live TV, not to the libraries: they're
+listed in Live TV's Recordings (`GET /api/live/recordings`) and play
+from there. Recording is a beta, off until an administrator turns it on
+(`recording_enabled`): while it's off, asking to record or to add or
+change a series answers `403 recording_off`, nothing is planned or
+started, and recordings under way stop (`recording_off`) with what they
+had. Recordings already made stay, listed and played as before.
+
+- **The recordings folder.** Recordings go in Pley's own folder,
+  `recordings` in the data folder (`recordings_dir` in `pley.toml`,
+  `--recordings-dir` or `PLEY_RECORDINGS_DIR` put it elsewhere), or in
+  `recordings_folder` when an administrator chooses one. Where recordings
+  would go is checked when it changes, and by
+  `POST /api/live/settings/recordings/check`. A path that isn't absolute
+  or is over 1,024 bytes, a system folder or a file system's root, Pley's
+  data folder or transcoder folder (or one inside or above either, told
+  by the file's identity, so a link doesn't hide it; Pley's own
+  recordings folder aside), a folder in a container that isn't on a
+  mount (one in Pley's data folder is), and a folder inside or above a
+  library's folder
+  (`library_folder`) are refused before anything is written. Then a
+  small file is written, made safe on disk and deleted in the folder
+  recordings use while they record, which goes again if the check made
+  it. A folder not there yet is made when saved, when its parent takes
+  files. `hint` says how the server runs (Docker, Unraid, systemd,
+  Synology, Windows) when it can't write there. A library's folders
+  can't be inside or above the recordings folder either
+  (`409 recordings_folder`), so no recording shows in a library too.
+  Changing the folder later doesn't move what was recorded: each
+  recording keeps the folder it began in. A recording's path is kept
+  relative to the data folder when it's in it, so a data folder moved or
+  restored elsewhere keeps its recordings.
+- **Playing.** Each recording done is an item of its own, in a library
+  no list shows: no library, search, Home row, Continue Watching,
+  collection or list, and none of the Plex- and Jellyfin-compatible
+  APIs, finds it. Its `item_id` plays it through the item and playback
+  routes (`/api/items/{id}`, its progress and watched state, subtitles,
+  `/api/playback`, its file's previews), for those who see it, as below;
+  everyone else gets `404`. Its place and watched state are in the list.
+- **Who may record.** Administrators always; others who may watch, as
+  `recording` says (`everyone`, `home` or `admins`, the default). Asking
+  to record or to add or change a series answers `403 no_recording_access`
+  to anyone else.
+- **Who owns a recording.** Recordings are the server's: two people
+  asking for the same airing share one recording and one file. Whoever
+  asked for a recording, or keeps it, owns it. Owners see it in their
+  list; recordings done are seen by others who watch Live TV as
+  `recordings_seen_by` says: `owners` (no one else), `home` (the
+  default: owners in Home share them with others in Home) or `everyone`.
+  Administrators see every recording, with its owners, in Pley's web app;
+  in the others, which have an app's token, they see their own and those
+  shared with them. A profile with an age limit sees only its own.
+- **Keeping.** An owner keeps a recording done
+  (`PUT /api/live/recordings/{id}`): it isn't deleted for its age, for its
+  series or to make room. Someone who may record keeps a recording they
+  see to own it too. An administrator who doesn't own it stops it being
+  kept, for everyone.
+- **Deleting.** `DELETE /api/live/recordings/{id}` lets go of it. One to
+  come is canceled, and one under way stopped, once no owner is left;
+  what it recorded stays for its owners. One done is deleted, its file
+  too, once its last owner lets go, and an administrator who doesn't own
+  it deletes it for everyone; it's off every list, but remembered
+  (`state=deleted`, `removed`), so a series doesn't record it again. One
+  deleted for its age or for room stays listed for its owners, saying why.
+  One that failed, was deleted so or is missing leaves the asker's list
+  when they delete it; one that couldn't be moved into the folder
+  (`not_moved`) goes with what it recorded. Someone
+  who sees a recording without owning it gets `403 not_yours`, and a
+  file that couldn't be deleted, or whose folder can't be read (a disk
+  away), answers `409 not_deleted`. One something still reads, on
+  Windows, is off the lists at once, and its file goes once it's free.
+- **Series.** A series records the airings whose title folds to its own
+  (letters and digits, case aside), on any channel or one. Each episode is
+  recorded once: by the guide's id for it (`dd_progid`), else its season
+  and episode, else its subtitle; an airing with none of these is always
+  recorded. With `new_only` (the default) only airings the guide marks new
+  are; where a source's guide marks none, as many do, each episode is
+  recorded once, new or not. An airing the guide moves within two hours
+  is followed. An episode that can't be recorded as scheduled any more,
+  its channel gone or hidden or another program in its place, is recorded
+  at its next airing once the guide has one. A program that ends at
+  another time in the guide now is recorded to its new end, one asked for
+  alone too (one under way is only made longer), and what the guide says
+  of it later (its episode, its subtitle) is said of the recording. An episode
+  canceled isn't scheduled again at another time; one that failed, or
+  was taken off the list after it failed, is. A series stopped and asked
+  for again schedules its airings again. One changed has its recordings to
+  come follow: their padding (never less than others who asked for the
+  same recording have), and with `new_only` the repeats let go of. With
+  `keep_latest`, its owner lets go of its recordings done past the latest
+  so many (by airing), except those they keep and those being watched; a
+  recording nobody else owns is then deleted (`series_kept`).
+- **Padding.** A recording starts `padding_before` seconds before its
+  program and ends `padding_after` seconds after it, the settings'
+  `recordings_padding_before` and `recordings_padding_after` (60 and 180)
+  unless asked otherwise, 12 hours in all at most.
+- **Connections.** A recording holds its channel's connection for as long
+  as it records (failover copies on other sources count, as for
+  watching). Viewers of the same channel share it. To get one, a
+  recording takes over a connection only as its owner could (Watching,
+  above; an administrator among its owners counts), else it waits and
+  tries every 10 s (every second at first, as the one before it may just
+  be ending), `waiting` in the list until it has one. Nobody takes a
+  recording's connection: a `409`'s connections say `recording: true` and
+  `can_take_over: false`, and `take_over` of it answers `403`. Recordings
+  beyond a source's connections at the same time, or beyond 8 at once
+  (padding aside), are marked `conflict`: one under way never is, one
+  asked for alone goes before a series', and of the rest those asked for
+  last give way (a series' are as old as the series). A program over
+  gives the time left of its padding to one that is on. A hidden
+  channel's recordings take no connection. A recording starts only
+  once the plan has placed it, so one asked for when every connection is
+  taken is a conflict, never a recording waiting. A conflict leaves the
+  connections to the recordings placed before it: it starts once there is
+  room for it, and fails (`no_tuner`) if there never is.
+- **Recording.** What the provider sends is written as it is (MPEG-TS) to
+  `.pley-recordings/<id>-<name>.ts` in the recordings folder, the name made for
+  it as it starts, so that two servers writing in one folder, or a copy
+  restored from a backup, never touch each other's. Only its timestamps change:
+  they start near zero and run on where the broadcast's clock jumps or starts
+  over, and the program clock is written once more at the end, so that a player
+  seeks right and knows how long it is. A connection lost is tuned again (a
+  channel that gives nothing leaves it to a copy, when the plan may use one),
+  and what comes is added to the same file; such a gap of more than a few
+  seconds, data the disk couldn't keep up with, a restart of the server, or a
+  start a minute late or more (it waited for a connection, or the server was
+  stopped) marks it `interrupted`. When the server restarts during a recording,
+  it records the rest into the same file. A program recorded again after it was
+  stopped or deleted, while it's still on, is a new recording of what is left.
+  Before it starts, and every minute as it records, a recording needs room for
+  what it writes in the next five minutes (at its own rate; 8 GB an hour before
+  it has one): its disk keeps free what `recordings_min_free_auto` or
+  `recordings_min_free_gb` say (`disk_full`), and recordings stay within
+  `recordings_max_gb` (`over_limit`). Automatic (`0`) is as much as the disk
+  has beyond what it keeps free, and on the data folder's disk at most half of
+  that, counting only the recordings on that disk, so recordings never crowd
+  out Pley's database. A disk that doesn't say its free space is written on
+  (within the most recordings take); one that fills says `disk_full`, and what
+  was recorded is kept. An administrator stopping its connection
+  (`DELETE /api/live/tuners/{channel}`), or every owner canceling it, stops it
+  (`stopped`); what it had is kept. A recording is held only for owners who may
+  record when it starts or tunes again: one whose owners have lost access, or
+  were disabled, or whose channel was hidden, doesn't hold a connection
+  (`stopped`, `channel_gone`). It ends at its stop by the clock too: a computer
+  that slept, or a clock set, doesn't record on.
+- **Into the recordings folder.** Done, the file is moved to its name:
+  `Show/Season 01/Show - S01E02 - Subtitle.ts`, or
+  `Show/Show - 2026-12-20 - Subtitle.ts` (the server's date, its time
+  added when the name is taken) without numbers, or
+  `Films/Title/Title.ts` for a program the guide calls a movie or a film;
+  then it's probed and its previews made. Names from the guide are made
+  safe for every file system: no `/ \ : * ? " < > |` or control
+  characters, no dot first, Windows' reserved names (`CON`, `COM1`…)
+  changed, 120 bytes a folder and 140 the file's name at most (an
+  encrypted Synology share takes 143). Folders are made one at a time,
+  none through a link, and the file never replaces one there (a name
+  taken gets ` (2)`). Where a show's folder can't be written in, the
+  file goes into the recordings folder itself. Its path and size are
+  kept before it moves, so a stop between finds it there, done (only a
+  file of that size), and a move that fails lets the name go. A
+  recording whose folder isn't there fails (`no_folder`): Pley doesn't
+  make it, lest it write on the disk below a mount. One that still can't
+  be moved stays in its work folder, failed (`not_moved`) and counted in
+  the space recordings take, and is tried again every 10 minutes.
+  Folders and files take the permissions of the folder they're made in,
+  whatever the server's umask. A recording that got nothing failed
+  (`no_tuner`, `channel_gone`).
+- **Making room.** With `recordings_make_room`, a recording short of
+  room deletes recordings done to make it: first those every owner has
+  watched, then the oldest, five at a time at most before it looks
+  again, through 2,000 at most, and no more in all than the room that was
+  missing (a disk that keeps snapshots frees nothing); never one someone
+  keeps, plays or is recording, and for free space, or Automatic's half
+  of the data folder's disk, only those on the same disk.
+- **Expiring.** With `recordings_keep_days`, recordings done are deleted
+  that many days after they ended, unless an owner keeps them, twenty
+  each time at most, passing over those that can't be deleted now. The
+  files are looked over every 10 minutes, and as soon as the settings
+  change: a recording whose file is gone from a disk that can be read is
+  `missing`, and `done` again when it's back (a folder that can't be
+  read, a disk away, changes nothing). A file a recording left in the
+  folder it records in is moved to its name; this server's own files
+  there that no recording needs any more are deleted after a day, and
+  those it can't tell for its own are left.
+- **Limits.** 200 recordings to come per account
+  (`409 too_many_recordings`) and 2,000 in all
+  (`409 too_many_scheduled`); 500 series per account
+  (`409 too_many_series`); a series' title has 300 characters at most.
+  Canceled, failed and deleted recordings are forgotten 30 days after
+  they were, and no sooner than 30 days after they aired, except one not
+  yet moved. A recording under way whose owners' accounts are all
+  deleted goes on to its end, and one done stays, for administrators,
+  until its file is deleted.
+- **Only its own file.** Pley deletes only a recording's own file, for
+  its last owner, an administrator, its age, its series or room alike:
+  below the folder it was written in, a file, of the size it had and
+  with the same checksum of its first and last 64 KiB. Anything else in
+  its place is left, and the recording is `missing`.
 
 ## Users *(admin)*
 
@@ -5042,6 +5482,12 @@ on another administrator's account, but for the `GET`s
 | POST | `/api/system/storage/clean` | `admin` | `{ blobs_removed, media_folders_removed, subtitles_removed, bytes_freed, cache_files_removed, cache_bytes_freed }` |
 | GET | `/api/system/backups` | `admin` | `{ health: { ok, problem?, checked_at }, backups: { name, path, bytes, created_at }[] }`, newest first (`ok` and `checked_at` `null` until checked) |
 | POST | `/api/system/backups` | `admin` | the new backup: a checked `VACUUM INTO` copy; the last 3 are kept |
+| GET, POST | `/api/system/diagnostics` | `admin` | `Diagnostics`: what is wrong with the server ([Troubleshooting](#troubleshooting)) |
+| GET | `/api/system/plays` | `admin` | `Play[]`: the last 30 plays asked for, newest first |
+| GET | `/api/system/logs?level=&q=&before=&limit=` | `admin` | `LogPage`: the server's log, newest first |
+| GET | `/api/system/logs/{n}` | `admin` | a log file as it is (`text/plain`): 0 is the one written now, 3 the oldest; `404` for one there isn't |
+| PUT | `/api/system/logs/debug` | `admin` | `{ on }` → `{ available, until }`: the debug log for 30 minutes; `503` when the server writes no log file |
+| GET | `/api/system/report?log=1` | `admin` | `{ text }`: the server in a page of Markdown, for someone who can help |
 | GET | `/api/transcoder` | `admin` | `TranscoderStatus`: the transcoder's live metrics (all jobs, Live TV's channels among them, counters) |
 | GET | `/api/settings` | `admin` | `Settings` (never with `opensubtitles_password`, `radarr_api_key` or `sonarr_api_key`) |
 | PUT | `/api/settings` | `admin` | partial `Settings` → `Settings` |
@@ -5115,10 +5561,11 @@ on another administrator's account, but for the `GET`s
   `"auto"` and turns `hardware_decoding` on; a combination saved before
   stays.
 - **`settings/test`** makes one request to `service` (`"tmdb"`, `"tvdb"`,
-  `"tvmaze"`, `"musicbrainz"`, `"fanart"` (fanart.tv), `"audiobooks"` (Open Library and
-  Audnexus), `"ai"` (the [AI service](#mixes), with the `endpoint` and `model` given,
-  else the saved ones), `"transcoder"` or `"opensubtitles"`) with the
-  key and PIN given (not saved), else the saved ones. OpenSubtitles: its
+  `"tvmaze"`, `"musicbrainz"`, `"fanart"` (fanart.tv), `"audiobooks"`
+  (Open Library and Audnexus), `"ai"` (the [AI service](#mixes), with the
+  `endpoint` and `model` given, else the saved ones), `"transcoder"` or `"opensubtitles"`) with the
+  key and PIN given (not saved), else the saved ones; TheTVDB without a key
+  is tested with Pley's. OpenSubtitles: its
   key, or with a `username`, a sign-in of that account (`password` left
   out: the saved one, for the saved username). `message` says what
   happened, for people; `refused` is `true` when the service answered and
@@ -5194,15 +5641,17 @@ interface Settings {
                                     // is Automatic (GET /api/server's date_format); "" (or "auto") = each device's own
   time_format: "" | "24" | "12";    // the same for the clock
   tmdb_api_key: string;             // "" = movies only from file names and local artwork
-  metadata_language: string;        // "en-US" (TMDB and TheTVDB; TVmaze is English)
+  metadata_language: string;        // "en-US" (TMDB and TheTVDB; TVmaze is English). Episodes TMDB hasn't
+                                    // translated into it take their summary, and their name for TMDB's
+                                    // made-up "Épisode 3", in English
   country: string;                  // "NZ" (ISO 3166-1 alpha-2): whose ratings are read, and the systems
                                     // age limits are chosen from; "" = metadata_language's country ("US" without one)
   continue_watching_one_per_show: boolean; // Continue Watching lists a show's latest episode alone (default false)
   tv_metadata: "auto" | "tmdb" | "tvdb" | "tvmaze"; // TV source. "auto" (default): TMDB if it has a key,
-                                    // else TheTVDB if it has one, else TVmaze (no key needed).
-                                    // "tmdb" or "tvdb" without their key: 400. A new source refetches every show
-  tvdb_api_key: string;             // TheTVDB v4 key; "" = not set
-  tvdb_pin: string;                 // TheTVDB subscriber PIN, for user-supported keys
+                                    // else TheTVDB. TVmaze (no key needed) only when chosen.
+                                    // "tmdb" without its key: 400. A new source refetches every show
+  tvdb_api_key: string;             // the administrator's own TheTVDB v4 key; "" = Pley's
+  tvdb_pin: string;                 // TheTVDB subscriber PIN, sent with either key; a user-supported key needs one
   music_metadata: boolean;          // MusicBrainz + Cover Art Archive for music libraries (default true)
   ai_mixes: boolean;                // mixes ask the AI service (default false; needs ai_endpoint and ai_model)
   ai_endpoint: string;              // an OpenAI-compatible API's base: https://api.openai.com/v1, http://localhost:11434/v1 (Ollama)
@@ -5241,6 +5690,9 @@ interface Settings {
   scan_interval_minutes: number;    // 0 disables periodic scans
   watch_libraries: boolean;         // pick up file changes automatically, scanning again only the folders they are in
   detect_markers: boolean;          // find intros and credits in the background (default true)
+  introdb: boolean;                 // ask TheIntroDB, after chapters and before any fingerprint work (default false)
+  introdb_api_key: string;          // optional: reading needs none, and a key raises the requests from 30 in 10 s and
+                                    // 5,000 a day to 120 and 100,000
   seek_previews: boolean;           // make seek-bar thumbnails when an item is first opened (default true)
   previews_in_background: boolean;  // also for whole libraries after scans (default true)
   library_work: "auto" | "hours" | "idle"; // when those and intro detection run (see Library work; default "auto")
@@ -5349,7 +5801,7 @@ interface SystemInfo {
     tonemapping: string[];          // available tone mappers, by the setting's names: ["libplacebo", "opencl",
                                     // "zscale"] ("zscale": the CPU's, tonemap_lut, tonemapx or zimg's)
     dolby_vision: boolean;          // Dolby Vision profile 5 can be tone-mapped correctly
-    chromaprint: boolean;           // audio fingerprints find intros and credits; without, only chapters
+    chromaprint: boolean;           // audio fingerprints find intros and credits; without, only chapters and TheIntroDB
     throttling: boolean;            // FFmpeg can throttle transcodes (6.1 and newer)
     rockchip_chip_unknown: boolean; // Rockchip's MPP can't read the device tree it tells the chip by (a
                                     // container that hides it): H.264 only, no HEVC, VP9 or AV1
@@ -5395,6 +5847,69 @@ interface TranscoderStatus {
   }[];
 }
 ```
+
+### Troubleshooting
+
+Settings → Troubleshooting in the web app. None of it goes to apps, Pley's
+own included, and nothing here runs until it is asked for.
+
+- **`diagnostics`** answers
+  `{ checked_at, folders_checked, checks: [{ id, status, reason, values, detail }], server }`:
+  - `status` is `"error"`, `"warning"`, `"note"` (worth knowing, nothing
+    wrong), `"unknown"` (it didn't answer in time, or isn't known yet) or
+    `"ok"`; `checks` has the worst first;
+  - `id` and `reason` say what was found (`"libraries"` `"offline"`), and
+    `values` what it names (`{ library, folder, at }`); `detail` is the
+    error itself, in English;
+  - `GET` answers what was found within the last 30 seconds and touches no
+    library folder, whose drives may sleep: it tells what the last scan
+    couldn't reach. `POST` looks again now, into each library folder too
+    (`folders_checked`), for 5 seconds at most. A folder that hangs isn't
+    asked again until it answers. A look opens the folder itself: what the
+    last scan couldn't read within it stays until the next one. What scans
+    found is forgotten when Pley restarts, and the libraries are
+    `"unknown"` `"unseen"` until one of all of them, or a look;
+  - a `"disk"` is the data folder's (`values.place` `"data"`), and the
+    transcode folder's (`"transcodes"`) when that is another;
+  - a [drive within a library folder](#drives-in-a-library-folder) that the
+    last scan of the whole library found away is listed as a library folder
+    is, with the library's id (`values.library_id`) when it can be forgotten;
+  - `server`: `{ version, commit, os, arch, container, uptime_secs, transcoder_managed, transcoder_version, ffmpeg_version }`.
+- **`plays`** are kept in memory only, since Pley started:
+  `{ id, at, item_id, title, user, device, device_kind, api, media, method, reasons, encoder, decoder, max_bitrate, answered_ms, failure, after, player_error, speed, transcode_error }`.
+  `method` is `null` for one that didn't begin, whose `failure` is
+  `{ code, message }` (`"left"`: the player went away before it was
+  answered). `after` and `player_error` are the `fallback_reason` and
+  `player_error` the player asked again with. `encoder`, `speed` (1 is as
+  fast as it plays) and `transcode_error` are its transcode's now, or as
+  they were when the play ended; `transcode_error` is `null` for one that
+  went on after a failure, and `speed` for a play that ended within 10
+  seconds. Music played as it is isn't listed, nor is a file that an app
+  of the compatibility APIs reads by its own address, without asking how
+  to play it.
+- **`logs`** reads the log's files as one:
+  `{ entries: [{ at, level, message }], before, restarted, files: [{ index, name, bytes, modified_at }], debug: { available, until } }`:
+  - `level` (`error`, `warn`, `info`, `debug`, `trace`) keeps entries that
+    serious or more, `q` (200 characters at most) those whose message has
+    this text, in any case; `limit` is 100, 200 at most;
+  - `before` is where the next page goes on; `null` at the log's start. A
+    request reads 10 MB at most, so a page of a rare word can be empty and
+    still have a `before`;
+  - `restarted` is `true` when what `before` named is gone: the page is the
+    newest again;
+  - one request reads at a time, and the next waits for it, for 10 seconds
+    at most (`503`).
+- **`logs/debug`** adds Pley's own debug lines to the log file, not to the
+  console, and not the transcoder's; it goes off by itself after 30 minutes
+  and when Pley restarts.
+- **`report`** has the versions, the checks, the settings that change how
+  Pley plays and scans, the graphics hardware, the libraries' kinds and
+  sizes, the last plays and, with `log=1`, the log's last warnings and
+  errors. All but the log names no title, folder, library, device or
+  account. Out of the log go the keys and names the server knows, and
+  every address and path; it stays out when the database can't tell what
+  those are, and can still name a title
+  ([SECURITY.md](../SECURITY.md#the-log-and-reports)).
 
 ## Moving from Plex *(admin)*
 

@@ -53,7 +53,8 @@ protect your server.
   wherever the request seems to come from: Docker, reverse proxies and DNS
   rebinding can make the internet look local.
 - Guesses are limited to 5 every 15 minutes from each address (behind a
-  proxy, each client's), and 1,000 from all of them.
+  proxy, each client's; an IPv6 /64 on the internet counts as one), and
+  1,000 from all of them.
 - A restart makes a new code.
 
 ### Passwords and PINs
@@ -61,8 +62,8 @@ protect your server.
 - Passwords are hashed with Argon2id. They need at least 8 characters, and
   can't be the username or a common password.
 - Sign-ins are limited to 5 failures every 15 minutes per account from each
-  address, and 50 from all addresses, so someone guessing elsewhere doesn't
-  lock the owner out.
+  address (an IPv6 /64 on the internet counts as one), and 50 from all
+  addresses, so someone guessing elsewhere doesn't lock the owner out.
 - PINs, and the current password when changing it, are limited to 5 failures
   every 15 minutes per account.
 - A password or PIN check Pley couldn't run (too busy, or out of memory)
@@ -150,7 +151,8 @@ protect your server.
   list.
 - A session that is signed out, or whose account is disabled or changed,
   stops working at once, even one being checked at that moment. Its event
-  streams end within 30 seconds, when they check it again.
+  streams, and a Live TV channel's stream it is reading, end within 30
+  seconds, when they check it again.
 - Switching from a restricted profile to one that can see more (an
   administrator, a higher age limit, other libraries, fewer labels it
   never sees or more it always sees) takes that profile's PIN, or its
@@ -161,6 +163,11 @@ protect your server.
   administrators see a title's labels and a profile's rules, so a child
   doesn't read what a label says. The limits decide what Pley shows, not
   what's on the disk: anyone who can read the media folders sees it all.
+  Search decides whether a word is too common to look for in summaries, and
+  which words a word half typed is likeliest completed to, by counting them
+  over every library, so what a search finds in summaries can depend on
+  titles a profile can't see, but never shows one: a word is completed only
+  to words of summaries the profile can see.
 - A remote casting to a device of another of the household's profiles
   switches that device to its own profile, signed in as it already, by a
   switch's rules from the device's profile: a freer profile (an
@@ -359,7 +366,10 @@ other apps (`pley_ct_…`), never with a session's
   stands for the token that started or listed it, and works only while that
   token does, from where it may be used, for what its user may see. A
   Jellyfin picture answers for an id someone was given, and with a token
-  only for what its user may see. Without `activity`, files are shown by
+  only for what its user may see. A collection's picture and a library's
+  cover, which are drawn from titles, answer for the user their tag names
+  (an id keyed the same way), with the titles that user may see. Without
+  `activity`, files are shown by
   their names, never where the server keeps them.
 - A token ends when it is revoked, after 90 days unused, and with the
   account's other sign-ins: a new password, **Sign out everywhere**,
@@ -393,6 +403,11 @@ other apps (`pley_ct_…`), never with a session's
 - No other site may frame Pley (`frame-ancestors 'none'`,
   `X-Frame-Options: DENY`). Answers carry `nosniff` and
   `Referrer-Policy: same-origin`.
+- Search engines are asked to list nothing: every answer carries
+  `X-Robots-Tag: noindex, nofollow`, the web app's page says the same in
+  a `robots` meta tag, and `/robots.txt` disallows everything. This asks;
+  it doesn't stop a crawler that ignores it, which still gets only what
+  anyone without a sign-in gets.
 - CORS opens the API to Pley's packaged TV apps' origins alone. Keyed
   media addresses answer it to any origin, for players such as a Cast
   receiver's page: they take no cookie or token, so another site's page
@@ -514,6 +529,49 @@ other apps (`pley_ct_…`), never with a session's
   The transcoder opens it by its name, so a link swapped in at that moment
   could still be read, but only as video, audio or subtitles, the only
   formats its FFmpeg opens: never a database or a key.
+- Live TV writes recordings in its recordings folder alone: Pley's own,
+  in its data folder, or one an administrator chooses. Recording is off
+  until an administrator turns it on. A recordings folder is refused,
+  before anything is written there, when it is a system folder, Pley's
+  data or transcoder folder (or inside or above one, told by the file's
+  identity so a link doesn't hide it; Pley's own recordings folder
+  aside), inside or above a library's folder, or, in a container, on no
+  mount; and a library's folder inside or above it is refused too.
+  Checking a folder is for administrators only, through Pley's own apps.
+  Recordings' names come from the guide and are made safe first: no path
+  separators, `..`, control characters or characters a file system
+  refuses, no dot first, Windows' reserved names changed, and bounded in
+  bytes. Their folders are made one at a time below the recordings
+  folder, each checked to be a folder and not a link, and the last to be
+  inside it. A recording is written with `O_NOFOLLOW` on
+  Unix, and never into a file with another hard link (elsewhere its file
+  is checked not to be a link first), then moved to a name made new, so
+  nothing that was there, a link included, is written through or
+  replaced. Its work file is named for it and for a name made as it
+  starts, so a server sharing the folder never moves or deletes another's,
+  and a file of no recording there is left alone. The name it moves to is
+  kept, with its size, before it moves; a file found there after a stop
+  is taken for the recording only at that size, and a move that fails
+  lets the name go. A work file is copied to another disk only when it
+  is opened as no link and of no other hard link. Pley deletes a
+  recording's file only when its last owner lets it go, for an
+  administrator, or for its age, its series or room as the settings say,
+  and only its own: a file below the folder it was written in, of the
+  size it had and with the same checksum of its first and last 64 KiB;
+  never for its age, its series or room one being played or that someone
+  keeps.
+- Recordings are items of a library no list shows, so the one rule that
+  decides which items an account sees (`catalog::VISIBLE`) leaves them
+  out everywhere: lists, search, Home, and the Plex- and
+  Jellyfin-compatible APIs. Only the item and playback routes open one,
+  through a check of their own (`may_open_recording`): the account
+  watches Live TV, and owns the recording or sees it as
+  `recordings_seen_by` shares it; a profile with an age limit sees only
+  its own. Any other account gets `404`, as for an item that isn't there.
+  A recording stops when its disk has less free space, or recordings take
+  more, than the settings let them, holds a tuner only for owners who may
+  still record, and each account has at most 200 recordings to come and
+  500 series.
 - The data folder (database, backups, log, settings) is kept to Pley's
   account: mode 0700 on Unix. On Windows, a folder every account could use
   (one on `D:\`, say) is limited to Pley's account, SYSTEM and the
@@ -525,6 +583,26 @@ other apps (`pley_ct_…`), never with a session's
   open up again), and makes a new one closed from the start. It keeps two
   privileges, never impersonation, restricted or not
   ([deploy/windows/README.md](deploy/windows/README.md#security)).
+
+### The log and reports
+
+- The log, the last plays and the report (Settings → Troubleshooting) are
+  for administrators in Pley's web app: no app gets them, not even one
+  allowed `server`.
+- The log names accounts, titles, files and addresses. It leaves out what
+  opens something: tokens, keys, invitation codes, and the ids of streams
+  and playback sessions in the addresses asked for.
+- The report is made to be shared, and only from what is meant for it: the
+  versions, chosen settings and checks, without the names of libraries,
+  folders, titles, devices and accounts. In the log lines an administrator
+  adds, Pley replaces the keys, passwords, invitation codes, addresses and
+  names it knows, and what looks like an address, an email address, a
+  token or a path. An address goes whole, with any name and password in
+  it, and the log stays out when the database can't tell what to take
+  out. It can't recognize everything, so the page shows the report in full
+  and asks for it to be read before it is shared. Pley sends it nowhere.
+- The debug log, which writes more of what everyone opens, goes off by
+  itself after 30 minutes.
 
 ### .strm files
 
@@ -596,12 +674,28 @@ can write one ([CONFIGURATION.md](docs/CONFIGURATION.md#strm-files)).
   come from wherever the provider's lists say, plain HTTP included, as its
   streams do, up to 1 MB for a logo and 4 MB for a picture, and are kept
   only when they are JPEG, PNG, WebP or GIF.
+- An HDHomeRun is reached only at the address an administrator typed,
+  over plain HTTP as the device serves it, and no redirect is followed:
+  its answers are read up to 64 KiB (`discover.json`) and 8 MiB (its
+  channels), and channels whose address isn't the device's, or that carry
+  DRM, are left out. Its streams must be MPEG-TS, never a playlist sending
+  Pley elsewhere. With no guide of its own, its guide comes from
+  SiliconDust (`api.hdhomerun.com`) over HTTPS, read with the key the
+  device gives at that moment, which is never stored, logged or shown,
+  no more than once a day at a random time, at most hourly when an
+  administrator asks, and an hour after a read that failed. Between reads,
+  the copy last read is read again.
 - A profile picture is decoded only up to 4096 pixels.
 - What the metadata services answer is read up to a limit, whatever its
   headers say, and refused past it: 32 MiB from TMDB, 16 MiB from TheTVDB,
   TVmaze, MusicBrainz, fanart.tv and the audiobooks' sources, 4 MiB from
   OpenSubtitles' API. So is the HLS playlist a Live TV channel's stream
   comes as, at 2 MiB.
+- Pley's TheTVDB project key is in its code on purpose, as other
+  open-source servers' keys are in theirs: it reads TheTVDB's public
+  metadata and opens nothing of Pley's or its users'. It goes only to
+  TheTVDB's sign-in, never to logs or answers. An administrator's own key
+  and subscriber PIN are kept and shown as the other keys are.
 - NFO files are read up to 1 MiB, as XML with no DTD and none but XML's
   own entities. What they say is bounded (500 characters for a title,
   20,000 for a summary, 50 genres, 100 entries a file) and ids are checked

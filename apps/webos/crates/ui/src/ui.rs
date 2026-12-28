@@ -438,14 +438,21 @@ impl UiState {
         self.focus.request = Some((id, 1));
     }
 
+    /// The trap `id` closed with the last frame: focus goes back to what opened it now, not with
+    /// the next frame, for a page left at once to keep it.
+    pub fn leave_trap(&mut self, id: Id) {
+        self.focus.leave_trap(id);
+    }
+
     /// The page's focus, to keep on the back stack with it.
     pub fn export_page(&self) -> PageMemory {
-        self.focus.export_page()
+        self.focus.export_page(&self.prev)
     }
 
     /// Starts the page's focus over from `mem` (an empty one for a new page): the element it had
-    /// takes focus when drawn, unless a key is pressed first; until then focus goes to what the
-    /// page declares initial, else its first element. Memories of other pages' groups go.
+    /// takes focus when drawn, unless a key is pressed first; until then focus goes to what is in
+    /// its place, else to what the page declares initial, else its first element. Memories of other
+    /// pages' groups go.
     pub fn import_page(&mut self, mem: PageMemory) {
         self.focus.import_page(mem);
     }

@@ -24,7 +24,8 @@ pub const JELLYFIN_PORT: u16 = 8096;
 /// enough to leave time for stopping the transcoder and closing the database
 /// before Docker's default stop timeout (10 s) kills the process.
 pub const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
-/// How often an open event stream checks that its token still works.
+/// How often an open event stream, or a Live TV channel's, checks that its
+/// sign-in still works.
 pub const EVENT_RECHECK: Duration = Duration::from_secs(30);
 /// How often an address the server can't listen on yet is tried again
 /// (see [`Config::extra_binds`]).
@@ -54,6 +55,11 @@ pub struct Cli {
     /// (default: `transcode` in the data folder, which is used when this one can't be)
     #[arg(long, env = "PLEY_TRANSCODE_DIR", global = true)]
     pub transcode_dir: Option<PathBuf>,
+
+    /// Folder Live TV's recordings go in unless Live TV's settings choose another
+    /// (default: `recordings` in the data folder)
+    #[arg(long, env = "PLEY_RECORDINGS_DIR", global = true)]
+    pub recordings_dir: Option<PathBuf>,
 
     /// Address to listen on, e.g. `0.0.0.0:7539` or just a port; several separated by commas,
     /// such as `127.0.0.1:7539,192.168.1.10:7539` (one adapter's address, and this computer)
@@ -153,6 +159,7 @@ struct FileConfig {
     jellyfin_bind: Option<String>,
     data_dir: Option<PathBuf>,
     transcode_dir: Option<PathBuf>,
+    recordings_dir: Option<PathBuf>,
     ffmpeg: Option<PathBuf>,
     ffprobe: Option<PathBuf>,
     web_dir: Option<PathBuf>,
@@ -202,6 +209,10 @@ pub struct Config {
     /// The command line or the environment chooses the transcode folder:
     /// the web app can't change it.
     pub transcode_dir_fixed: bool,
+    /// Where Live TV's recordings go unless its settings choose a folder:
+    /// `recordings` in the data folder, or the one `pley.toml`, the command
+    /// line or the environment names.
+    pub recordings_dir: PathBuf,
     /// ffmpeg/ffprobe are only passed through to the managed transcoder.
     pub ffmpeg: PathBuf,
     pub ffprobe: PathBuf,
@@ -213,6 +224,12 @@ pub struct Config {
     /// Where TVmaze, TheTVDB, MusicBrainz and the Cover Art Archive are
     /// reached. `None` (tests) never contacts them.
     pub metadata_endpoints: Option<crate::providers::Endpoints>,
+    /// Where TheIntroDB is reached ([`crate::introdb`]). `None` (tests)
+    /// never asks it.
+    pub introdb: Option<String>,
+    /// Where SiliconDust's guide for HDHomeRuns is read
+    /// ([`crate::livetv::hdhomerun::GUIDE`]). `None` (tests) never asks it.
+    pub silicondust: Option<String>,
     /// Where plex.tv is, for the Plex import (tests give a fake one).
     pub plex_tv: String,
     /// See [`SHUTDOWN_GRACE`] (tests shorten it).
@@ -295,6 +312,12 @@ impl Config {
             .or(file.transcode_dir)
             .map(|p| absolutize(&p))
             .unwrap_or_else(|| data_dir.join("transcode"));
+        let recordings_dir = cli
+            .recordings_dir
+            .clone()
+            .or(file.recordings_dir)
+            .map(|p| absolutize(&p))
+            .unwrap_or_else(|| data_dir.join("recordings"));
 
         Ok(Self {
             bind: binds[0],
@@ -314,6 +337,8 @@ impl Config {
             transcoder_token: cli.transcoder_token.clone().or(file.transcoder_token),
             transcoder_max_jobs: file.transcoder_max_jobs.unwrap_or(8).max(1),
             metadata_endpoints: Some(crate::providers::Endpoints::default()),
+            introdb: Some(crate::introdb::API.to_owned()),
+            silicondust: Some(crate::livetv::hdhomerun::GUIDE.to_owned()),
             plex_tv: crate::import::plex::PLEX_TV.to_owned(),
             shutdown_grace: SHUTDOWN_GRACE,
             discovery: !cli.no_discovery && file.discovery.unwrap_or(true),
@@ -339,6 +364,7 @@ impl Config {
             transcode_dir,
             transcode_dir_problem: None,
             transcode_dir_fixed: cli.transcode_dir.is_some(),
+            recordings_dir,
         })
     }
 
@@ -359,6 +385,7 @@ impl Config {
             transcode_dir: data_dir.join("transcode"),
             transcode_dir_problem: None,
             transcode_dir_fixed: false,
+            recordings_dir: data_dir.join("recordings"),
             ffmpeg: PathBuf::from("ffmpeg"),
             ffprobe: PathBuf::from("ffprobe"),
             web_dir: None,
@@ -367,6 +394,8 @@ impl Config {
             transcoder_token: None,
             transcoder_max_jobs: 8,
             metadata_endpoints: None,
+            introdb: None,
+            silicondust: None,
             plex_tv: crate::import::plex::PLEX_TV.to_owned(),
             shutdown_grace: SHUTDOWN_GRACE,
             discovery: false,
@@ -905,6 +934,7 @@ mod tests {
             config: None,
             data_dir: Some(data_dir.to_path_buf()),
             transcode_dir: None,
+            recordings_dir: None,
             bind: None,
             jellyfin_bind: None,
             plex_bind: None,

@@ -41,7 +41,7 @@ use crate::schedule::{Class, Scheduler, Soon};
 use crate::settings::SettingsStore;
 use crate::store::Store;
 use crate::transcoder::{TRANSCODING_LOOK, Transcoder};
-use crate::util::now;
+use crate::util::{bounded, now};
 use lanes::{Narrow, Outcome, RunView, Why};
 
 /// How often a waiting worker looks again.
@@ -305,22 +305,6 @@ fn unknown_disk() -> Disk {
     Disk { key: Arc::from("unknown"), width: 0 }
 }
 
-/// `work`, which blocks, started off the async workers with one of
-/// `permits` if one is free within `wait` (`None` if not). It keeps its
-/// permit until it ends, so that no more than the permits ever block at
-/// once, however long they wait.
-async fn bounded<T: Send + 'static>(
-    permits: Arc<tokio::sync::Semaphore>,
-    wait: Duration,
-    work: impl FnOnce() -> T + Send + 'static,
-) -> Option<JoinHandle<T>> {
-    let permit = tokio::time::timeout(wait, permits.acquire_owned()).await.ok()?.ok()?;
-    Some(tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        work()
-    }))
-}
-
 /// The previews kept in `dir`, if it has them.
 fn read_index(dir: &Path) -> Option<TrickplayInfo> {
     let bytes = std::fs::read(dir.join("index.json")).ok()?;
@@ -492,6 +476,14 @@ impl TrickplayService {
             drop(queues);
             this.queued.notify_one();
         });
+    }
+
+    /// Makes no previews of file `id`, about to be deleted: Windows deletes
+    /// no file being read. Asked for again, they are made after all.
+    pub fn leave(&self, id: i64) {
+        let mut queues = self.queues.lock();
+        queues.put_off(id, Why::Deleted);
+        queues.forget(id);
     }
 
     /// The lookup of where `path` is read from ([`Disks::of`]), off the
@@ -1307,6 +1299,15 @@ mod tests {
         assert!(queues.opened.is_empty());
         assert_eq!((queues.pending.len(), queues.disks.len()), (4, 4));
         assert_eq!(queues.disk(3).width, 0, "a file whose storage isn't known goes alone");
+        // Left while it is being made (it is to be deleted): it stops, and
+        // isn't made again.
+        start(&mut queues, 2, 5);
+        let run = queues.running[&2].cancel.clone();
+        queues.put_off(2, Why::Deleted);
+        queues.forget(2);
+        assert!(run.is_cancelled());
+        queues.running.remove(&2);
+        assert_eq!((ids(&queues.library), queues.pending.contains(&2)), (vec![1, 4, 5], false));
         assert!(queues.could_start(&HashSet::new(), true, 1));
         assert!(!queues.could_start(&HashSet::new(), false, 1), "nothing opened, not the libraries' turn");
     }

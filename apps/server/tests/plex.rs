@@ -1,7 +1,7 @@
 //! End-to-end tests of the Plex-compatible API (`pley::plex`), in-process
 //! against a temporary data directory, like tests/api.rs.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 
@@ -33,7 +33,7 @@ impl TestApp {
         let data = common::tempdir();
         let mut config = Config::for_data_dir(data.path());
         config.transcoder_path = Some(data.path().join("no-transcoder-in-tests"));
-        let state = AppState::init(config).await.unwrap();
+        let state = common::start(config).await;
         let api = pley::api::router(state.clone());
         let plex = pley::plex::service(state.clone());
         Self { api, plex, state, media: tempfile::tempdir().unwrap(), _data: data }

@@ -72,8 +72,9 @@ profile it was left on when that profile has no PIN (`GET /api/auth/me`,
 with `has_pin`, kept from the last launch). In a household of more than
 one profile, a start never goes on as a profile with a PIN without it: it
 asks "Who's watching?", or opens on that profile's PIN pad with Always
-start as, and asks "Who's watching?" too until the TV knows. What differs
-on LG:
+start as, and asks "Who's watching?" too until the TV knows. Switch profile
+(the rail's avatar, or Settings) opens it over the page: Back keeps the
+profile in use and goes back to the page. What differs on LG:
 
 ### Remote and Magic Remote
 
@@ -348,8 +349,9 @@ ends first.
 ### Live TV
 
 Live TV works as in the [Android app](ANDROID.md#live-tv): the rail shows
-it after Home only where `GET /api/live` says `available`, and it comes
-and goes with `live_channels_changed`. On LG:
+it after Home where `GET /api/live` says `available` or `has_recordings`,
+and it comes and goes with `live_channels_changed` and
+`live_recordings_changed`. On LG:
 
 - **Tuning:** `POST …/watch` with this TV's id (`pley.installId`,
   `webos-<32 hex digits>`) and `keyed_urls`, so the pipeline can play the
@@ -456,6 +458,33 @@ and goes with `live_channels_changed`. On LG:
   stopped" with the server's words, and Watch again in place of Try again.
   The card stays when the app is hidden and shown again; nothing is tuned
   until Watch again.
+
+#### Recordings
+
+Live TV's Recordings view, beside Guide and Channels, lists the recordings
+and plays them, resuming where you stopped. Recording, keeping and
+deleting are done in the web app.
+
+- **The rows:** Recently recorded (the newest 20), Shows and Films, as
+  wide tiles, a row with nothing in it left out. Only recordings that are
+  done play. A show's tile has its newest recording's picture, how many
+  episodes it has, and the count of those not watched; OK opens its
+  episodes, newest first, on a page that closes once the last of them is
+  deleted. The rules are the other apps' too, pinned by
+  `packages/tv/test/fixtures/recordings.json` (`crates/core/src/recordings.rs`).
+- **Playing:** OK plays a recording in the video player from where it was
+  stopped, or from the start once watched; it never opens the title's
+  page.
+- **When it shows:** its tab is there while `GET /api/live` says
+  `has_recordings`, though none may play yet. When the last recording goes
+  while the view shows, the guide or the cards, as kept, take its place,
+  with focus on them, or on their tab when it was on the Recordings tab.
+- **Recordings without channels:** Live TV opens on the Recordings alone,
+  and asks for no channels and no guide.
+- **The view kept** is the guide or the cards: coming back to Live TV
+  opens that one, never the Recordings.
+- The view asks again on `live_recordings_changed`, and each time it shows
+  again: after a recording played, or back from a show's episodes.
 
 ### Music
 
@@ -738,8 +767,13 @@ them), the next episode, and Find subtitles.
   from the app's own relay on the loopback address. The start position
   goes in the load (`option.transmission.playTime.start`), since a seek
   after loading buffers from the beginning first; a live channel gets
-  none and starts at its live edge. An HLS stream declares the most it
-  needs (`adaptiveStreaming`): H.264 (and a transcode) Full HD when it fits
+  none and starts at its live edge. After a seek the pipeline can go on
+  saying where it was (`currentTime`) for seconds, after its `seekDone`
+  too: until it says somewhere else, or for 8 s, the app leaves those
+  reports out, so neither the time nor Skip Intro goes back there. A
+  report that could also be the seek landing on a keyframe up to 10 s
+  short of its target is taken. An HLS stream declares the most it needs
+  (`adaptiveStreaming`): H.264 (and a transcode) Full HD when it fits
   1920×1088 and 4K otherwise, at its frame rate's class (24, 25, 30, 50,
   60); HEVC, VP9 and AV1 4K at 60, or 8K. The TV's codec table caps each,
   because from webOS 25 the pipeline reserves its decoder for what is
@@ -1076,7 +1110,7 @@ keep a release's.
   subtitles are searched for and downloaded only.
 - **No audiobooks:** the server gives the app no audiobook library, nor
   their books on Home, in search or in history. They are in the web and
-  desktop apps.
+  desktop apps, on Android and Kodi, and in the Apple apps.
 
 ## References
 

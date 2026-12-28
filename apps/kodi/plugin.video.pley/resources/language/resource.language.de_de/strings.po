@@ -770,8 +770,8 @@ msgid "Not rated"
 msgstr "Nicht bewertet"
 
 msgctxt "#30244"
-msgid "Subtitle search isn't set up on this server. An administrator sets it up on the web, in Settings → Server."
-msgstr "Die Untertitelsuche ist auf diesem Server nicht eingerichtet. Ein Administrator richtet sie im Web ein, unter Einstellungen → Server."
+msgid "Subtitle search isn't set up on this server. An administrator sets it up on the web, in Settings → Metadata."
+msgstr "Die Untertitelsuche ist auf diesem Server nicht eingerichtet. Ein Administrator richtet sie im Web ein, unter Einstellungen → Metadaten."
 
 msgctxt "#30245"
 msgid "Finding subtitles needs a newer Pley server."
@@ -1190,8 +1190,8 @@ msgid "TMDB refused this server's key"
 msgstr "TMDB hat den Schlüssel dieses Servers abgelehnt"
 
 msgctxt "#30522"
-msgid "Check it on the web, in Settings → Server."
-msgstr "Prüfe ihn im Web, unter Einstellungen → Server."
+msgid "Check it on the web, in Settings → Metadata."
+msgstr "Prüfe ihn im Web, unter Einstellungen → Metadaten."
 
 msgctxt "#30523"
 msgid "An administrator needs to check it."
@@ -2686,3 +2686,43 @@ msgstr "Mint"
 msgctxt "#30829"
 msgid "Amber"
 msgstr "Bernstein"
+
+#. Live TV's Recordings: its page, and the entry atop Live TV's categories
+msgctxt "#30889"
+msgid "Recordings"
+msgstr "Aufnahmen"
+
+#. Live TV's Recordings: the row of the newest recordings
+msgctxt "#30890"
+msgid "Recently recorded"
+msgstr "Zuletzt aufgenommen"
+
+#. Live TV's Recordings: the row of recorded shows (TV programs, not a library's shows)
+msgctxt "#30891"
+msgid "Shows"
+msgstr "Sendungen"
+
+#. Live TV's Recordings: the row of recorded films
+msgctxt "#30892"
+msgid "Films"
+msgstr "Filme"
+
+#. Live TV's Recordings, when nothing plays yet
+msgctxt "#30893"
+msgid "Nothing recorded yet"
+msgstr "Noch nichts aufgenommen"
+
+#. Under Nothing recorded yet
+msgctxt "#30894"
+msgid "Programs recorded from the guide in Pley's web app show here."
+msgstr "Sendungen, die im Programm der Web-App von Pley aufgenommen werden, erscheinen hier."
+
+#. Live TV's Recordings, when the list didn't load
+msgctxt "#30895"
+msgid "The recordings didn't load"
+msgstr "Die Aufnahmen wurden nicht geladen"
+
+#. What holds a connection of Live TV's, in the list of those in use: a recording under way ("Recording · 2 people")
+msgctxt "#30896"
+msgid "Recording"
+msgstr "Aufnahme"

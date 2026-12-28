@@ -18539,6 +18539,65 @@
         }
       }
     },
+    "Films" : {
+      "comment" : "Live TV's Recordings: the row of the films recorded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filme"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Películas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映画"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영화"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filmy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filmler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电影"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電影"
+          }
+        }
+      }
+    },
     "Finding files" : {
       "comment" : "Manage server → Dashboard (iPhone and iPad), as Android's admin_dashboard_scan_walking says it.",
       "localizations" : {
@@ -21972,6 +22031,12 @@
     "Listen" : {
       "comment" : "The iPhone's tab for music and playlists, in place of Playlists.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hören"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -21982,6 +22047,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écouter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聴く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "듣기"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Słuchaj"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dinle"
           }
         },
         "zh-Hans" : {
@@ -26718,6 +26807,65 @@
         }
       }
     },
+    "Nothing recorded yet" : {
+      "comment" : "Live TV's Recordings, when no recording plays yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nichts aufgenommen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay nada grabado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est encore enregistré"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ録画はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 녹화가 없습니다"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic jeszcze nie nagrano"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz kayıt yok"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有录制内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有錄影"
+          }
+        }
+      }
+    },
     "Nothing to add" : {
       "comment" : "Toast: nothing was added to the playlist.",
       "localizations" : {
@@ -30494,6 +30642,65 @@
         }
       }
     },
+    "Programs recorded from the guide in Pley's web app show here." : {
+      "comment" : "Live TV's Recordings, under Nothing recorded yet: where recordings come from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendungen, die im Programm der Web-App von Pley aufgenommen werden, erscheinen hier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los programas grabados desde la guía de la app web de Pley aparecen aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les programmes enregistrés depuis le guide de l’app web de Pley s’affichent ici."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PleyのWebアプリの番組表で録画した番組がここに表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pley 웹 앱의 편성표에서 녹화한 프로그램이 여기에 표시됩니다."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu pojawiają się programy nagrane z Programu TV w aplikacji internetowej Pley."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pley web uygulamasının yayın akışından kaydedilen programlar burada görünür."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Pley 网页版的节目指南中录制的节目会显示在这里。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Pley 網頁版的節目指南中錄下的節目會顯示在這裡。"
+          }
+        }
+      }
+    },
     "Quality" : {
       "comment" : "The quality setting's title.",
       "localizations" : {
@@ -31143,6 +31350,65 @@
         }
       }
     },
+    "Recently recorded" : {
+      "comment" : "Live TV's Recordings: the row of the newest recordings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt aufgenommen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabaciones recientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrés récemment"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近の録画"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최근 녹화"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ostatnio nagrane"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son kaydedilenler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近录制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近錄影"
+          }
+        }
+      }
+    },
     "Recently watched" : {
       "comment" : "Live TV's category: the channels watched last (French: les chaînes, feminine).",
       "localizations" : {
@@ -31316,6 +31582,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建議結構：%@"
+          }
+        }
+      }
+    },
+    "Recordings" : {
+      "comment" : "Live TV's third view, beside the guide and the channels: the recordings; also Live TV's line when it has recordings and no channels.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrements"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "녹화"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nagrania"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄影"
           }
         }
       }
@@ -33806,61 +34131,61 @@
         }
       }
     },
-    "Set it up in Pley on the web, under Settings → Server." : {
+    "Set it up in Pley on the web, under Settings → Metadata." : {
       "comment" : "Find Subtitles…, for an administrator: where to set subtitle search up.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Richte sie in Pley im Web ein, unter Einstellungen → Server."
+            "value" : "Richte sie in Pley im Web ein, unter Einstellungen → Metadaten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configúrala en la aplicación web de Pley, en Ajustes → Servidor."
+            "value" : "Configúrala en la aplicación web de Pley, en Ajustes → Metadatos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configurez-la dans l’application web de Pley, sous Paramètres → Serveur."
+            "value" : "Configurez-la dans l’application web de Pley, sous Paramètres → Métadonnées."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ウェブ版Pleyの「設定 → サーバー」で設定してください。"
+            "value" : "ウェブ版Pleyの「設定 → メタデータ」で設定してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "웹의 Pley에서 설정 → 서버에서 설정하세요."
+            "value" : "웹의 Pley에서 설정 → 메타데이터에서 설정하세요."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skonfiguruj je w aplikacji internetowej Pley, w Ustawieniach → Serwer."
+            "value" : "Skonfiguruj je w aplikacji internetowej Pley, w Ustawieniach → Metadane."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bunu web’deki Pley’de Ayarlar → Sunucu bölümünden kurun."
+            "value" : "Bunu web’deki Pley’de Ayarlar → Meta veriler bölümünden kurun."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在网页端 Pley 的“设置 → 服务器”中配置。"
+            "value" : "在网页端 Pley 的“设置 → 元数据”中配置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在網頁端 Pley 的「設定 → 伺服器」中設定。"
+            "value" : "在網頁端 Pley 的「設定 → 中介資料」中設定。"
           }
         }
       }
@@ -33927,6 +34252,12 @@
     "Settings" : {
       "comment" : "A section.",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33939,10 +34270,28 @@
             "value" : "Paramètres"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ustawienia"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar"
           }
         },
         "zh-Hans" : {
@@ -37554,6 +37903,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此係統無法測量處理器和記憶體。"
+          }
+        }
+      }
+    },
+    "The recordings didn't load" : {
+      "comment" : "Live TV's Recordings, when the server's list of recordings couldn't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahmen wurden nicht geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las grabaciones no se cargaron"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les enregistrements ne se sont pas chargés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "録画を読み込めませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "녹화를 불러오지 못했습니다"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się wczytać nagrań"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlar yüklenemedi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制内容未能加载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄影未能載入"
           }
         }
       }
@@ -43299,6 +43707,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後活躍於 %@"
+          }
+        }
+      }
+    },
+    "live.recordings.shows" : {
+      "comment" : "Live TV's Recordings: the row of the shows recorded (programs aired on TV, not a library's series).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Émissions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番組"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프로그램"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programlar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节目"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "節目"
           }
         }
       }

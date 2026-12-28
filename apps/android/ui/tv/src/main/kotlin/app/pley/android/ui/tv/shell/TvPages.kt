@@ -31,6 +31,8 @@ import androidx.navigation3.scene.OverlayScene
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import app.pley.android.ui.tv.kit.LocalTvRailFocus
+import app.pley.android.ui.tv.kit.TvRailFocus
 
 /**
  * The rail's page under the pages opened on it, as the Samsung app keeps
@@ -103,12 +105,23 @@ internal fun rememberRootPageDecorator(backStack: List<NavKey>, pages: RootUnder
             // else as it leaves would be composed again for its last frames.
             val root = remember { if (entry.contentKey == pages.rootKey) backStack.firstOrNull() else null }
             if (root != null) {
-                RootPage(covered = backStack.lastOrNull() != root, pages) { entry.Content() }
+                // Covered too while it goes for the Home of the profile chosen over it, the same key ([ofSwitch]).
+                RootPage(covered = backStack.lastOrNull() != root || entry.contentKey != pages.rootKey, pages) { entry.Content() }
             } else {
                 entry.Content()
             }
         }
     }
+
+/**
+ * The page of [key] after [generation] switches of profile ([TvNavigator.generation]),
+ * told apart from the same one before them: it starts anew, with none of
+ * that one's state.
+ */
+internal fun ofSwitch(generation: Int, key: NavKey, entry: NavEntry<NavKey>): NavEntry<NavKey> {
+    if (generation == 0) return entry
+    return NavEntry(key, "$generation:${entry.contentKey}", entry.metadata) { entry.Content() }
+}
 
 /**
  * The rail's page while pages show over it ([covered]): neither laid out
@@ -117,8 +130,10 @@ internal fun rememberRootPageDecorator(backStack: List<NavKey>, pages: RootUnder
  * the page over it would reach otherwise. Covered, it lets focus go, as a
  * page that went would (the page over it takes it), keeping which of its
  * elements had it; shown again, by Back or by its rail entry, it gives
- * focus back to that element, or to its first. Shown for the first time
- * (made under another page), it starts on its own initial focus.
+ * focus back to that element, or to its first; not when the page over it
+ * closed by itself with focus in the rail ([TvRailFocus.keepsFocus]).
+ * Shown for the first time (made under another page), it starts on its
+ * own initial focus.
  */
 @Composable
 private fun RootPage(covered: Boolean, pages: RootUnderPages, content: @Composable () -> Unit) {
@@ -128,6 +143,7 @@ private fun RootPage(covered: Boolean, pages: RootUnderPages, content: @Composab
         onDispose { if (pages.rootFocus === page) pages.rootFocus = null }
     }
     val focusManager = LocalFocusManager.current
+    val rail = LocalTvRailFocus.current
     val hidden by rememberUpdatedState(covered)
     var focused by remember { mutableStateOf(false) }
     var wasCovered by remember { mutableStateOf(covered) }
@@ -159,6 +175,7 @@ private fun RootPage(covered: Boolean, pages: RootUnderPages, content: @Composab
                 if (focused) return@LaunchedEffect
             }
             kept = false
+            if (rail?.keepsFocus == true) return@LaunchedEffect
             runCatching { if (!page.restoreFocusedChild()) page.requestFocus() }
         }
     }

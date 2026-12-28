@@ -4,7 +4,7 @@
 //! unless it is one of pley's own allowed `server`, and the
 //! Jellyfin-compatible API refuses them.
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 
@@ -102,7 +102,15 @@ const ADMIN: &[(&str, &str)] = &[
     ("POST", "/api/items/{id}/artwork/{kind}/upload"),
     ("POST", "/api/items/{id}/refresh"),
     ("POST", "/api/items/{id}/analyze"),
+    ("POST", "/api/libraries/{id}/drives/forget"),
     ("GET", "/api/system/library-work"),
+    ("GET", "/api/system/diagnostics"),
+    ("POST", "/api/system/diagnostics"),
+    ("GET", "/api/system/plays"),
+    ("GET", "/api/system/logs"),
+    ("GET", "/api/system/logs/{n}"),
+    ("PUT", "/api/system/logs/debug"),
+    ("GET", "/api/system/report"),
     ("GET", "/api/system/backups"),
     ("POST", "/api/system/backups"),
     ("GET", "/api/import/plex"),
@@ -127,6 +135,8 @@ const ADMIN: &[(&str, &str)] = &[
     ("DELETE", "/api/network/airplay/{id}"),
     ("GET", "/api/live/settings"),
     ("PUT", "/api/live/settings"),
+    ("POST", "/api/live/settings/recordings/check"),
+    ("GET", "/api/live/recordings/space"),
     ("GET", "/api/live/sources"),
     ("POST", "/api/live/sources"),
     ("POST", "/api/live/sources/test"),

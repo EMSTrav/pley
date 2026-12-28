@@ -8,6 +8,41 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-23
+
+### Added
+
+- Live TV has Recordings, beside Guide and Channels, while there are some:
+  recorded shows and films play from there, resuming where you stopped.
+
+### Fixed
+
+- In Live TV's Channels, typing a channel's number selects that channel, so
+  OK plays it.
+- After the first sign-in on a TV, the app follows what changes on the server
+  at once, not only once it's opened again.
+
+## [0.1.27] - 2026-12-22
+
+### Fixed
+
+- Along a season's episodes, the metadata line at the top follows the
+  episode focus is on: its air date, runtime and rating, not the page's.
+- On "Who's watching?", the focus ring no longer crosses a profile's lock.
+
+## [0.1.26] - 2026-12-19
+
+### Changed
+
+- Search lists the title you typed first.
+
+## [0.1.25] - 2026-12-17
+
+### Changed
+
+- Errors about TMDB's key or subtitle search point to Settings → Metadata
+  on the web.
+
 ## [0.1.24] - 2026-12-16
 
 ### Changed
@@ -386,7 +421,11 @@ describes how they are made.
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
+[0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
+[0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
+[0.1.25]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
 [0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-10

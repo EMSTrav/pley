@@ -28,6 +28,148 @@ describes how they are made.
   instead of every episode left part way through: Settings → Server →
   General. It applies to every account and app, and is off by default.
 
+## [0.1.34] - 2026-12-23
+
+### Added
+
+- Live TV records, as a beta you turn on in Settings > Live TV > Recording: a
+  program from the guide, or every new episode of a series. Recordings stay
+  under Live TV, in Pley's data folder or a folder you choose (Settings
+  checks Pley can write there), and play from Live TV's Recordings tab,
+  never in your libraries. Settings also say who may record (administrators
+  by default), who sees others' recordings, the extra time recorded before
+  and after, the free space to keep and the most space recordings take
+  (both Automatic unless you choose a size), how many days they're kept,
+  and whether watched and old ones are deleted to make room. Anyone who
+  records keeps the recordings they want and deletes their own, and a
+  series can keep only its latest few.
+
+### Fixed
+
+- A library added just as the server starts is scanned once, not twice.
+- A title copied into a library in a folder of its own appears minutes
+  later, without waiting for others still being copied.
+- A movie or show with no age rating of your country shows the US one, and
+  profiles with an age limit see it by that. Those already in a library get
+  it when their metadata is refreshed.
+- A Live TV channel whose stream stands still is connected to again, or says
+  it can't play, instead of staying frozen.
+- Players paused on a Live TV channel no longer keep the server from
+  answering anyone else.
+- Channels stay in favorites, hidden or renamed when a Live TV source's
+  address or password changes.
+- Taking Live TV away from an account, or signing a device out, stops what
+  it's watching.
+- Live TV no longer goes over the limit on hardware sessions: more channels
+  are transcoded on the processor.
+- Failed sign-ins over IPv6 count by network, so changing address within one
+  gives no more tries, and no made-up username can use up another account's.
+- When a drive mounted in a library folder is disconnected, its titles stay
+  in the library. Settings > Troubleshooting can remove them if it won't
+  come back.
+- A library asked to be scanned again during a scan shows as scanning until
+  the second scan is done.
+- A `.ts`, `.m2ts` or `.mpg` file played in a browser without converting its
+  video starts at the right picture after a seek or a resume, not a few
+  seconds later.
+- When a disk or share drops out while a file's seek previews are being
+  made, they are made again later.
+
+## [0.1.33] - 2026-12-22
+
+### Added
+
+- Each library has a cover, the wide picture Jellyfin's apps show for it:
+  one an administrator uploads in Settings › Libraries (a library's menu,
+  Cover), or, without one, one Pley draws from the posters of the library's
+  titles.
+- Pley can be installed with Homebrew on Macs with Apple silicon:
+  `brew install pley-media-server/tap/pley`.
+- Settings > Troubleshooting shows what is wrong with the server and where
+  to set it right, how the last plays went and the log, and makes a report
+  to share with someone who can help.
+
+### Security
+
+- Libraries the server and the web app are built with are updated for
+  their security fixes.
+
+### Fixed
+
+- Files downloaded through the Jellyfin- and Plex-compatible APIs keep
+  accented letters and other scripts in their names.
+- A person's page counts and lists only the episodes the profile may see.
+- The server's log no longer holds the ids that open a stream, invitation
+  codes, or what people search for.
+- Another site's page can't sign you out of Pley in your browser.
+
+## [0.1.32] - 2026-12-21
+
+### Added
+
+- Live TV can play an HDHomeRun tuner's antenna or cable channels: in
+  Settings > Live TV, add a source of the HDHomeRun kind with its address
+  on your network. Its guide comes from SiliconDust unless you give
+  another.
+- Tools that speak Jellyfin's API, such as HolyArrs, and Sonarr and
+  Radarr through their Emby / Jellyfin connection, can have Pley scan the
+  folders they just imported into, or every library, with a token that may
+  manage libraries.
+
+### Changed
+
+- Search engines are asked not to list a Pley server's pages.
+
+## [0.1.31] - 2026-12-20
+
+### Changed
+
+- TheTVDB no longer needs a key of your own, and Automatic uses it for TV
+  shows when there's no TMDB key. Those shows are fetched again once, which
+  can change their details and how specials are numbered; choose TVmaze to
+  keep them as they are.
+- Search finds movies and shows by a word in their summary as you type it,
+  from the fourth letter: "mart" finds "Martin".
+
+### Fixed
+
+- Search stays fast during and after a large library's first scan.
+
+## [0.1.30] - 2026-12-19
+
+### Added
+
+- Search also finds movies and shows by their tagline and summary.
+- Search ignores accents and letter forms: "coeur" finds "Cœur", and
+  "strasse" finds "Straße".
+
+### Changed
+
+- Backups are about an eighth smaller.
+- Search lists the title you typed first.
+
+### Fixed
+
+- Moonfin on Roku plays movies and episodes.
+- Search finds Korean, Japanese, Greek and Russian titles, whole or in part.
+
+## [0.1.29] - 2026-12-17
+
+### Added
+
+- Skip Intro and Skip Credits can come from TheIntroDB for episodes Pley
+  can't detect them in itself. Turn it on in Settings → Metadata.
+
+### Changed
+
+- Metadata and subtitle sources have a page of their own, Settings →
+  Metadata.
+
+### Fixed
+
+- Episodes TMDB hasn't translated yet show their English title and
+  summary.
+
 ## [0.1.28] - 2026-12-16
 
 ### Fixed
@@ -1637,7 +1779,13 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-16...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[0.1.34]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
+[0.1.33]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
+[0.1.32]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-21
+[0.1.31]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-20
+[0.1.30]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
+[0.1.29]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-17
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-16
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-13
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-12

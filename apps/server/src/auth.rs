@@ -668,8 +668,13 @@ impl AuthService {
     /// The user of a session token. Never of an app's token: those go
     /// through [`AuthService::validate_app`].
     pub async fn validate(&self, token: &str) -> Option<AuthUser> {
+        self.session_user(token).await.ok().flatten()
+    }
+
+    /// [`Self::validate`], or why that isn't known.
+    pub async fn session_user(&self, token: &str) -> sqlx::Result<Option<AuthUser>> {
         if token.starts_with(APP_TOKEN_PREFIX) {
-            return None;
+            return Ok(None);
         }
         let key = hash_token(token);
         let now = now();
@@ -677,7 +682,7 @@ impl AuthService {
             && entry.cached_at.elapsed() < CACHE_TTL
             && entry.expires_at > now
         {
-            return Some(entry.user.clone());
+            return Ok(Some(entry.user.clone()));
         }
         // Read before the database: a sign-out or a forget that lands while
         // the query runs keeps what it read out of the cache.
@@ -692,8 +697,7 @@ impl AuthService {
             )))
             .bind(&key)
             .fetch_optional(&self.db.read)
-            .await
-            .ok()?;
+            .await?;
         #[cfg(test)]
         {
             let gate = self.pauses.after_query.lock().take();
@@ -706,11 +710,11 @@ impl AuthService {
             row
         else {
             self.cache.remove(&key);
-            return None;
+            return Ok(None);
         };
         if expires_at <= now || disabled || (no_two_step && self.two_step_required()) {
             self.cache.remove(&key);
-            return None;
+            return Ok(None);
         }
         let user = AuthUser {
             id,
@@ -739,7 +743,7 @@ impl AuthService {
             CachedSession { user: user.clone(), expires_at, cached_at: Instant::now(), touched_at },
             epoch,
         );
-        Some(user)
+        Ok(Some(user))
     }
 
     /// Caches a session read while the epoch was `epoch`, unless something
@@ -1459,6 +1463,16 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<AuthUser, AppEr
         }
     }
     state.auth.validate(&token).await.ok_or(AppError::Unauthorized)
+}
+
+/// Whether another site's page asks to sign the browser out: no token in
+/// a header, which no page can send another site, and the browser says the
+/// page is another site's. A `?token=` is no exception: any page can write
+/// one, and the cookie, which comes first, is what would be signed out.
+/// Checked whether or not a cookie came: a cross-site form doesn't send a
+/// `SameSite=Lax` one, yet the answer's `Set-Cookie` would still clear it.
+pub(crate) fn signs_out_from_another_site(parts: &Parts) -> bool {
+    header_token(parts).is_none() && from_another_site(parts)
 }
 
 /// Whether the browser's cookie signs this request in (no token in a

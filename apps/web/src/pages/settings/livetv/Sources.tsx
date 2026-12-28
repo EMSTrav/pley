@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarClock, CircleAlert, FileText, KeyRound, LoaderCircle, Pencil, Plus, Radio, RefreshCw, Satellite, Square, Trash2, Users } from "lucide-react";
+import { Antenna, CalendarClock, CircleAlert, CircleDot, FileText, KeyRound, LoaderCircle, Pencil, Plus, Radio, RefreshCw, Satellite, Square, Trash2, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { errorMessage } from "@/api/client";
 import {
@@ -10,6 +10,7 @@ import {
   useTuners,
   useUpdateSource,
   type LiveSource,
+  type SourceKind,
   type TunerStatus,
 } from "@/api/livetv";
 import { ConfirmModal } from "@/components/Modal";
@@ -18,7 +19,7 @@ import { Badge, Button, Card, CardTitle, EmptyState, IconButton, PageSpinner, To
 import { currentLocale } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { formatAgo } from "@/lib/format";
-import { accountLine, expiresSoon, formatFor, formatKbps, planLine } from "./common";
+import { accountLine, deviceLine, expiresSoon, formatFor, formatKbps, planLine } from "./common";
 import { SourceModal } from "./SourceModal";
 
 export function Sources() {
@@ -104,6 +105,9 @@ export function Sources() {
   );
 }
 
+/** Each kind of source as its badge names it: product names, the same in every language. */
+const KIND_NAMES: Record<SourceKind, string> = { m3u: "M3U", xtream: "Xtream Codes", hdhomerun: "HDHomeRun" };
+
 function SourceCard({ source: s, onEdit, onDelete }: { source: LiveSource; onEdit: () => void; onDelete: () => void }) {
   const { t } = useTranslation(["livetv", "common"]);
   const refresh = useRefreshSource();
@@ -115,7 +119,7 @@ function SourceCard({ source: s, onEdit, onDelete }: { source: LiveSource; onEdi
   // Of the channels people see: hiding the many a provider has with no guide
   // leaves the rest.
   const guided = visible ? Math.round((s.guided_count / visible) * 100) : 0;
-  const Kind = s.kind === "xtream" ? KeyRound : FileText;
+  const Kind = s.kind === "xtream" ? KeyRound : s.kind === "hdhomerun" ? Antenna : FileText;
   return (
     <Card className={cn("p-4 transition-opacity sm:p-5", !s.enabled && "opacity-60")}>
       <div className="flex items-start gap-4">
@@ -125,7 +129,7 @@ function SourceCard({ source: s, onEdit, onDelete }: { source: LiveSource; onEdi
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="truncate font-semibold">{s.name}</h4>
-            <Badge>{s.kind === "xtream" ? "Xtream Codes" : "M3U"}</Badge>
+            <Badge>{KIND_NAMES[s.kind]}</Badge>
             {!s.enabled ? <Badge>{t("settings.sources.off")}</Badge> : null}
             {busy ? (
               <Badge tone="info">
@@ -182,6 +186,12 @@ function SourceCard({ source: s, onEdit, onDelete }: { source: LiveSource; onEdi
               {soon !== null ? (
                 <strong className="ml-1">· {soon <= 0 ? t("settings.sources.renew") : t("settings.sources.daysLeft", { count: soon })}</strong>
               ) : null}
+            </div>
+          ) : null}
+          {s.device ? (
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+              <Antenna className="size-3.5" />
+              {deviceLine(s.device)}
             </div>
           ) : null}
           {s.channels_error ? <Problem>{s.channels_error}</Problem> : null}
@@ -264,8 +274,12 @@ function Connections({ sources }: { sources: LiveSource[] }) {
   const tuners = useTuners(sources.length > 0);
   const stop = useStopTuner();
   const toast = useToast();
+  // A connection a recording holds is stopped only once asked.
+  const [confirming, setConfirming] = useState<TunerStatus | null>(null);
   if (!sources.length) return null;
   const list = tuners.data ?? [];
+  const stopNow = (channelId: TunerStatus["channel_id"]) =>
+    stop.mutate(channelId, { onSuccess: () => setConfirming(null), onError: (e) => toast.error(errorMessage(e)) });
   return (
     <Card>
       <CardTitle icon={<Radio />}>{t("settings.sources.watchingNow")}</CardTitle>
@@ -278,11 +292,21 @@ function Connections({ sources }: { sources: LiveSource[] }) {
               key={t.channel_id}
               tuner={t}
               stopping={stop.isPending && stop.variables === t.channel_id}
-              onStop={() => stop.mutate(t.channel_id, { onError: (e) => toast.error(errorMessage(e)) })}
+              onStop={() => (t.recordings ? setConfirming(t) : stopNow(t.channel_id))}
             />
           ))}
         </ul>
       )}
+      <ConfirmModal
+        open={confirming != null}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => confirming && stopNow(confirming.channel_id)}
+        title={t("settings.sources.stopRecordingTitle")}
+        message={t("settings.sources.stopRecordingMessage", { channel: confirming?.channel_name ?? "" })}
+        confirmLabel={t("settings.sources.stop")}
+        danger
+        loading={stop.isPending}
+      />
     </Card>
   );
 }
@@ -296,6 +320,11 @@ function TunerRow({ tuner, stopping, onStop }: { tuner: TunerStatus; stopping: b
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="truncate font-medium">{tuner.channel_name}</span>
           <span className="text-xs text-subtle">{tuner.source_name}</span>
+          {tuner.recordings ? (
+            <Badge tone="danger">
+              <CircleDot className="size-3" /> {t("recordings.marks.recording")}
+            </Badge>
+          ) : null}
           {tuner.idle ? <Badge>{t("settings.sources.lettingGo")}</Badge> : null}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">

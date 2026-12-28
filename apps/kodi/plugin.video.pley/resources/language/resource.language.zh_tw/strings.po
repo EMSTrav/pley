@@ -770,8 +770,8 @@ msgid "Not rated"
 msgstr "未評分"
 
 msgctxt "#30244"
-msgid "Subtitle search isn't set up on this server. An administrator sets it up on the web, in Settings → Server."
-msgstr "此伺服器未設定字幕搜尋。管理員可在網頁的「設定 → 伺服器」中設定。"
+msgid "Subtitle search isn't set up on this server. An administrator sets it up on the web, in Settings → Metadata."
+msgstr "此伺服器未設定字幕搜尋。管理員可在網頁的「設定 → 中介資料」中設定。"
 
 msgctxt "#30245"
 msgid "Finding subtitles needs a newer Pley server."
@@ -1190,8 +1190,8 @@ msgid "TMDB refused this server's key"
 msgstr "TMDB 拒絕了此伺服器的金鑰"
 
 msgctxt "#30522"
-msgid "Check it on the web, in Settings → Server."
-msgstr "在網頁的「設定 → 伺服器」中檢查。"
+msgid "Check it on the web, in Settings → Metadata."
+msgstr "在網頁的「設定 → 中介資料」中檢查。"
 
 msgctxt "#30523"
 msgid "An administrator needs to check it."
@@ -2686,3 +2686,43 @@ msgstr "薄荷"
 msgctxt "#30829"
 msgid "Amber"
 msgstr "琥珀"
+
+#. Live TV's Recordings: its page, and the entry atop Live TV's categories
+msgctxt "#30889"
+msgid "Recordings"
+msgstr "錄影"
+
+#. Live TV's Recordings: the row of the newest recordings
+msgctxt "#30890"
+msgid "Recently recorded"
+msgstr "最近錄影"
+
+#. Live TV's Recordings: the row of recorded shows (TV programs, not a library's shows)
+msgctxt "#30891"
+msgid "Shows"
+msgstr "節目"
+
+#. Live TV's Recordings: the row of recorded films
+msgctxt "#30892"
+msgid "Films"
+msgstr "電影"
+
+#. Live TV's Recordings, when nothing plays yet
+msgctxt "#30893"
+msgid "Nothing recorded yet"
+msgstr "還沒有錄影"
+
+#. Under Nothing recorded yet
+msgctxt "#30894"
+msgid "Programs recorded from the guide in Pley's web app show here."
+msgstr "在 Pley 網頁版的節目指南中錄下的節目會顯示在這裡。"
+
+#. Live TV's Recordings, when the list didn't load
+msgctxt "#30895"
+msgid "The recordings didn't load"
+msgstr "錄影未能載入"
+
+#. What holds a connection of Live TV's, in the list of those in use: a recording under way ("Recording · 2 people")
+msgctxt "#30896"
+msgid "Recording"
+msgstr "錄影中"

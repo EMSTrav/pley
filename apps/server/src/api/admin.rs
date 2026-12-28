@@ -72,6 +72,11 @@ pub async fn put_settings(
     if before.watch_libraries != after.watch_libraries {
         state.watcher.reload().await;
     }
+    // TheIntroDB turned on: the episodes analyzed without it are looked at
+    // again, without waiting for a scan.
+    if !before.introdb && after.introdb {
+        state.markers.enqueue_all().await;
+    }
     // Apps by other publishers turned off: they are signed out at once.
     if before.third_party_apps && !after.third_party_apps {
         let ended = state.auth.end_grants_except_clients(crate::oauth::clients::BUILTIN_IDS).await?;
@@ -235,7 +240,9 @@ pub async fn test_service(
     let pin = req.pin.as_deref().unwrap_or(&settings.tvdb_pin).trim().to_owned();
     let name = req.service.name();
     let fail = |message: String, ms: u64| Json(TestResult { ok: false, message, refused: false, ms });
-    if matches!(req.service, Service::Tmdb | Service::Tvdb | Service::Fanart) && key.is_empty() {
+    // Without a key of its own, TheTVDB is tested with Pley's.
+    let own_key = !key.is_empty();
+    if matches!(req.service, Service::Tmdb | Service::Fanart) && !own_key {
         return fail(format!("Enter a {name} API key first."), 0);
     }
 
@@ -269,6 +276,7 @@ pub async fn test_service(
             refused: false,
             message: match (req.service, detail) {
                 (Service::Tmdb | Service::Fanart, _) => format!("{name} accepted the key."),
+                (Service::Tvdb, _) if !own_key => "TheTVDB accepted Pley's key.".into(),
                 (Service::Tvdb, _) if !pin.is_empty() => "TheTVDB accepted the key and PIN.".into(),
                 (Service::Tvdb, _) => "TheTVDB accepted the key.".into(),
                 (_, Some(detail)) => format!("{name} answered: {detail}."),
@@ -280,6 +288,9 @@ pub async fn test_service(
             ok: false,
             refused: true,
             message: match req.service {
+                Service::Tvdb if !own_key => {
+                    "TheTVDB rejected Pley's key. Choose TVmaze, or add a TMDB key, for TV shows.".into()
+                }
                 Service::Tvdb if pin.is_empty() => {
                     "TheTVDB rejected this key. A user-supported key also needs your subscriber PIN.".into()
                 }
@@ -761,14 +772,23 @@ pub async fn system(State(state): State<AppState>, AdminUser(admin): AdminUser) 
         async move { sqlx::query_scalar::<_, i64>(sql).fetch_one(&db.read).await }
     };
     let counts = serde_json::json!({
-        "libraries": count("SELECT COUNT(*) FROM libraries").await?,
-        "movies": count("SELECT COUNT(*) FROM items WHERE kind = 'movie'").await?,
+        "libraries": count("SELECT COUNT(*) FROM libraries WHERE kind <> 'recordings'").await?,
+        // Live TV's recordings are items too, in no library shown.
+        "movies": count(
+            "SELECT COUNT(*) FROM items WHERE kind = 'movie' \
+             AND library_id NOT IN (SELECT id FROM libraries WHERE kind = 'recordings')",
+        )
+        .await?,
         "shows": count("SELECT COUNT(*) FROM items WHERE kind = 'show'").await?,
         "episodes": count("SELECT COUNT(*) FROM items WHERE kind = 'episode'").await?,
         "artists": count("SELECT COUNT(*) FROM items WHERE kind = 'artist'").await?,
         "albums": count("SELECT COUNT(*) FROM items WHERE kind = 'album'").await?,
         "tracks": count("SELECT COUNT(*) FROM items WHERE kind = 'track'").await?,
-        "files": count("SELECT COUNT(*) FROM media_files").await?,
+        "files": count(
+            "SELECT COUNT(*) FROM media_files \
+             WHERE library_id NOT IN (SELECT id FROM libraries WHERE kind = 'recordings')",
+        )
+        .await?,
         "users": count("SELECT COUNT(*) FROM users").await?,
     });
     Ok(Json(serde_json::json!({

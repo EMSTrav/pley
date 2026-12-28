@@ -249,9 +249,10 @@ MASKS = {
     "channel": "mask-episode.png",
 }
 
-# The tiles that can show an unwatched count (shows, seasons), and those a
-# library's row can end with "See all" in: the others' layouts go without.
-COUNTED = ("poster", "grid", "square")
+# The tiles that can show an unwatched count (shows, seasons, Live TV's
+# recorded shows), and those a library's row can end with "See all" in:
+# the others' layouts go without.
+COUNTED = ("poster", "grid", "square", "landscape")
 SEE_ALL = ("poster", "square")
 # The library grid's posters, which carry quality badges when its sort or
 # filters make them say something (window.Library.badged).
@@ -1273,6 +1274,37 @@ def live_page() -> ET.Element:
     )
 
 
+def recordings_page() -> ET.Element:
+    """Live TV's Recordings (recordings.py): its title, then Recently
+    recorded, Shows and Films, a row each of wide tiles as Home's; with none,
+    what the page says in their place (TvHomeNotice's words, on the page),
+    and Try again after a failure."""
+    return group(
+        L.SCREENS["recordings"],
+        0,
+        0,
+        L.WIDTH,
+        L.HEIGHT,
+        [
+            label(L.GUTTER, 64, 1500, 68, L.FONT_PAGE, L.FG, id_=L.RECORDINGS_TITLE),
+            label(L.GUTTER, L.RECORDINGS_TOP, 1400, 48, L.FONT_TITLE, L.FG, id_=L.RECORDINGS_EMPTY_TITLE),
+            label(L.GUTTER, L.RECORDINGS_TOP + 56, 1120, 100, L.FONT_BODY, L.MUTED, id_=L.RECORDINGS_EMPTY_BODY, wrap=True, aligny="top"),
+            grouplist(
+                L.RECORDINGS_BUTTONS,
+                L.GUTTER,
+                L.RECORDINGS_TOP + 176,
+                L.WIDTH - L.GUTTER - L.SAFE_X,
+                L.BUTTON,
+                pill(L.RECORDINGS_RETRY, "refresh-cw"),
+                gap=L.BUTTON_GAP,
+                navigation=nav(onleft=str(L.RAIL)),
+            ),
+        ]
+        + rows(L.RECORDINGS_ROWS, L.RECORDINGS_SLOTS, ("landscape",), str(L.RECORDINGS_ROWS)),
+        visible=is_("pley.screen", "recordings"),
+    )
+
+
 def libraries_page() -> ET.Element:
     """Every library (TvLibrariesScreen): the title, Sort libraries at the
     row's other end, and a card for each library, three to a row. A card
@@ -1359,12 +1391,17 @@ def profiles_page() -> ET.Element:
             image(0, 0, size, size, "circle.png", color="$INFO[ListItem.Property(circle)]"),
             label(0, 0, size, size, L.FONT_HERO, "$INFO[ListItem.Property(ink)]", "$INFO[ListItem.Property(initial)]", align="center"),
             image(0, 0, size, size, "$INFO[ListItem.Art(tile)]", diffuse="mask-circle.png", aspect="scale", fade=150, background="true"),
-            image(144, 144, 56, 56, "circle.png", color=L.SURFACE3, visible=locked),
+        ]
+        if focused:
+            # Behind the lock, which sits across it.
+            circle.append(image(-12, -12, size + 24, size + 24, "ring-circle.png", color=L.ACCENT_BRIGHT, visible=lit))
+        circle += [
+            image(144, 144, 56, 56, "circle.png", color=L.BG, visible=locked),
+            image(148, 148, 48, 48, "circle.png", color=L.SURFACE3, visible=locked),
             image(156, 156, 32, 32, "icon-lock.png", color=L.FG, visible=locked),
         ]
         top = m + size + 24
         if focused:
-            circle.append(image(-12, -12, size + 24, size + 24, "ring-circle.png", color=L.ACCENT_BRIGHT, visible=lit))
             return [
                 group(None, m, m, size, size, circle, animations=[anim("Focus", ZOOM_TILE)]),
                 label(m - 40, top, size + 80, 44, L.FONT_CAPTION_BOLD, L.FG, "$INFO[ListItem.Label]", align="center", visible=lit),
@@ -1603,7 +1640,7 @@ def window() -> ET.Element:
     controls.append(image(0, 0, L.WIDTH, L.HEIGHT, "$INFO[%s]" % theme, visible="!String.IsEmpty(%s)" % theme))
     for c in backdrop():
         controls.append(c)
-    for screen in (home(), item(), library(), search(), grid_page(), live_page(), libraries_page(), notice(), profiles_page(), appearance()):
+    for screen in (home(), item(), library(), search(), grid_page(), live_page(), recordings_page(), libraries_page(), notice(), profiles_page(), appearance()):
         controls.append(screen)
     # Rows pass under the rail: bg to 112, clear from 144.
     railless = "!%s + !%s" % (is_("pley.screen", "notice"), is_("pley.screen", "profiles"))

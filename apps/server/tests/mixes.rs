@@ -2,7 +2,7 @@
 //! them, by Pley or by a stand-in for an OpenAI-compatible AI service, and
 //! kept as playlists.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

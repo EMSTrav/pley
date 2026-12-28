@@ -7,7 +7,8 @@
 //! page with nothing to focus), always on the current entry. Up and Down move along it, Left does
 //! nothing, Right goes back to the element the page had. Choosing the page already shown returns
 //! to it; any other entry starts the back stack over with its page, the rail keeping focus until
-//! that page has something to focus.
+//! that page has something to focus. The avatar opens "Who's watching?" over the page, for Back to
+//! go back to it.
 //!
 //! The avatar stays at the top and Settings at the foot; the entries between them scroll when
 //! more than nine are listed, keeping the focused one in view (the current one while closed) with
@@ -118,7 +119,7 @@ fn library_icon(kind: LibraryKind) -> Icon {
 }
 
 /// The rail's entries (Android's `RailItems`): Search, Home, Discover (or the requests,
-/// [`requests_entry`]), Live TV where the server has channels for this profile, up to six
+/// [`requests_entry`]), Live TV where the server has channels or recordings for this profile, up to six
 /// libraries, then Libraries when there are more, Playlists, and Collections when there are one to
 /// six libraries; Now Playing while music has a queue; USB drive last while the app can read a
 /// drive plugged into the TV (the Samsung app's `Pages.cs`); Settings at the foot. Nothing makes

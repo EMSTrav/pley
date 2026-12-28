@@ -38,6 +38,44 @@ fn a_focused_tile_grows_to_1_08_inside_its_ring() {
 }
 
 #[test]
+fn a_subtitle_too_long_for_its_tile_keeps_the_part_that_tells_it_apart() {
+    // The texts of the subtitle's line and where each starts; a letter is 6.7 wide here, a tile 184.
+    let line = |subtitle: &str, kept: &str| {
+        let mut screen = |ui: &mut Ui| {
+            let id = ui.id("tile");
+            let tile = Tile::new(TileKind::Episode, "News").subtitle(subtitle).kept(kept);
+            tile.show(ui, id, Point::new(0.0, 0.0));
+        };
+        let f = Harness::new().idle(&mut screen);
+        let texts = f.list.cmds.iter().filter_map(|c| match c {
+            Cmd::Text { origin, layout, .. } if &*layout.text != "News" => {
+                let shown: String = layout.glyphs.iter().filter_map(|g| char::from_u32(u32::from(g.id))).collect();
+                Some((origin.x, shown))
+            }
+            _ => None,
+        });
+        let texts: Vec<_> = texts.collect();
+        for pair in texts.windows(2) {
+            let end = pair[0].0 + pair[0].1.chars().count() as f32 * 6.7;
+            assert!(close(pair[1].0, end), "{texts:?}");
+        }
+        texts.into_iter().map(|(_, t)| t).collect::<String>()
+    };
+    let when = " · Today · 1:19 PM";
+    // It fits, or has nothing to keep: as any other.
+    assert_eq!(line("One · Today · 1:19 PM", when), "One · Today · 1:19 PM");
+    assert_eq!(line("A subtitle longer than its tile", when), "A subtitle longer than its…");
+    // What is after it goes first, in part or whole.
+    assert_eq!(line("One · Today · 1:19 PM · 30 min", when), "One · Today · 1:19 PM · 30…");
+    assert_eq!(line("Pley Five · Today · 1:19 PM · 30 min", when), "Pley Five · Today · 1:19 PM");
+    // Not down to its separator ("1:19 PM ·…").
+    assert_eq!(line("Pley 5 · Today · 1:19 PM · 30 min", when), "Pley 5 · Today · 1:19 PM");
+    // Then the end of what is before it.
+    assert_eq!(line("Meridian News 24 · Today · 1:19 PM", when), "Meridian… · Today · 1:19 PM");
+    assert_eq!(line("Meridian News 24 · Today · 1:19 PM · 30 min", when), "Meridian… · Today · 1:19 PM");
+}
+
+#[test]
 fn under_a_held_key_a_tiles_focus_glides_from_tile_to_tile() {
     let mut screen = |ui: &mut Ui| {
         let column = ui.id("column");
@@ -303,6 +341,25 @@ fn a_profile_grows_to_1_1_and_says_its_name_under_it() {
     let fill = pley_ui::avatar::color("anna", None);
     assert!(fills_of(&f.list, fill).iter().any(|r| r.w == 100.0));
     assert_eq!(text_color(&f.list, "A"), Some(pley_ui::avatar::ink(fill)));
+}
+
+/// The lock sits across the ring: its edge cuts it, and both grow with the picture.
+#[test]
+fn the_ring_goes_behind_a_profiles_lock() {
+    let mut screen = |ui: &mut Ui| {
+        let id = ui.id("anna");
+        ProfileTile::new("anna").locked(true).show(ui, id, Point::new(430.0, 200.0));
+    };
+    let mut h = Harness::new();
+    h.idle(&mut screen);
+    let f = settle(&mut h, &mut screen);
+    let at = |what: fn(&Cmd) -> bool| f.list.cmds.iter().position(what).unwrap();
+    let ring = at(|c| matches!(c, Cmd::Stroke { color, .. } if *color == theme::accent_bright()));
+    let edge = at(|c| matches!(c, Cmd::Fill { rect, color, .. } if *color == theme::bg() && rect.w == 28.0));
+    let lock = at(|c| matches!(c, Cmd::Icon { icon: Icon::Lock, .. }));
+    assert!(ring < edge && edge < lock);
+    let center = Point::new(480.0, 250.0);
+    assert!(scales(&f.list).iter().all(|&(s, pivot)| close(s, 1.1) && pivot == center));
 }
 
 /// A profile's own color, `#rgb` too, under any theme; a blank name shows "?".
