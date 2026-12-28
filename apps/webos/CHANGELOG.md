@@ -10,6 +10,8 @@ describes how they are made.
 
 ### Added
 
+- The version of a movie or an episode you pick is remembered, and a movie's
+  default version is marked in the Version list.
 - Audiobooks: book libraries, Continue Listening on Home, books in search
   and history, and a page for each book with how far you are, Play where
   you left off on any device, and its parts or chapters.

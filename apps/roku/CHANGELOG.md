@@ -19,6 +19,8 @@ describes how they are made.
 
 ### Changed
 
+- The version of a movie or an episode you pick is remembered, and a
+  movie's default version is marked in the Version list.
 - In the player's Quality menu, Original shows the video's resolution and
   bitrate.
 

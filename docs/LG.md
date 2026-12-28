@@ -347,6 +347,17 @@ A show's page and its episodes':
   on the first season listed, the newest of a long show, since the server's
   next episode is then only its first.
 
+### Versions
+
+A movie or an episode with several files plays, unless a version is picked
+on its page, the profile's preferred cut: the version it picked last in a
+Version list on any device, else the movie's default version (marked
+Default in the list). That version plays when it plays as it is on this TV
+and is no taller than the screen; otherwise the copy of the same edition
+that plays best here does, so a 4K default on a 1080p TV plays its 1080p
+copy, never another cut. Without a preference, the version that plays best
+here plays. A version picked on the page is remembered for the profile.
+
 ### Audio and subtitles
 
 - The server picks the audio track that this TV plays best in the

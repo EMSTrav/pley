@@ -13,6 +13,11 @@ describes how they are made.
 - A mixed library has an icon of its own, counts titles, and calls its
   Library tab Titles.
 
+### Changed
+
+- A movie plays the version that plays best on Kodi, of the cut you picked
+  last in another app, else of its default version.
+
 ### Fixed
 
 - A library no longer jumps back to its first title as more of them load.

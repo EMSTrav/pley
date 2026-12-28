@@ -10,6 +10,8 @@ describes how they are made.
 
 ### Added
 
+- The version of a movie or an episode you pick is remembered, and a
+  movie's default version is marked in the Version list.
 - Browse a mixed library's movies and TV shows together, under Titles and in
   collections.
 

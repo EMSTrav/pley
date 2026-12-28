@@ -11,6 +11,11 @@ describes how they are made.
 
 ### Added
 
+- An administrator can choose which version of a movie plays by default,
+  in its page's More menu → Default version…, and the version of a movie
+  or an episode you pick is remembered. Without either, each device plays
+  the version it plays best. Jellyfin apps play the version you picked,
+  else the default.
 - In Settings → Libraries, choose Mixed to detect movies and TV shows in the
   same folder or set each folder's type. Browse them together and in
   collections. A mixed library has an icon of its own, and its

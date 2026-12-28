@@ -338,7 +338,9 @@ them.
 - **Editions.** Movies whose versions are tagged with an edition
   (`{edition-Director's Cut}` in the file or folder name), or name one in
   words (`Film (2010) - Director's Cut`), carry the default version's
-  `editionTitle`.
+  `editionTitle`. A title's versions are its `Media`, a movie's default
+  version first ([API.md](API.md#versions)), and `mediaIndex` counts in
+  that order.
 - **Watch state.** `viewCount` is the play count of watched items and 0 once
   an item is marked unplayed. `viewOffset` is the resume position.
   `/:/progress` and `/:/timeline` count as Pley's own progress reports (90 %
@@ -931,7 +933,7 @@ closes once it ends.
 | Library | View (`CollectionFolder`, `CollectionType` `movies`, `tvshows` or `music`) |
 | Movie, show, season, episode | `Movie`, `Series`, `Season`, `Episode` |
 | Artist, album, track | `MusicArtist`, `MusicAlbum`, `Audio` |
-| A title's versions | its `MediaSources`, named by their edition |
+| A title's versions | its `MediaSources`, named by their edition: the version the user picked last first, else a movie's default ([API.md](API.md#versions)), which players play |
 | Trailers, bonus material | `LocalTrailers`, `SpecialFeatures` |
 | Collection | `BoxSet` |
 | Playlist | `Playlist`, each entry with a `PlaylistItemId` of its own |
@@ -1009,9 +1011,10 @@ look in, by name after the one Pley would look in for the user.
   at most (`400` otherwise).
 
 A media source's id in place of the item's adds them to that version;
-otherwise they go to the first, as they always do from jellyfin-web, which
-sends the item's. Subtitles are deleted in Pley's own apps, by
-an administrator or whoever added them: Jellyfin leaves that to
+otherwise, as always from jellyfin-web, which sends the item's, they go to
+the one listed first: the version the user picked last, else the movie's
+default. Subtitles are deleted in Pley's own apps, by an administrator or
+whoever added them: Jellyfin leaves that to
 administrators, which no token is here.
 
 ### Editing metadata
