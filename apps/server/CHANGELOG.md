@@ -14,6 +14,11 @@ describes how they are made.
 - Continue Watching shows one unfinished episode of each show, the one its
   Play button starts, not all of them.
 
+### Fixed
+
+- Skip Credits and Up Next no longer come minutes early in episodes with more
+  than one version. Pley checks those episodes again after the update.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
