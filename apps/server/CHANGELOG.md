@@ -9,6 +9,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Changed
+
+- Continue Watching shows one unfinished episode of each show, the one its
+  Play button starts, not all of them.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
