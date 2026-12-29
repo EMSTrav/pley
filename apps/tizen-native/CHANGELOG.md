@@ -8,6 +8,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-29
+
 ### Added
 
 - The version of a movie or an episode you pick is remembered, and a
@@ -710,7 +712,8 @@ describes how they are made.
 
 - The version of the builds made by hand before the app had releases.
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-29...HEAD
+[0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.25]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
 [0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19
