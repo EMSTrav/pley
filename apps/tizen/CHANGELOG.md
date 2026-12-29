@@ -26,7 +26,7 @@ describes how they are made.
 - In a film with DTS or TrueHD, picking an audio track plays that one, not
   the one beside it.
 - The page keeps its size while the TV's keyboard is open.
-- An empty or damaged file says that it can't be played, not that the TV's
+- Most TVs say that an empty or damaged file can't be played, not that their
   player gave up.
 
 ## [0.1.28] - 2026-12-23
