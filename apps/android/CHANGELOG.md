@@ -8,6 +8,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.34] - 2026-12-29
+
 ### Added
 
 - The version of a movie or an episode you pick is remembered, and a
@@ -1238,7 +1240,8 @@ On Android TV:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-29...HEAD
+[0.1.34]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.33]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.32]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
 [0.1.31]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-20
