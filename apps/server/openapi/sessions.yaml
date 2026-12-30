@@ -197,8 +197,7 @@ paths:
         Send it every 2 seconds, and at once when the player runs out of media or has some again.
         The answer is the room as it is now, which the player follows: it plays or pauses, plays a
         little faster or slower while it is less than 3 seconds off, and seeks when it is further.
-        While the room plays and doesn't wait, it is at `position_ms` plus the time since the answer
-        was made.
+        While the room plays and doesn't wait, it is at `position_ms` plus the time since `at_ms`.
 
         A member not heard from for 90 seconds is gone. `404` means that the room or the member is
         gone, or that the caller can't play its title any more.
@@ -1277,7 +1276,7 @@ components:
       description: >-
         A Watch Together room that a player of the account is in plays, pauses, waits for a member
         or went elsewhere. The player follows at once.
-      required: [type, code, playing, waiting, position_ms, revision]
+      required: [type, code, playing, waiting, position_ms, revision, at_ms]
       properties:
         type: {type: string, const: room_state}
         code: {type: string, description: Which room.}
@@ -1285,6 +1284,7 @@ components:
         waiting: {type: boolean, description: Whether it stands still for a member who waits for media.}
         position_ms: {type: integer, format: int64, description: Where it is as the event is sent.}
         revision: {type: integer, format: int64, description: Goes up with each seek.}
+        at_ms: {type: integer, format: int64, description: 'When the event was made, as in `Room`.'}
     NewRoom:
       type: object
       required: [item_id, client_id]
@@ -1319,6 +1319,7 @@ components:
         - waiting
         - position_ms
         - revision
+        - at_ms
       properties:
         code:
           type: string
@@ -1344,6 +1345,12 @@ components:
           description: >-
             Goes up with each seek of the host's. When it does, a player goes to `position_ms`
             however near it is, and then names it in its reports.
+        at_ms:
+          type: integer
+          format: int64
+          description: >-
+            When the answer was made, in milliseconds by a clock of the server's that starts with it,
+            at any number, and is never set. Of two states of a room, the one with the higher `at_ms` is the newer.
       examples:
         - code: K7QWX2MP
           item_id: 2041
@@ -1357,6 +1364,7 @@ components:
           waiting: false
           position_ms: 754000
           revision: 0
+          at_ms: 86400000
     RoomMember:
       type: object
       required: [id, name, state]

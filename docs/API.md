@@ -4554,11 +4554,25 @@ keeps itself there. The web app does; the other apps don't yet.
   alone: their player reports `away` until they catch up.
 - **Staying in step.** A player reports every 2 seconds, and at once when it
   runs out of media or has some again. The answer has the room's
-  `position_ms` as it is made. While the room is `playing` and not
-  `waiting`, a player counts on from there by its own clock, so a device
-  whose clock is off changes nothing. The web app plays up to 5 % faster or
-  slower to make up less than 3 seconds, and seeks past that. Everyone's
-  quality, audio and subtitles are their own.
+  `position_ms` as it is made, and `at_ms`, when that was by a clock of the
+  server's that starts with it, at any number, and is never set. While the
+  room is `playing` and not `waiting`, it is at `position_ms` plus the time
+  since `at_ms`. A player ignores a state with a lower `at_ms` or `revision`
+  than one it has: answers and events overtake each other.
+- **The server's clock.** A player works out how far the server's clock is
+  from its own, a monotonic one, so a device set to the wrong time changes
+  nothing. Each answer was made after its request was sent and before it
+  came, which bounds the difference on both sides. The web app keeps the
+  tightest bound of each side, loosened by 0.5 ms a second as clocks drift,
+  and takes the middle. Taking each answer to be half its round trip old
+  instead would move the room with every slow answer, and the player's speed
+  with it. Until the bounds are within 60 ms, it reports up to 6 times more,
+  250 ms apart, and keeps its speed. Bounds that contradict each other by
+  over 100 ms mean that a clock stood still, as in a device's sleep: it
+  starts over.
+- **Catching up.** The web app plays up to 5 % faster or slower to make up
+  less than 3 seconds, and seeks past that. Everyone's quality, audio and
+  subtitles are their own.
 - **Waiting.** The room stands still while a member that was in step is
   `buffering`: back where that member ran out of media, if it is less than 5
   seconds, which the others still have at hand. After a seek it waits until
@@ -4568,9 +4582,10 @@ keeps itself there. The web app does; the other apps don't yet.
   room.
 - **Events.** Each member's user hears `room_changed` (`host_id`,
   `members`) when someone comes or goes or a member's `state` changes, and
-  `room_state` (`playing`, `waiting`, `position_ms`, `revision`) when the
-  room plays, pauses, waits or goes elsewhere. Players act on them at once;
-  one that misses an event has it all in the answer to its next report.
+  `room_state` (`playing`, `waiting`, `position_ms`, `revision`, `at_ms`)
+  when the room plays, pauses, waits or goes elsewhere. Players act on them
+  at once; one that misses an event has it all in the answer to its next
+  report.
 
 ### Casting
 

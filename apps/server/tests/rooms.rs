@@ -92,9 +92,10 @@ async fn friends_on_the_server_watch_together() {
     let sought = w.act(&room, "command", &w.ann, json!({"command": "seek", "position_ms": 1_200_000})).await;
     assert_eq!(sought.status, StatusCode::OK, "{}", sought.text());
     assert_eq!((&sought.body["revision"], &sought.body["waiting"]), (&json!(1), &json!(true)));
+    assert!(sought.body["at_ms"].as_i64() >= reported.body["at_ms"].as_i64(), "{}", sought.text());
     let state = json!({
         "type": "room_state", "code": room["code"], "playing": false, "waiting": true,
-        "position_ms": 1_200_000, "revision": 1,
+        "position_ms": 1_200_000, "revision": 1, "at_ms": sought.body["at_ms"],
     });
     let heard = room_events(&mut events);
     let states: Vec<_> = heard.iter().filter(|(_, e)| e["type"] == "room_state").collect();

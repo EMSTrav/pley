@@ -956,6 +956,8 @@ export interface RoomPlace {
   position_ms: number;
   /** Goes up with each seek of the host's: players go to `position_ms` at once. */
   revision: number;
+  /** When that was so, by a clock of the server's that only compares with itself. */
+  at_ms: number;
 }
 
 /** `joining` and `behind` aren't where the room is, which plays on; it waits for `buffering`; `away` paused alone. */

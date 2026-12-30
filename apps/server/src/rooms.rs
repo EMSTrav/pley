@@ -110,6 +110,10 @@ pub struct RoomState {
     /// Goes up with each seek of the host's: players go to `position_ms` at
     /// once, however near it is.
     pub revision: u64,
+    /// When that was so, by the rooms' clock ([`Rooms::now`]): as the answer
+    /// or the event is made, never earlier. Players learn from it how that
+    /// clock compares with their own, and which of two states is the newer.
+    pub at_ms: i64,
 }
 
 /// A member as the others see them.
@@ -202,6 +206,7 @@ impl Room {
             waiting: self.waiting(),
             position_ms: self.position(now),
             revision: self.revision,
+            at_ms: now,
         }
     }
 
@@ -319,16 +324,24 @@ pub struct Rooms {
     rooms: Mutex<HashMap<String, Room>>,
     /// What the rooms' times count from: a clock that is never set.
     started: Instant,
+    /// What that clock shows then (ms): any number, so that `at_ms` tells
+    /// nobody how long the server has been running.
+    start_ms: i64,
     events: EventBus,
 }
 
 impl Rooms {
     pub fn new(events: EventBus) -> Arc<Self> {
-        Arc::new(Self { rooms: Mutex::default(), started: Instant::now(), events })
+        let mut start = [0u8; 8];
+        getrandom::fill(&mut start[..5]).expect("the system's random numbers");
+        let start_ms = i64::from_le_bytes(start);
+        Arc::new(Self { rooms: Mutex::default(), started: Instant::now(), start_ms, events })
     }
 
+    /// The rooms' clock. Read it with the rooms locked, so that of two states
+    /// the newer never has the earlier time.
     fn now(&self) -> i64 {
-        i64::try_from(self.started.elapsed().as_millis()).unwrap_or(i64::MAX)
+        self.start_ms.saturating_add(i64::try_from(self.started.elapsed().as_millis()).unwrap_or(i64::MAX))
     }
 
     /// Runs `act` on `room`, and tells its members what it changed.
@@ -383,8 +396,8 @@ impl Rooms {
         position_ms: i64,
         playing: bool,
     ) -> Result<RoomView, Refused> {
-        let now = self.now();
         let mut rooms = self.rooms.lock();
+        let now = self.now();
         self.leave_others(&mut rooms, &who, None, now);
         if Self::full_for(&rooms, who.user_id) {
             return Err(Refused::TooMany);
@@ -422,8 +435,8 @@ impl Rooms {
     /// page loaded again) stays the member it was.
     pub fn join(&self, code: &str, who: Joiner) -> Result<RoomView, Refused> {
         let code = tidy(code);
-        let now = self.now();
         let mut rooms = self.rooms.lock();
+        let now = self.now();
         if !rooms.contains_key(&code) {
             return Err(Refused::Unknown);
         }
@@ -455,8 +468,8 @@ impl Rooms {
 
     /// A player's report: the room as it is now, for the player to follow.
     pub fn report(&self, code: &str, member: &str, user_id: i64, report: Report) -> Result<RoomView, Refused> {
-        let now = self.now();
         let mut rooms = self.rooms.lock();
+        let now = self.now();
         let room = rooms.get_mut(&tidy(code)).ok_or(Refused::Unknown)?;
         room.member(member, user_id).ok_or(Refused::Unknown)?;
         self.changing(room, now, |room| room.report(member, report, now));
@@ -472,8 +485,8 @@ impl Rooms {
         command: RoomCommand,
         position_ms: Option<i64>,
     ) -> Result<RoomView, Refused> {
-        let now = self.now();
         let mut rooms = self.rooms.lock();
+        let now = self.now();
         let room = rooms.get_mut(&tidy(code)).ok_or(Refused::Unknown)?;
         room.member(member, user_id).ok_or(Refused::Unknown)?;
         if room.host_id != member {
@@ -488,16 +501,17 @@ impl Rooms {
 
     /// Takes a member out, when it is `user_id`'s. One already gone is no error.
     pub fn leave(&self, code: &str, member: &str, user_id: i64) {
-        let now = self.now();
         let mut rooms = self.rooms.lock();
+        let now = self.now();
         if let Some(room) = rooms.get_mut(&tidy(code)) {
             self.changing(room, now, |room| room.remove(now, |m| m.id == member && m.who.user_id == user_id));
         }
         rooms.retain(|_, room| !room.members.is_empty());
     }
 
-    fn look(&self, now: i64) {
+    fn look(&self) {
         let mut rooms = self.rooms.lock();
+        let now = self.now();
         for room in rooms.values_mut() {
             self.changing(room, now, |room| room.look(now));
         }
@@ -512,7 +526,7 @@ impl Rooms {
             loop {
                 tick.tick().await;
                 let Some(rooms) = rooms.upgrade() else { break };
-                rooms.look(rooms.now());
+                rooms.look();
             }
         });
     }

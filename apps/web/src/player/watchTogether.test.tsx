@@ -50,6 +50,7 @@ function makeRoom(change: Partial<Room> = {}): Room {
     waiting: false,
     position_ms: 600_000,
     revision: 0,
+    at_ms: performance.now(),
     ...change,
   };
 }
@@ -69,13 +70,13 @@ const send = async (ev: ServerEvent) => {
 };
 const sent = (what: "report" | "command") => requests.filter((r) => r.path.endsWith(`/${what}`)).map((r) => r.body);
 
-async function follow(initial: Room | null, change: Partial<TogetherPlayer> = {}) {
+async function follow(initial: Room | null, change: Partial<TogetherPlayer> = {}, report?: () => Promise<Room>) {
   if (initial) server = initial;
   const seat = `/api/rooms/K7QWX2MP/members/${server.member_id}`;
-  const answer = () => (gone ? apiError(404, "not_found", "no such room") : server);
+  const answer = () => (gone ? apiError(404, "not_found", "no such room") : { ...server, at_ms: performance.now() });
   requests = mockApi({
     "POST /api/rooms": answer,
-    [`POST ${seat}/report`]: answer,
+    [`POST ${seat}/report`]: report ?? answer,
     [`POST ${seat}/command`]: answer,
     [`DELETE ${seat}`]: () => undefined,
   });
@@ -126,7 +127,7 @@ describe("a member", () => {
   it("goes where the host seeks at once, and says that it is there", async () => {
     await follow(makeRoom());
     server = makeRoom({ position_ms: 1_200_000, revision: 1, waiting: true });
-    await send({ type: "room_state", code: "K7QWX2MP", playing: true, waiting: true, position_ms: 1_200_000, revision: 1 });
+    await send({ type: "room_state", code: "K7QWX2MP", playing: true, waiting: true, position_ms: 1_200_000, revision: 1, at_ms: performance.now() });
     expect(video.currentTime).toBe(1_200);
     expect(video.paused).toBe(true);
     await settle(2_000);
@@ -134,14 +135,23 @@ describe("a member", () => {
     expect(sent("command")).toEqual([]);
 
     server = makeRoom({ position_ms: 1_200_000, revision: 1 });
-    await send({ type: "room_state", code: "K7QWX2MP", playing: true, waiting: false, position_ms: 1_200_000, revision: 1 });
+    await send({ type: "room_state", code: "K7QWX2MP", playing: true, waiting: false, position_ms: 1_200_000, revision: 1, at_ms: performance.now() });
     expect(video.paused).toBe(false);
   });
 
   it("isn't taken back by an event older than what it knows, nor by another room's", async () => {
-    await follow(makeRoom({ revision: 3 }));
-    await send({ type: "room_state", code: "K7QWX2MP", playing: false, waiting: false, position_ms: 5_000, revision: 2 });
-    await send({ type: "room_state", code: "OTHER234", playing: false, waiting: false, position_ms: 5_000, revision: 9 });
+    await follow(makeRoom());
+    const now = performance.now();
+    await send({ type: "room_state", code: "K7QWX2MP", playing: false, waiting: false, position_ms: 5_000, revision: 0, at_ms: now - 1 });
+    await send({ type: "room_state", code: "OTHER234", playing: false, waiting: false, position_ms: 5_000, revision: 9, at_ms: now });
+    expect(video.paused).toBe(false);
+  });
+
+  it("isn't taken back by an event from before a seek in the same millisecond", async () => {
+    await follow(makeRoom({ position_ms: 1_200_000, revision: 1 }));
+    const [at, at_ms] = [video.currentTime, performance.now()];
+    await send({ type: "room_state", code: "K7QWX2MP", playing: true, waiting: true, position_ms: 5_000, revision: 0, at_ms });
+    expect(video.currentTime).toBe(at);
     expect(video.paused).toBe(false);
   });
 
@@ -222,6 +232,71 @@ describe("a member", () => {
   });
 });
 
+describe("on an uneven connection", () => {
+  /** A video that moves on by itself, and counts how often its speed changes. */
+  function playingFrom(seconds: number) {
+    const playing = Object.assign(new FakeVideo(), { changes: 0 });
+    let [start, from, rate] = [seconds, performance.now(), 1];
+    const at = () => start + ((performance.now() - from) / 1000) * rate;
+    Object.defineProperties(playing, {
+      currentTime: { get: at, set: (to: number) => ([start, from] = [to, performance.now()]) },
+      playbackRate: {
+        get: () => rate,
+        set: (to: number) => {
+          [start, from, rate] = [at(), performance.now(), to];
+          playing.changes += 1;
+        },
+      },
+    });
+    return playing;
+  }
+
+  /** Requests take from 10 to 250 ms each way, now longer there and now longer back. */
+  async function watch(behind: number) {
+    const began = performance.now();
+    const room = () => {
+      const now = performance.now();
+      return makeRoom({ position_ms: 600_000 + now - began, at_ms: 9_000_000 + now });
+    };
+    const playing = playingFrom(600 - behind);
+    video = playing;
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    let n = 0;
+    const { unmount } = await follow(room(), {}, async () => {
+      n += 1;
+      await wait(10 + ((n * 97) % 240));
+      const answer = room();
+      await wait(10 + ((n * 151) % 240));
+      return answer;
+    });
+    const off = () => Math.abs(playing.currentTime * 1000 - room().position_ms);
+    const close = async () => {
+      unmount();
+      await settle(10);
+    };
+    return { playing, off, close };
+  }
+
+  it("keeps its speed while it is in step", async () => {
+    const { playing, off, close } = await watch(0);
+    await settle(120_000);
+    expect(playing.changes).toBe(0);
+    expect(off()).toBeLessThan(1);
+    await close();
+  });
+
+  it("makes up a gap once, and then keeps its speed", async () => {
+    const { playing, off, close } = await watch(1);
+    await settle(60_000);
+    expect(off()).toBeLessThan(80);
+    const before = playing.changes;
+    expect(before).toBeGreaterThan(0);
+    await settle(120_000);
+    expect(playing.changes).toBe(before);
+    await close();
+  });
+});
+
 describe("the host", () => {
   const hosted = (change: Partial<Room> = {}) => makeRoom({ member_id: "ann", ...change });
 
@@ -267,6 +342,27 @@ describe("the host", () => {
     await settle(3_000);
     expect(video.paused).toBe(true);
     expect(sent("command")).toHaveLength(1);
+  });
+
+  it("plays on at once when that overtook the answer to its seek", async () => {
+    const { result } = await follow(hosted());
+    let answer: (room: Room) => void = () => undefined;
+    const slow = new Promise<Room>((done) => (answer = done));
+    mockApi({ "POST /api/rooms/K7QWX2MP/members/ann/command": () => slow });
+    video.currentTime = 1_200;
+    result.current.follower.sought();
+    await settle(260);
+    const sought = hosted({ position_ms: 1_200_000, revision: 1, waiting: true });
+    const place = { playing: true, position_ms: 1_200_000, revision: 1 };
+    await send({ type: "room_state", code: "K7QWX2MP", ...place, waiting: true, at_ms: sought.at_ms });
+    video.pause();
+    await settle(20);
+    await send({ type: "room_state", code: "K7QWX2MP", ...place, waiting: false, at_ms: sought.at_ms + 10 });
+    expect(result.current.room?.waiting).toBe(false);
+    answer(sought);
+    await settle();
+    expect(result.current.room?.waiting).toBe(false);
+    expect(video.paused).toBe(false);
   });
 
   it("changes what comes after while the room waits for someone", async () => {

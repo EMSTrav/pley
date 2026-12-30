@@ -1,17 +1,62 @@
+import type { RoomPlace } from "@/api/types";
+
 /**
  * How a player keeps to its Watch Together room's place: the arithmetic,
  * without the element (watchTogether.ts).
  */
 
-/** Where the room was at `at`, by this page's own clock (`performance.now()`), and whether it moves on. */
-export interface Anchor {
-  positionMs: number;
-  running: boolean;
-  at: number;
+/** Where the room is as its clock shows `at` (ms). */
+export function roomPosition(room: RoomPlace, at: number): number {
+  return room.playing && !room.waiting ? room.position_ms + Math.max(0, at - room.at_ms) : room.position_ms;
 }
 
-export function roomPosition(anchor: Anchor, now: number): number {
-  return anchor.running ? anchor.positionMs + Math.max(0, now - anchor.at) : anchor.positionMs;
+/**
+ * How far two clocks drift apart, at most: 0.5 ms a second, the fastest that
+ * a system commonly runs its clock to set it right.
+ */
+const DRIFT = 5e-4;
+/** Answers that disagree by more than this: one of the clocks stood still, as in a device's sleep. */
+const JUMP_MS = 100;
+
+/**
+ * The server's clock, as this page knows it from the answers it gets.
+ *
+ * An answer is made after its request was sent and before it came, so each
+ * puts the difference between the two clocks between two bounds. The highest
+ * lower bound comes from the answer that came back fastest, the lowest upper
+ * one from the request that got there fastest, and the middle of the two is
+ * close however uneven the connection is: a slow answer changes nothing.
+ */
+export class RoomClock {
+  private low = -Infinity;
+  private high = Infinity;
+  /** When they were last tightened, by this page's clock. */
+  private at = 0;
+
+  /**
+   * Learns from an answer made at `made` by the server's clock; `sent` and
+   * `came` are this page's. False: what it knew was wrong, and it starts over.
+   */
+  hear(sent: number, came: number, made: number): boolean {
+    const [low, high] = [made - came, made - sent];
+    const loosened = (came - this.at) * DRIFT;
+    this.low = Math.max(this.low - loosened, low);
+    this.high = Math.min(this.high + loosened, high);
+    this.at = came;
+    if (this.low - this.high <= JUMP_MS) return true;
+    [this.low, this.high] = [low, high];
+    return false;
+  }
+
+  /** How far apart the bounds are (ms): twice what it may be off by. */
+  get spread(): number {
+    return this.high - this.low;
+  }
+
+  /** What the server's clock shows at `now` by this page's; null before the first answer. */
+  read(now: number): number | null {
+    return this.spread === Infinity ? null : now + (this.low + this.high) / 2;
+  }
 }
 
 /** Further off than this, playing faster or slower would take minutes: it seeks. */

@@ -3,10 +3,14 @@ import { isApiError } from "@/api/client";
 import { onServerEvent } from "@/api/events";
 import { commandRoom, createRoom, joinRoom, leaveRoom, reportToRoom, type RoomReport } from "@/api/rooms";
 import type { Id, Room, RoomPlace, ServerEvent } from "@/api/types";
-import { catchUpRate, PAUSED_PAST_MS, roomPosition, SEEK_PAST_MS, type Anchor } from "./roomSync";
+import { catchUpRate, PAUSED_PAST_MS, RoomClock, roomPosition, SEEK_PAST_MS } from "./roomSync";
 
 /** How often the player says where it is, and hears where the room is. */
 const REPORT_MS = 2_000;
+/** Until it knows the server's clock this well, it reports sooner, a few times at most, and keeps its speed. */
+const SURE_MS = 60;
+const SOON_MS = 250;
+const SOON_TIMES = 6;
 /** How often it compares the two. */
 const FOLLOW_MS = 500;
 /** A wait for media shorter than this holds nobody up. */
@@ -48,26 +52,31 @@ interface Shown {
   away: boolean;
 }
 
+const running = (room: Room) => room.playing && !room.waiting;
+/** Two made in the same millisecond may still differ by a seek. */
+const older = (place: RoomPlace, than: RoomPlace) => place.at_ms < than.at_ms || place.revision < than.revision;
 const hosts = (room: Room | null) => !!room && room.host_id === room.member_id;
 
 /**
  * Keeps a player to its Watch Together room (docs/API.md): it reports every
- * two seconds, and goes where the answer says the room is. This page's own
- * clock is all it goes by, from the moment an answer was made, so one that
- * is off changes nothing. The host's play, pause and seeks are sent to the
- * room; another member's pause is theirs alone, until they catch up.
+ * two seconds, and goes where the answer says the room is. When that was so
+ * is by the server's clock, which it reads through {@link RoomClock}: an
+ * answer that takes long moves nothing. The host's play, pause and seeks are
+ * sent to the room; another member's pause is theirs alone, until they catch
+ * up.
  */
 class RoomFollower {
   shown: Shown;
   private onShown: (shown: Shown) => void = () => undefined;
 
   private player: TogetherPlayer | null = null;
-  private anchor: Anchor | null = null;
+  private readonly clock = new RoomClock();
+  /** How many more times it reports sooner, for the clock's sake. */
+  private soon = SOON_TIMES;
+  private soonTimer: number | undefined;
   /** The last seek of the host's this player went to, and when. */
   private followed: number;
   private followedAt = -Infinity;
-  /** Half of what a request takes, there and back: how old an event is as it comes. */
-  private latency = 0;
   /** When an event or a command last had newer to say than a report sent before it. */
   private lastWord = -Infinity;
   private lastSeek = -Infinity;
@@ -111,6 +120,11 @@ class RoomFollower {
     this.onShown(this.shown);
   }
 
+  /** Whether the server's clock isn't known well yet, and soon will be. */
+  private get unsure() {
+    return this.clock.spread > SURE_MS && this.soon > 0;
+  }
+
   private setRate(rate: number) {
     const v = this.video;
     if (v && v.playbackRate !== rate) v.playbackRate = rate;
@@ -128,15 +142,17 @@ class RoomFollower {
 
   /** Plays, pauses, seeks or changes speed for this player to be where the room is. */
   private follow() {
-    const { video: v, anchor, player, room } = this;
-    if (!v || !room || !anchor || !player || player.halted || !player.shown()) return;
+    const { video: v, player, room } = this;
+    const now = performance.now();
+    const at = this.clock.read(now);
+    if (!v || !room || at === null || !player || player.halted || !player.shown()) return;
     if (this.shown.away || player.needsGesture) {
       this.setRate(1);
       return;
     }
     if (this.commands > 0 || this.seekTimer !== undefined) return;
-    const now = performance.now();
-    const target = roomPosition(anchor, now);
+    const moves = running(room);
+    const target = roomPosition(room, at);
     const drift = target - v.currentTime * 1000;
     if (room.revision !== this.followed) {
       this.followed = room.revision;
@@ -146,16 +162,16 @@ class RoomFollower {
       return;
     } else if (!v.seeking) {
       const since = now - this.lastSeek;
-      if (anchor.running && Math.abs(drift) > SEEK_PAST_MS && since > SETTLE_MS) {
+      if (moves && Math.abs(drift) > SEEK_PAST_MS && since > SETTLE_MS) {
         // The room doesn't wait for one that isn't in step: it aims for
         // where the room will be by the time it plays.
         const alone = room.members.find((m) => m.id === room.member_id)?.state !== "ready";
         this.seek(target + (alone ? this.lead : 0), now);
-      } else if (!anchor.running && Math.abs(drift) > PAUSED_PAST_MS && since > SETTLE_PAUSED_MS) {
+      } else if (!moves && Math.abs(drift) > PAUSED_PAST_MS && since > SETTLE_PAUSED_MS) {
         this.seek(target, now);
       }
     }
-    if (anchor.running && v.paused) {
+    if (moves && v.paused) {
       this.ours.play += 1;
       v.play().catch((err: unknown) => {
         if (!(err instanceof DOMException) || err.name !== "NotAllowedError") return;
@@ -163,23 +179,24 @@ class RoomFollower {
         this.ours.play = 0;
         this.player?.onNeedsGesture();
       });
-    } else if (!anchor.running && !v.paused) {
+    } else if (!moves && !v.paused) {
       this.ours.pause += 1;
       v.pause();
     }
-    this.setRate(anchor.running && !v.seeking ? catchUpRate(drift, v.playbackRate) : 1);
+    this.setRate(moves && !v.seeking && !this.unsure ? catchUpRate(drift, v.playbackRate) : 1);
   }
 
-  /** The room as an answer or an event has it, made at `at`. */
-  private heard(place: RoomPlace, at: number) {
-    this.anchor = { positionMs: place.position_ms, running: place.playing && !place.waiting, at };
-    this.follow();
+  /** Runs a request that answers with the room, and learns the server's clock from it. */
+  private async timed(request: () => Promise<Room>): Promise<Room> {
+    const sent = performance.now();
+    const room = await request();
+    if (!this.clock.hear(sent, performance.now(), room.at_ms)) this.soon = SOON_TIMES;
+    return room;
   }
 
   private over(news: boolean) {
     if (!this.room) return;
     this.show({ room: null, away: false });
-    this.anchor = null;
     window.clearTimeout(this.seekTimer);
     this.seekTimer = undefined;
     this.setRate(1);
@@ -197,14 +214,14 @@ class RoomFollower {
       this.lastWord = performance.now();
     };
     try {
-      const next = await request();
-      const now = performance.now();
+      const next = await this.timed(request);
       answered();
-      this.latency = (now - sent) / 2;
       if (!code || this.room?.code !== code) return;
       if (!command && (this.commands > 0 || this.lastWord > sent)) return;
-      this.show({ room: next });
-      this.heard(next, now - this.latency);
+      // An event made after it may have overtaken it, and not been followed
+      // while the command was on its way.
+      if (!older(next, this.room)) this.show({ room: next });
+      this.follow();
     } catch (err) {
       answered();
       if (isApiError(err, 404) && code && this.room?.code === code) this.over(true);
@@ -241,6 +258,11 @@ class RoomFollower {
     this.reporting = false;
     // It got ready, or ran out, or went elsewhere while that was on its way.
     if (this.room && (this.state() !== state || this.followed !== report.revision)) void this.report();
+    else if (this.unsure) {
+      this.soon -= 1;
+      window.clearTimeout(this.soonTimer);
+      this.soonTimer = window.setTimeout(() => void this.report(), SOON_MS);
+    }
   }
 
   /** Says what changed at once, rather than at the next report. */
@@ -285,7 +307,7 @@ class RoomFollower {
     if (hosts(this.room)) {
       this.sendSeek();
       this.command("pause", this.positionMs());
-    } else if (this.anchor?.running) {
+    } else if (running(this.room)) {
       this.show({ away: true });
       void this.report();
     }
@@ -297,11 +319,11 @@ class RoomFollower {
     const now = performance.now();
     if (ev.type === "room_state") {
       // Older than what an answer said since.
-      if (ev.revision < room.revision) return;
+      if (older(ev, room)) return;
       this.lastWord = now;
-      const { playing, waiting, position_ms, revision } = ev;
-      this.show({ room: { ...room, playing, waiting, position_ms, revision } });
-      this.heard(ev, now - this.latency);
+      const { playing, waiting, position_ms, revision, at_ms } = ev;
+      this.show({ room: { ...room, playing, waiting, position_ms, revision, at_ms } });
+      this.follow();
       return;
     }
     const { host_id, members } = ev;
@@ -371,6 +393,7 @@ class RoomFollower {
       window.clearInterval(reports);
       window.clearInterval(follows);
       window.clearTimeout(hiccup);
+      window.clearTimeout(this.soonTimer);
       for (const [name, heard] of on) v.removeEventListener(name, heard);
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", back);
@@ -398,11 +421,11 @@ class RoomFollower {
   async start(): Promise<void> {
     const { player, video: v } = this;
     if (!player) return;
-    const room = await createRoom(player.itemId, this.positionMs(), !!v && !v.paused);
+    const room = await this.timed(() => createRoom(player.itemId, this.positionMs(), !!v && !v.paused));
     this.followed = room.revision;
     this.show({ room, away: false });
     player.onRoom(room.code);
-    this.heard(room, performance.now());
+    this.follow();
   }
 
   leave() {
