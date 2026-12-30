@@ -14,7 +14,7 @@ info:
     operation says otherwise.
 
     Apps made for Plex or Jellyfin use Pley's compatible APIs instead, which aren't described
-    here. Their tokens don't work on this one.
+    here.
 
     ## Signing in
 
