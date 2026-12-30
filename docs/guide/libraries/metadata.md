@@ -146,6 +146,50 @@ from looking the title up online.
 
 </details>
 
+## Use .plexmatch files
+
+If a show's folders and files have names Pley can't read, you can say what they are
+in a text file named `.plexmatch`, as in Plex. Sonarr can write these files too.
+Pley reads them at each scan, and never changes them.
+
+```text
+tv/
+└── Harbor Lights Complete/
+    ├── .plexmatch
+    ├── The Long Tide/
+    │   ├── .plexmatch
+    │   └── 01.mkv
+    └── The Return/
+        ├── .plexmatch
+        └── 01.mkv
+```
+
+In the show's folder, give the show's id:
+
+```text title=".plexmatch"
+tmdbid: 12345
+```
+
+In each season's folder, give its number:
+
+```text title=".plexmatch"
+season: 1
+```
+
+| Line | What it gives |
+|---|---|
+| `tmdbid: 12345` | The show's id. `tvdbid` and `imdbid` work too |
+| `title: Harbor Lights` | The title to look for, if you have no id |
+| `year: 2015` | The year the show began |
+| `season: 1` | The season of the files in this folder whose names give none |
+| `ep: S01E02: Extras/Storm.mkv` | The number of one file |
+| `pattern: Part {season} - {ep} *` | The numbers in many files' names |
+
+- Folders whose files give the same id are one show, whatever their names.
+- A `.plexmatch` file wins over file names and over an NFO file's ids. **Fix
+  match…** and your own edits win over it.
+- If episodes swap numbers, what people watched stays with the numbers.
+
 ## If it doesn't work
 
 - **One title has no details.** Choose **More actions → Refresh metadata**. If

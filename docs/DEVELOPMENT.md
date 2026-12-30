@@ -146,6 +146,41 @@ reads and what it takes from them. The rest is in
   file, is skipped. Pley never fetches the pictures a file names, and never
   writes an NFO file.
 
+### .plexmatch files
+
+[Use .plexmatch files](guide/libraries/metadata.md#use-plexmatch-files) has what
+they are for. How they are read (`apps/server/src/library/plexmatch.rs`), in TV
+and mixed libraries, whether NFO files are read or not:
+
+- **Lines** are `name: value`, the name in any case. One that starts with `#`
+  is a comment, and of a line given twice the first counts. `show` is `title`,
+  `episode` is `ep`, `pt` is `pattern`, and `guid: tmdb://4242` (or `tvdb://`,
+  `imdb://`) gives an id. Plex's own ids (`plex://`) are skipped, as is a file
+  over 1 MiB.
+- **`ep`** takes `S01E02`, `S01E02-E03`, `SP01` for a special, or `2` for the
+  folder's season, then the file's path from the `.plexmatch` file's folder.
+  Bonus material (`-trailer` and the like) that a line names is an episode.
+- **`pattern`** is matched to that path too, whose extension it may leave out.
+  `*` stands for any part of a name. Its numbers are `{season}` (`{s}`,
+  `{se}`), `{ep}` (`{e}`, `{episode}`), `{special}` (`{sp}`), and `{see}` for
+  both written together (`214`). A number may have a range, some added or taken
+  away, and at most so many digits: `{ep,1-12,+24,l2}`. It leaves bonus
+  material alone.
+- **Where**: the nearest file counts. When the show's folder doesn't name the
+  show, the season folders' files do if each of them has one and they agree;
+  one that names another show than the rest is left out. A file directly in a
+  library's folder isn't read. In a mixed library, a folder with such a file is
+  a show's, but for a season's folder, which its name says.
+- **What wins**: Fix Match and edits, then `.plexmatch`, then an NFO file's
+  ids, then names. `season` leaves alone a file whose name gives one (`S01E02`).
+- **Drives**: a show's folders with the same name stay one show when only one
+  of them has a file. The folder the show was first found in names it.
+- **Changes** apply at the next scan, to the episodes already there too. What
+  was watched moves with an episode to a number that was free. When episodes
+  take each other's numbers it stays with the numbers, as when files are
+  renamed. A file that can't be read says what it said before, and so does one
+  in a season's folder that can't be.
+
 ### .strm files
 
 [The guide](guide/reference/formats.md#play-videos-from-web-addresses-strm) has how to

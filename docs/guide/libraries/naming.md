@@ -156,7 +156,9 @@ too.
 ## If it doesn't work
 
 - **Seasons show up as separate shows.** Folders like `Paper.Lanterns.S02.1080p`
-  are directly in the library. Move them into one folder with the show's name.
+  are directly in the library. Move them into one folder with the show's name, or
+  give each [a `.plexmatch` file](metadata.md#use-plexmatch-files) with the show's
+  id and its season.
 - **Several movies have the same poster.** A `poster.jpg` in a shared folder goes
   to all of them. Rename it after its movie, like `Orbit (2024)-poster.jpg`.
 - **An episode is listed by its file name.** Add its number, like `S01E02`.
