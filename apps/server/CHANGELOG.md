@@ -9,6 +9,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-30
+
 ### Added
 
 - An administrator can change the rating of a movie, show or episode in Edit
@@ -1894,7 +1896,8 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-29...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-30...HEAD
+[0.2.1]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-30
 [0.2.0]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.34]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.33]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
