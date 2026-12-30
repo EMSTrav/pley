@@ -8,6 +8,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - The version of a movie or an episode you pick is remembered, and a movie's
@@ -42,10 +44,10 @@ describes how they are made.
 - A show you haven't started, or have watched to its end, opens on the first
   season listed.
 - The video or channel you were watching opens again where it was if the TV
-  closed the app while it was hidden.
+  closed the app while it was hidden, within 4 hours.
 - The Subtitles panel offers size, background, font and position only for
   text subtitles.
-- Skip Intro makes way for the chapters' cards.
+- Skip Intro no longer covers the chapters' cards.
 - Playback details over the picture show the TV's network speed too.
 - Shuffle's button shows when it is on.
 - Home's backdrop and title follow the tile you move to at once.
@@ -59,8 +61,8 @@ describes how they are made.
 
 ### Fixed
 
-- The track before no longer plays on under the next one's error.
-- A track the server converts goes on from where it was, and seeks without
+- When a track can't be played, the one before it no longer plays on.
+- A track the server converts resumes where you left it, and seeks without
   loading again.
 - A track that loses the server for a moment comes back where it was, paused
   if it was, however often that happens.
@@ -786,7 +788,8 @@ On webOS 11:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-29...HEAD
+[0.2.0]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.28]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.27]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
 [0.1.26]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19

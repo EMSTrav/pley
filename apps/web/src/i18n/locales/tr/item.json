@@ -116,16 +116,21 @@
       "poster": "Afiş seç…",
       "cover": "Kapak seç…",
       "backdrop": "Arka plan seç…",
-      "version": "Varsayılan sürüm…"
+      "version": "Varsayılan sürüm…",
+      "editions": "Kurgular…"
     },
     "details": {
       "title": "Ayrıntıları düzenle",
-      "hint": "Düzenlenen alanlar kilitlenir <lock/>, böylece meta veri yenilemeleri onları korur. Bir sonraki yenilemenin yeniden doldurması için alanın kilidini açın.",
+      "hint": "Düzenlenen alanlar kilitlenir <lock/>, böylece meta veri yenilemeleri onları korur. Varsayılan değerini geri getirmek için alanın kilidini açın.",
       "nfoHint": "Yanındaki NFO dosyasından gelen alanlar meta veri kaynağına üstün gelir; burada yapılan bir düzenleme ise onlara üstün gelir.",
       "genresPlaceholder": "Dram, Gerilim",
       "namesPlaceholder": "Her satıra bir ad",
-      "locked": "Kilitli: kilidi açmak için tıklayın",
-      "willUnlock": "Kilidi açılacak",
+      "lock": "Kilitle: {{field}}",
+      "willReset": "Kaydedince varsayılan değerine döner",
+      "reset": "Varsayılanlara sıfırla",
+      "resetTitle": "Varsayılanlara sıfırlansın mı?",
+      "resetMessage": "Bu ayrıntılardaki tüm düzenlemeler geri alınır. Görseller, etiketler ve eşleşme kalır.",
+      "resetDone": "Ayrıntılar varsayılanlara sıfırlandı",
       "ratingCountry": "Ülke: {{country}}",
       "ratingRegion": "Sunucunun ülkesinin yaş sınırlarına göre okunur; Ayarlar › Sunucu bölümünden ayarlanır",
       "ratingCommon": "ABD’nin ve yaygın kullanılan diğer yaş sınırlarına göre okunur: sunucunun ülkesinin burada bir sınıflandırması yok",
@@ -141,6 +146,7 @@
         "year": "Yıl",
         "release_date": "Çıkış tarihi",
         "content_rating": "Yaş sınırı",
+        "rating": "Puan",
         "studio": "Stüdyo",
         "tagline": "Slogan",
         "genres": "Türler",
@@ -170,6 +176,15 @@
       "hint": "Kendisi bir sürüm seçmemiş herkes için oynatılır.",
       "automatic": "Otomatik",
       "automaticHint": "Her cihaz en iyi oynattığı sürümü seçer"
+    },
+    "editions": {
+      "title": "Kurgular",
+      "hint": "Her sürümün hangi kurgu olduğunu yazın: Yönetmen Kurgusu ya da Uzatılmış Kurgu gibi. Burada belirlenen ad, dosya adındakinin yerine geçer ve taramalarda korunur.",
+      "field": "Kurgu: {{version}}",
+      "fromName": "Dosya adından",
+      "setHere": "Burada belirlendi",
+      "none": "Kurgu yok",
+      "useName": "Dosya adını kullan"
     },
     "artwork": {
       "titles": {

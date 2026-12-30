@@ -8,6 +8,8 @@ describes how they are made.
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-29
+
 ### Added
 
 - A mixed library has an icon of its own, counts titles, and calls its
@@ -23,6 +25,7 @@ describes how they are made.
 - A library no longer jumps back to its first title as more of them load.
 - When a library's tab doesn't load, you can try it again, and the titles
   still shown open.
+- Kodi freezes far less often when Stop comes right after Back from a video.
 - On a title's page, focus goes to the button that takes the place of Mark
   watched or Add to My List once you press it.
 - A focused button with an icon, such as Play or Filter, is the accent color
@@ -443,7 +446,8 @@ describes how they are made.
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-29...HEAD
+[0.1.24]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.23]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.22]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
 [0.1.21]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-19

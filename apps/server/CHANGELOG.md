@@ -11,25 +11,74 @@ describes how they are made.
 
 ### Added
 
+- Watch Together, in the web player: start a room for a movie or an episode
+  and share its link or code, and others on the server watch along on their
+  own screens. You play, pause and seek for everyone, and the room waits for
+  whoever is still loading. The account menu has Watch together, for a code.
+
+## [0.2.1] - 2026-12-30
+
+### Added
+
+- An administrator can change the rating of a movie, show or episode in Edit
+  details…, or through the API, and Plex and Jellyfin tools can set it too.
+- Reset to defaults, in Edit details…, undoes every edit of a title's details.
+  Unlocking one field brings its default back at once.
+- Pley installs as a package on Synology NAS models with a 64-bit ARM
+  processor, such as the DS118 and DS223, for playing files as they are:
+  Allow video transcoding, Seek previews and Detect intros and credits start
+  off there. A static Linux arm64 archive comes with it.
+- `.plexmatch` files, as in Plex, say which show a folder is and which seasons
+  and episodes its files are, when their names don't.
+
+### Changed
+
+- In Edit details…, every field has a lock, to keep it as it is without
+  changing it. A field you empty stays empty.
+- Continue Watching shows one unfinished episode of each show, the one its
+  Play button starts, not all of them.
+- Generating seek previews for MKV files is now much faster, especially for
+  media on hard disks and network shares.
+
+### Fixed
+
+- Skip Credits and Up Next no longer come minutes early in episodes with more
+  than one version. Pley checks those episodes again after the update.
+- An episode whose file is renamed to another number gets that episode's title
+  and details at once, not a day later.
+- Titles whose file or folder name leaves out accents get their details and
+  artwork: "Bjornstad" is found as "Björnstad".
+- A converted video whose picture, sound or subtitles end at different times
+  plays to its end, instead of stopping with an error. The next scan reads
+  every video again to find where it ends.
+- HEVC videos in MP4 files that wouldn't resume partway on Apple devices do.
+- The last thumbnail in a video's seek previews is no longer black.
+- Seek previews no longer show the same thumbnail several times in a row in
+  some videos. After the update, Pley makes your libraries' seek previews
+  again in the background, if it makes them after each scan.
+
+## [0.2.0] - 2026-12-29
+
+### Added
+
 - An administrator can choose which version of a movie plays by default,
   in its page's More menu → Default version…, and the version of a movie
   or an episode you pick is remembered. Without either, each device plays
   the version it plays best. Jellyfin apps play the version you picked,
   else the default.
-- Watch Together, in the web player: start a room for a movie or an episode
-  and share its link or code, and others on the server watch along on their
-  own screens. You play, pause and seek for everyone, and the room waits for
-  whoever is still loading. The account menu has Watch together, for a code.
+- An administrator can name the edition of each version of a movie or an
+  episode, such as Director's Cut, in its page's More menu → Editions…,
+  in place of the one its file name gives; Plex tools can set a movie's
+  edition too.
 - In Settings → Libraries, choose Mixed to detect movies and TV shows in the
   same folder or set each folder's type. Browse them together and in
   collections. A mixed library has an icon of its own, and its
-  collections count titles, not only movies or shows.
+  collections count titles, not only movies or shows. A library made mixed
+  can't be changed back.
 - Movie and TV libraries recognize RMVB and F4V files, including local paths in `.strm` files.
 - Jellyfin apps that can look for subtitles find them on OpenSubtitles
   through Pley and add them to a title, or upload a file of their own. They
   offer it once Settings > Metadata has an OpenSubtitles API key.
-- Pley for Xbox signs in with a code, like Pley's other TV apps, and
-  surround sound it can't play is converted to AC-3 5.1.
 - Audio and subtitle settings changed in a Jellyfin app are saved, and
   Jellyfin apps start titles with the languages you chose.
 - Live TV channels that come as HLS in fragmented MP4 play and record.
@@ -38,12 +87,16 @@ describes how they are made.
 
 - The server answers many times faster when several people or apps use it at
   once.
-- Libraries, their filters and Home open faster, TV libraries with many
+- Large libraries, their filters and Home open faster, TV libraries with many
   episodes most of all.
 - Posters and backdrops appear sooner the first time they are shown.
 - Playing or downloading a file as it is takes the server less processor
   time.
 - Scans of movie libraries with many trailers and extras are faster.
+- The first start after this update takes longer on a very large server: over
+  a minute with 200,000 files.
+- The Docker tag `:0.1` stays at 0.1.34. If your container uses it, change it
+  to `:0.2` or `:latest` to keep getting updates.
 
 ### Fixed
 
@@ -66,8 +119,7 @@ describes how they are made.
   drops while they are read, and a file that couldn't be read during a scan
   is no longer taken for damaged. The next scan looks at such files again.
 - Drawings and notes in ASS subtitles no longer show as text.
-- Live TV channels whose sound comes in pieces of another length than their
-  picture no longer have it seconds late.
+- The sound of some Live TV channels no longer plays seconds late.
 - Live TV channels whose sound comes apart from their picture no longer fail
   to start at times when someone is already watching or recording them.
 - A copy, show or album that becomes a title of its own, because it was split
@@ -86,7 +138,7 @@ describes how they are made.
 - A damaged WebP picture can no longer make the server run out of memory.
 - Importing from Plex gives titles that were only marked watched in Pley, by
   hand or by a sync tool, the dates they were watched on Plex. Import again
-  to correct titles that a sync marked ten or more at once.
+  to correct those, where ten or more were marked at once.
 - Movies, shows and seasons get their details from TMDB even when an entry
   in their cast or crew there is incomplete.
 - A Plex import's progress no longer shows a library as waiting again for a
@@ -1851,7 +1903,9 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-30...HEAD
+[0.2.1]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-30
+[0.2.0]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.34]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.33]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
 [0.1.32]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-21
