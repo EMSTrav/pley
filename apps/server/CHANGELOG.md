@@ -35,6 +35,10 @@ describes how they are made.
   than one version. Pley checks those episodes again after the update.
 - Titles whose file or folder name leaves out accents get their details and
   artwork: "Bjornstad" is found as "Björnstad".
+- A converted video whose picture, sound or subtitles end at different times
+  plays to its end, instead of stopping with an error. The next scan reads
+  every video again to find where it ends.
+- HEVC videos in MP4 files that wouldn't resume partway on Apple devices do.
 - The last thumbnail in a video's seek previews is no longer black.
 - Seek previews no longer show the same thumbnail several times in a row in
   some videos. After the update, Pley makes your libraries' seek previews
