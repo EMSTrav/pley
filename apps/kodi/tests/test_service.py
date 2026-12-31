@@ -109,9 +109,11 @@ class KodiPlayer(Player):
         self.file = ""
         self.seconds = 0.0
         self.sent = []
+        # Whether Kodi plays, when its file's name doesn't say.
+        self.nameless = False
 
     def isPlaying(self):
-        return bool(self.file)
+        return bool(self.file) or self.nameless
 
     def getPlayingFile(self):
         return self.file
@@ -129,7 +131,7 @@ class KodiPlayer(Player):
 class PlayerTest(unittest.TestCase):
     def setUp(self):
         self.player = KodiPlayer()
-        playing = {"item_id": 7, "session_id": "s", "duration_ms": 100_000, "path": "http://proxy/7"}
+        self.playing = playing = {"item_id": 7, "session_id": "s", "duration_ms": 100_000, "path": "http://proxy/7"}
         kodi.set_property(kodi.PLAYING, json.dumps(playing))
         self.player.file = playing["path"]
 
@@ -177,6 +179,128 @@ class PlayerTest(unittest.TestCase):
             self.player.onPlayBackEnded()
             self.assertIn(("stopped", said), self.player.sent)
 
+    def test_a_stop_as_the_title_opens_ends_its_session(self):
+        # Kodi never says it has a picture (onAVStarted), or says so once it
+        # is gone. Nothing is reported: the title keeps its place.
+        for late in (False, True):
+            for stopped in (self.player.onPlayBackStopped, self.player.onPlayBackError):
+                kodi.set_property(kodi.PLAYING, json.dumps(self.playing))
+                self.player.file, self.player.sent = "http://proxy/7", []
+                self.player.onPlayBackStarted()
+                self.player.tick()
+                self.player.file = ""
+                if late:
+                    self.player.onAVStarted()
+                stopped()
+                self.assertEqual(self.player.sent, [("ended", "/api/playback/s")])
+                self.assertEqual(kodi.get_property(kodi.PLAYING), "")
+                stopped()
+                self.assertEqual(len(self.player.sent), 1, "once")
+
+    def test_a_stop_kodi_tells_of_late_or_not_at_all_ends_the_session(self):
+        # The title was gone as Kodi said it started, or its stream is slow:
+        # Kodi says it stopped once the stream answers.
+        now = [0.0]
+        self.player.clock = lambda: now[0]
+        for file in ("", "http://proxy/7"):
+            kodi.set_property(kodi.PLAYING, json.dumps(self.playing))
+            self.player.file, self.player.sent = file, []
+            self.player.onPlayBackStarted()
+            for _ in range(10):
+                # However long it takes to open.
+                now[0] += 1 if file else 0
+                self.player.tick()
+            self.player.file = ""
+            if not file:
+                self.player.onPlayBackStopped()
+            self.player.tick()
+            now[0] += 2
+            self.player.tick()
+            self.assertEqual(self.player.sent, [], "it may be the title before, and this one about to open")
+            now[0] += 2
+            self.player.tick()
+            self.assertEqual(self.player.sent, [("ended", "/api/playback/s")])
+            self.player.onPlayBackStopped()
+            self.player.tick()
+            self.assertEqual(len(self.player.sent), 1, "once")
+
+    def test_a_stop_as_another_title_opens_leaves_that_one(self):
+        following = dict(self.playing, item_id=8, session_id="t")
+        # The same file asked for again, or the title before told of late.
+        for file in ("http://proxy/7", ""):
+            kodi.set_property(kodi.PLAYING, json.dumps(self.playing if file else following))
+            self.player.file, self.player.sent = file, []
+            self.player.onPlayBackStarted()
+            kodi.set_property(kodi.PLAYING, json.dumps(following))
+            self.player.file = ""
+            self.player.onPlayBackStopped()
+            self.player.tick()
+            self.player.file = following["path"]
+            self.player.onPlayBackStarted()
+            self.player.tick()
+            self.player.onAVStarted()
+            self.assertEqual(self.player.sent, [("playing", 0)])
+            self.player.file = ""
+            self.player.onPlayBackStopped()
+            self.assertEqual(self.player.sent[-1], ("ended", "/api/playback/t"))
+
+    def test_a_stop_as_a_title_replaces_the_one_playing_ends_both(self):
+        # Kodi drops the new one without saying it started.
+        now = [0.0]
+        self.player.clock = lambda: now[0]
+        self.player.onAVStarted()
+        self.player.seconds = 20.0
+        self.player.tick()
+        kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, item_id=8, session_id="t", path="http://proxy/8")))
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        ends = [("playing", 0), ("stopped", 20_000), ("ended", "/api/playback/s")]
+        self.player.tick()
+        now[0] += 2
+        self.player.tick()
+        self.assertEqual(self.player.sent, ends, "the new one may be about to open")
+        now[0] += 2
+        self.player.tick()
+        self.assertEqual(self.player.sent, ends + [("ended", "/api/playback/t")])
+
+    def test_something_else_stopped_leaves_the_title_asked_for(self):
+        # Not the add-on's, and over as the title it asked for is to open.
+        self.player.file = "C:/other.mkv"
+        self.player.onPlayBackStarted()
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        self.assertEqual(self.player.sent, [])
+        self.player.file = self.playing["path"]
+        self.player.onPlayBackStarted()
+        self.player.onAVStarted()
+        self.assertEqual(self.player.sent, [("playing", 0)])
+
+    def test_a_late_stop_of_the_title_before_leaves_the_one_that_plays(self):
+        # Kodi forgets the name of the file it plays as it says so.
+        now = [0.0]
+        self.player.clock = lambda: now[0]
+        for file in (self.playing["path"], ""):
+            self.player.file, self.player.nameless = file, True
+            self.player.onPlayBackStarted()
+            self.player.file = ""
+            self.player.onPlayBackStopped()
+            for _ in range(10):
+                now[0] += 1
+                self.player.tick()
+            self.assertEqual(self.player.sent, [])
+
+    def test_each_title_kodi_starts_has_the_whole_wait(self):
+        now = [0.0]
+        self.player.clock = lambda: now[0]
+        self.player.file = ""
+        self.player.onPlayBackStarted()
+        self.player.tick()
+        now[0] += 2.5
+        self.player.onPlayBackStarted()
+        now[0] += 1
+        self.player.tick()
+        self.assertEqual(self.player.sent, [])
+
     def test_a_file_with_nothing_in_it_is_said_to_be_damaged(self):
         # Kodi opens it, says it started with no file playing, and is at its
         # end: nothing on screen says why.
@@ -220,6 +344,7 @@ class PlayerTest(unittest.TestCase):
         self.player.file = ""
         self.player.onPlayBackEnded()
         # The one before ends as the next, asked for, starts.
+        kodi.set_property(kodi.PLAYING, json.dumps(playing))
         self.player.file = playing["path"]
         self.player.onPlayBackStarted()
         self.player.onPlayBackEnded()
