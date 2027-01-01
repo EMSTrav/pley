@@ -783,6 +783,8 @@ components:
         - with_accel
         - tonemapping
         - dolby_vision
+        - dolby_vision_on_opencl
+        - quick_sync_tonemap
         - chromaprint
         - throttling
         - rockchip_chip_unknown
