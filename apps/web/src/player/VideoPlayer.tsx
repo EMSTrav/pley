@@ -550,6 +550,8 @@ export function VideoPlayer({
   const isEpisode = item.kind === "episode";
   // Shuffle in the player swaps the queue as it plays (`undefined`: the one it opened with).
   const [shuffledHere, setShuffledHere] = useState<QueuePosition | null | undefined>(undefined);
+  // Each turn of Shuffle; an answer for an earlier one is dropped.
+  const shuffleTurn = useRef(0);
   const queue = shuffledHere === undefined ? openedWith : shuffledHere;
   // An episode can be shuffled with its show, unless it plays in a playlist or collection.
   const canShuffle = isEpisode && item.grandparent_id != null && (!queue || queue.queue.shuffled != null);
@@ -1994,15 +1996,31 @@ export function VideoPlayer({
    */
   const toggleShuffle = async () => {
     const atMs = (videoRef.current?.currentTime ?? current) * 1000;
+    const turn = ++shuffleTurn.current;
+    // Up Next showing, or the end reached: what comes next in the new order takes the card,
+    // as on the other apps, and with nothing after it the player leaves as at any end.
+    const again = !!upNext || ended;
+    const showNext = (find: () => Promise<ItemSummary | null>, end: string) => {
+      if (!again) return;
+      find()
+        .then((next) => {
+          if (turn !== shuffleTurn.current) return;
+          if (next) setUpNext(next);
+          else if (ended) void navigate(end, { replace: true });
+        })
+        .catch(() => undefined);
+    };
     if (shuffling) {
       setShuffledHere(null);
       setUpNext(null);
       replaceQueueInAddress(null, atMs);
       toast.info(t("video.shuffleOff"));
+      showNext(() => fetchNext(qc, item.id), home);
       return;
     }
     try {
       const shuffled = await shuffleShowFrom(item);
+      if (turn !== shuffleTurn.current) return;
       if (!shuffled) {
         toast.info(t("video.nothingToShuffle"));
         return;
@@ -2012,6 +2030,7 @@ export function VideoPlayer({
       setUpNext(null);
       replaceQueueInAddress(position, atMs);
       toast.info(t("video.shuffleOn"));
+      showNext(() => nextInQueue(qc, position), shuffled.returnTo ?? home);
     } catch (err) {
       toast.error(errorMessage(err));
     }

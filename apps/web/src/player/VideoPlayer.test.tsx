@@ -1569,6 +1569,23 @@ describe("VideoPlayer shuffle", () => {
     expect(requests.some((r) => r.path === "/api/items/8/next")).toBe(false);
   });
 
+  it("shows the shuffle's next in Up Next when turned on at the end, and the show's next when turned off", async () => {
+    const user = userEvent.setup();
+    const requests = render(episode());
+    await waitFor(() => expect(starts(requests)).toHaveLength(1));
+    fireEvent.ended(document.querySelector("video")!);
+    expect(await screen.findByText("Second")).toBeInTheDocument();
+
+    await user.click(button());
+    // The card stays, with what comes next now: the shuffle's next, not the show's.
+    expect(await screen.findByText("Third")).toBeInTheDocument();
+    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+
+    await user.click(button());
+    expect(await screen.findByText("Second")).toBeInTheDocument();
+    expect(screen.queryByText("Third")).not.toBeInTheDocument();
+  });
+
   it("goes back to the next episodes in order when shuffle is turned off", async () => {
     const user = userEvent.setup();
     const queue = { queue: { key: "k1", ids: [8, 10, 11], returnTo: "/item/2", shuffled: 2 }, index: 0 };
