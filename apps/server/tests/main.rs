@@ -33,6 +33,7 @@ mod jellyfin;
 mod language;
 mod library;
 mod library_cover;
+mod listening;
 mod lists;
 mod live_recordings;
 mod live_tv;

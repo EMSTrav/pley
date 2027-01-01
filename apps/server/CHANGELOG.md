@@ -11,6 +11,11 @@ describes how they are made.
 
 ### Added
 
+- A music library's Recommended tab goes by what you play: Jump Back In has
+  the albums and artists you played last, Rediscover an album you played a
+  lot and then not for months, Because You Played albums by artists like one
+  you've had on lately, and Not Played Yet the albums you never put on. The
+  picks change each day, and each profile has its own.
 - Mixes: Make a mix on a music library picks up to five artists, and Pley
   makes a playlist of their songs and those of the artists most like them.
   An AI service can choose, order and name the songs instead, from your

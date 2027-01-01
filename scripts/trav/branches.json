@@ -126,6 +126,10 @@
       "file": "apps/web/src/player/VideoPlayer.tsx",
       "has": "<EpisodesMenu"
     },
+    "Music's Recommended page": {
+      "file": "apps/server/src/listening.rs",
+      "has": "pub async fn rows"
+    },
     "Albums in a music library": {
       "file": "apps/web/src/pages/LibraryPage.tsx",
       "has": "albums"

@@ -179,19 +179,7 @@ pub async fn make(db: &Db, user: &AuthUser, request: &Request<'_>, ai: Option<&A
         request.artist_ids.iter().filter_map(|id| seeds.iter().find(|(s, _)| s == id).cloned()).collect();
     let seed_ids: Vec<i64> = seeds.iter().map(|(id, _)| *id).collect();
 
-    // Each artist's genres: theirs and their albums'.
-    let genre_rows: Vec<(i64, String)> = sqlx::query_as(
-        "SELECT CASE WHEN i.kind = 'album' THEN i.parent_id ELSE i.id END, g.genre
-         FROM item_genres g JOIN items i ON i.id = g.item_id
-         WHERE g.library_id IN (SELECT value FROM json_each(?)) AND g.kind IN ('artist', 'album')",
-    )
-    .bind(&libraries)
-    .fetch_all(&db.read)
-    .await?;
-    let mut genres: HashMap<i64, HashSet<String>> = HashMap::new();
-    for (artist, genre) in genre_rows {
-        genres.entry(artist).or_default().insert(genre.to_lowercase());
-    }
+    let genres = artist_genres(db, &libraries).await?;
     let similar = similar_artists(&seed_ids, &genres, SIMILAR_ARTISTS);
 
     // The tracks to choose from, each artist's in a random order with those
@@ -239,6 +227,24 @@ pub async fn make(db: &Db, user: &AuthUser, request: &Request<'_>, ai: Option<&A
         }
     }
     Ok(Mix { title: fallback_title(), track_ids: interleave(&candidates, &seed_ids, length), by_ai: false })
+}
+
+/// The genres of each artist of `libraries` (a JSON array of ids), in lower
+/// case: theirs and their albums'.
+pub async fn artist_genres(db: &Db, libraries: &str) -> sqlx::Result<HashMap<i64, HashSet<String>>> {
+    let rows: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT CASE WHEN i.kind = 'album' THEN i.parent_id ELSE i.id END, g.genre
+         FROM item_genres g JOIN items i ON i.id = g.item_id
+         WHERE g.library_id IN (SELECT value FROM json_each(?)) AND g.kind IN ('artist', 'album')",
+    )
+    .bind(libraries)
+    .fetch_all(&db.read)
+    .await?;
+    let mut genres: HashMap<i64, HashSet<String>> = HashMap::new();
+    for (artist, genre) in rows {
+        genres.entry(artist).or_default().insert(genre.to_lowercase());
+    }
+    Ok(genres)
 }
 
 /// The artists most like `seeds`, best first, with how alike (0 to 1): the

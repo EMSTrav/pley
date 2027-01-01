@@ -48,6 +48,21 @@ need [a free fanart.tv key](metadata.md#get-artists-pictures).
 Your own pictures come first: `cover.jpg` in the album's folder, and `artist.jpg`
 in the artist's. For the artist's background, add `fanart.jpg`.
 
+### What Recommended shows
+
+A music library's **Recommended** tab goes by what you play. Only you see it, and
+its picks change each day.
+
+| Row | What's in it |
+|---|---|
+| Jump Back In | The albums and artists you played last |
+| Rediscover | Albums you played a lot, then not for three months |
+| Because You Played | Albums by artists like one you play lately. It goes by genres, so check those tags if the picks look odd |
+| Not Played Yet | Albums you never played a song of |
+| Recently Added Albums | The newest in the library |
+
+A row shows once it has something in it.
+
 ## Audiobooks
 
 Audiobooks need a library of their own, of the type **Audiobooks**. They play in
