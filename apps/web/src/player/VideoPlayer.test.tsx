@@ -6,6 +6,7 @@ import type { ItemDetail, PlaybackInfo, ServerEvent } from "@/api/types";
 import { makeItem, makeMarker, makeStream } from "@/test/fixtures";
 import { pgsMks } from "@/test/pictures";
 import { LocationDisplay, mockApi, renderWithProviders, testUser, type FakeRequest } from "@/test/render";
+import { videoCaps } from "@/lib/caps";
 import { isPlayingHere } from "@/lib/playingHere";
 import { forgetNetwork } from "./network";
 import { VideoPlayer, startSize } from "./VideoPlayer";
@@ -510,6 +511,63 @@ describe("VideoPlayer audio", () => {
     fireEvent.keyDown(document, { key: "c" });
     await waitFor(() => expect(put(requests)).toHaveLength(1));
     expect(put(requests)[0]).toEqual({ file_id: 3, audio_index: 1, subtitle_index: 3 });
+  });
+});
+
+describe("VideoPlayer with sound the browser only says it plays", () => {
+  afterEach(() => {
+    videoCaps().audio_codecs = [];
+  });
+
+  /** A film with `codec` played as it is, in a browser that says it plays that and counts `bytes` of sound decoded. */
+  async function film(codec: string, bytes: number | undefined) {
+    videoCaps().audio_codecs = ["aac", codec];
+    const item = detail();
+    item.files[0]!.streams = [makeStream({ index: 0, kind: "video" }), makeStream({ index: 1, kind: "audio", codec, default: true })];
+    const requests = serve([session("d1", { method: "direct", hls: false, url: "/api/files/3/stream" }), session("r2", { method: "remux" })], {
+      "DELETE /api/playback/d1": () => undefined,
+    });
+    const { container } = renderWithProviders(<VideoPlayer item={item} startMs={0} fileId={null} audio={null} sub={null} />);
+    const video = container.querySelector("video")!;
+    await waitFor(() => expect(video.getAttribute("src")).toBe("/api/files/3/stream"));
+    let time = 60;
+    Object.defineProperty(video, "readyState", { configurable: true, get: () => 4 });
+    Object.defineProperty(video, "currentTime", { configurable: true, get: () => time, set: (t: number) => (time = t) });
+    Object.assign(video, { webkitAudioDecodedByteCount: bytes, webkitVideoDecodedByteCount: 90_000 });
+    /** Plays on for `seconds`, as the element says it. */
+    const play = (seconds: number) => {
+      for (let i = 0; i < seconds * 4; i++) {
+        time += 0.25;
+        act(() => void video.dispatchEvent(new Event("timeupdate")));
+      }
+    };
+    const starts = () =>
+      requests.filter((r) => r.method === "POST" && r.path === "/api/playback").map((r) => r.body as { mode: string; start_ms: number; caps: { audio_codecs: string[] } });
+    return { play, starts };
+  }
+
+  it("asks again without it once the picture has played 2 s in silence, from there", async () => {
+    const { play, starts } = await film("truehd", 0);
+    expect(starts()[0]!.caps.audio_codecs).toEqual(["aac", "truehd"]);
+    play(1.75);
+    expect(starts()).toHaveLength(1);
+    play(1);
+    await waitFor(() => expect(starts()).toHaveLength(2));
+    // Still the original, so the server copies the picture and converts the sound.
+    expect(starts()[1]).toMatchObject({ mode: "auto", caps: { audio_codecs: ["aac"] } });
+    expect(starts()[1]!.start_ms).toBeGreaterThanOrEqual(62_000);
+    expect(starts()[1]!.start_ms).toBeLessThanOrEqual(63_000);
+  });
+
+  it.each([
+    ["sound that is decoded", "truehd", 4_000],
+    ["a browser that doesn't count what it decodes", "truehd", undefined],
+    ["other sound", "ac3", 0],
+  ])("leaves %s alone", async (_, codec, bytes) => {
+    const { play, starts } = await film(codec, bytes);
+    play(12);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(starts()).toHaveLength(1);
   });
 });
 

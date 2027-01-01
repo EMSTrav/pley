@@ -195,6 +195,23 @@ export function audioCaps(): ClientCaps {
   return audioCache;
 }
 
+/**
+ * Sound this browser said it plays and played in silence: left out of what
+ * it plays until the page is loaded again, so the server converts it.
+ */
+export function playsSilently(codec: string) {
+  for (const caps of [videoCaps(), audioCaps()]) caps.audio_codecs = caps.audio_codecs.filter((c) => c !== codec);
+}
+
+/**
+ * The element plays its picture without having decoded any sound. Only
+ * Chromium and browsers like it count that; others never say so.
+ */
+export function decodesNoSound(el: HTMLMediaElement): boolean {
+  const counts = el as HTMLMediaElement & { webkitAudioDecodedByteCount?: number; webkitVideoDecodedByteCount?: number };
+  return counts.webkitAudioDecodedByteCount === 0 && (counts.webkitVideoDecodedByteCount ?? 0) > 0;
+}
+
 export function canPlayNativeHls(el: HTMLMediaElement): boolean {
   return probe(el, "application/vnd.apple.mpegurl");
 }

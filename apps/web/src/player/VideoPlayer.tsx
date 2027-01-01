@@ -39,7 +39,7 @@ import { useAuth } from "@/auth";
 import { OfflineMark } from "@/components/Offline";
 import { Slider } from "@/components/Slider";
 import { useToast } from "@/components/Toast";
-import { canPlayNativeHls, videoCaps, whyNoStreams } from "@/lib/caps";
+import { canPlayNativeHls, decodesNoSound, playsSilently, videoCaps, whyNoStreams } from "@/lib/caps";
 import { deviceFields } from "@/lib/castReceiver";
 import { cn } from "@/lib/cn";
 import { episodeLabel, fileResolution, formatBitrate, formatClock, streamLabel } from "@/lib/format";
@@ -182,6 +182,14 @@ const STALL_MS = 12_000;
 const STALL_CHECK_MS = 2_000;
 /** Seconds of playback after which recoveries start over: the trouble is over. */
 const RECOVERED_AFTER_S = 5;
+
+/**
+ * Seconds of picture without any sound decoded after which the browser is
+ * taken not to play the sound: less than `RECOVERED_AFTER_S`, which counts anew.
+ */
+const SILENT_AFTER_S = 2;
+/** Sound a browser may say it plays and then play in silence, without an error. */
+const MAYBE_SILENT = ["dts", "truehd"];
 
 /** How often subtitles still being read out of their file are asked for again. */
 const SUBTITLES_AGAIN_MS = 3_000;
@@ -1101,6 +1109,20 @@ export function VideoPlayer({ item, startMs, fileId, audio: initialAudio, sub: i
     });
   });
 
+  // Sound the browser said it plays and doesn't: the picture plays on in
+  // silence, without an error to fall back on. The server converts that
+  // sound from here on, and copies the picture.
+  const onSilence = useEffectEvent((v: HTMLVideoElement) => {
+    const s = sessionRef.current;
+    if (s?.method !== "direct" || !decodesNoSound(v)) return;
+    const track = audioStreams.find((a) => (s.audio_index == null ? a.default : a.index === s.audio_index)) ?? audioStreams[0];
+    const codec = track?.codec.toLowerCase();
+    if (!codec || !MAYBE_SILENT.includes(codec) || !videoCaps().audio_codecs.includes(codec)) return;
+    playsSilently(codec);
+    auto?.fellBack(performance.now());
+    restartAt(livePosition());
+  });
+
   // A stall without an error: the browser waits for data, or for a decoder
   // that can't keep up, and its spinner would stay for good. When playback
   // hasn't moved for STALL_MS although it should, recover as from an error:
@@ -1265,6 +1287,7 @@ export function VideoPlayer({ item, startMs, fileId, audio: initialAudio, sub: i
       positionRef.current = v.currentTime;
       setCurrent(v.currentTime);
       const from = playedFrom.current;
+      if (from !== null && v.currentTime - from >= SILENT_AFTER_S) onSilence(v);
       if (from === null || v.currentTime < from) {
         playedFrom.current = v.currentTime;
       } else if (v.currentTime - from >= RECOVERED_AFTER_S) {
