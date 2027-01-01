@@ -131,22 +131,23 @@ function castVideoStartMs(startMs as integer, item as dynamic) as integer
     state = httpObject(data.user_state)
     position = 0
     if state <> invalid then position = httpNumber(state.position_ms, 0)
-    return playerStartOf(position, data.duration_ms)
+    return playerStartOf(position)
 end function
 
 ' The tracks a cast named for a movie or an episode (audioIndex,
 ' subtitleIndex: stream indexes, -1 for subtitles off, -2 not named), as
 ' the player plays them for this play, in place of the user's choices:
-' where the file it plays (the item's first, as for any cast) has them; a
-' track it doesn't have (one of another version) leaves the choice to
-' them. They go in that file's choice (selected_subtitle, selected_audio)
-' of item, the details the player is given, which it shows and ticks them
-' from; nothing is saved. The audio to ask the server for (the play
-' request's audio_index), -1 to leave it to the server.
-function castGivenTracks(item as dynamic, audioIndex as integer, subtitleIndex as integer) as integer
+' where the file it plays (fileId's, the one the player chooses; else the
+' version picked last, else the item's first) has them; a track it
+' doesn't have (one of another version) leaves the choice to them. They
+' go in that file's choice (selected_subtitle, selected_audio) of item,
+' the details the player is given, which it shows and ticks them from;
+' nothing is saved. The audio to ask the server for (the play request's
+' audio_index), -1 to leave it to the server.
+function castGivenTracks(item as dynamic, audioIndex as integer, subtitleIndex as integer, fileId = invalid as dynamic) as integer
     data = httpObject(item)
     if data = invalid then return -1
-    file = contentFile(data, invalid)
+    file = contentFile(data, fileId)
     if file = invalid then return -1
     if subtitleIndex = -1
         file.selected_subtitle = invalid

@@ -619,7 +619,7 @@ enum class ProgressState(override val wire: String) : WireEnum {
 /**
  * The body of POST /api/items/{id}/progress (apps/server/src/api/items.rs,
  * `Progress`): every ~10 s while playing, on pause, and [ProgressState.Stopped]
- * on closing. At 90 % the item is watched and its resume point cleared.
+ * on closing. Near the end the item is watched and its resume point cleared.
  */
 @Serializable
 data class ProgressReport(
@@ -693,6 +693,16 @@ data class StreamChoice(
         private const val AUTOMATIC = "automatic_audio"
     }
 }
+
+/**
+ * The body of PUT /api/items/{id}/version: the version picked on the
+ * item's page. `null`, or a movie's default, forgets the pick: the
+ * default version plays again.
+ */
+@Serializable
+data class VersionChoice(
+    val fileId: Long? = null,
+)
 
 /** The body of PUT /api/items/{id}/rating: 0 to 10, rounded to half stars; `null` clears it. */
 @Serializable

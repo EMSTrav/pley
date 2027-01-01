@@ -42,6 +42,11 @@ class PlaybackPlanTest {
         assertEquals(7L, PlaybackPlan.file(two, null, tv, DefaultPlaybackCapsPolicy)?.id)
         assertEquals(7L, PlaybackPlan.file(two, 99, null, DefaultPlaybackCapsPolicy)?.id)
         assertNull(PlaybackPlan.file(item.copy(files = emptyList()), null, tv, DefaultPlaybackCapsPolicy))
+        // The version picked before plays where it plays as it is, and without capabilities; one asked for comes first.
+        val picked = two.copy(pickedFileId = 8)
+        assertEquals(8L, PlaybackPlan.file(picked, null, tv, DefaultPlaybackCapsPolicy)?.id)
+        assertEquals(8L, PlaybackPlan.file(picked, null, null, DefaultPlaybackCapsPolicy)?.id)
+        assertEquals(7L, PlaybackPlan.file(picked, 7, tv, DefaultPlaybackCapsPolicy)?.id)
     }
 
     @Test
@@ -52,6 +57,16 @@ class PlaybackPlanTest {
         assertEquals(5_000L, PlaybackPlan.startMs(resumed, PlayRequest(70, startMs = 5_000)))
         assertEquals(60_000L, PlaybackPlan.startMs(resumed.copy(userState = UserState(positionMs = 60_000, watched = true)), PlayRequest(70)))
         assertEquals(0L, PlaybackPlan.startMs(resumed.copy(userState = UserState(watched = true)), PlayRequest(70)))
+    }
+
+    @Test
+    fun `a longer version's place is the start of one that ends before it`() {
+        val resumed = item.copy(userState = UserState(positionMs = 60_000))
+        fun version(durationMs: Long?) = MediaFile(id = 7, path = "a.mkv", durationMs = durationMs)
+        assertEquals(60_000L, PlaybackPlan.startMs(resumed, PlayRequest(70), version(60_001)))
+        assertEquals(0L, PlaybackPlan.startMs(resumed, PlayRequest(70), version(60_000)))
+        assertEquals(0L, PlaybackPlan.startMs(resumed, PlayRequest(70, startMs = 90_000), version(60_000)))
+        assertEquals("length unknown", 60_000L, PlaybackPlan.startMs(resumed, PlayRequest(70), version(null)))
     }
 
     @Test

@@ -53,6 +53,14 @@ pub struct Cast {
     pub subtitle_index: Option<i64>,
 }
 
+impl Cast {
+    /// Where it starts in a file `duration_ms` long: from the start when the
+    /// place is past its end, a longer version's, as Pley's players do.
+    fn starts_at(&self, duration_ms: i64) -> i64 {
+        self.start_ms.filter(|at| duration_ms <= 0 || *at < duration_ms).unwrap_or(0)
+    }
+}
+
 /// The streams a device is tried with, as its protocol picks them.
 pub struct Choice {
     /// What it is said to play (a [`PlaybackRequest`]'s `caps`), first.
@@ -85,10 +93,6 @@ pub async fn start(state: &AppState, user: &AuthUser, device: Found, mut cast: C
     if cast.start_ms.is_none() {
         cast.start_ms = Some(crate::api::items::resume_ms(&row));
     }
-    // A device that shows no text subtitles beside a file played as it is
-    // (AirPlay's) gets a stream when the cast shows some: its playlist
-    // names them.
-    let stream = !device.protocol.shows_subtitles(false) && shows_text_subtitles(state, user.id, &row, &cast).await?;
     let base = base_url(state, device.address).ok_or_else(unreachable)?;
     let choosing = async {
         match device.protocol {
@@ -122,7 +126,7 @@ pub async fn start(state: &AppState, user: &AuthUser, device: Found, mut cast: C
         user,
         device: &device,
         cast: &cast,
-        stream,
+        row: &row,
         base: &base,
         ours: &ours,
         deadline,
@@ -172,7 +176,7 @@ pub async fn start(state: &AppState, user: &AuthUser, device: Found, mut cast: C
         before.cancel();
     }
     tracing::info!("item {} is cast to a device on the network ({:?})", cast.item_id, device.protocol);
-    let start_ms = cast.start_ms.unwrap_or(0);
+    let start_ms = cast.starts_at(duration_ms);
     let cast = Following { state: state.clone(), user_id: user.id, device, session_id, duration_ms, start_ms, cast_id };
     tokio::spawn(cast.follow(player, events, commands, ours));
     Ok(())
@@ -387,10 +391,8 @@ struct Attempt<'a> {
     user: &'a AuthUser,
     device: &'a Found,
     cast: &'a Cast,
-    /// It asks for a stream, whose playlist names the subtitles shown: the
-    /// file plays as it is, without them, should none start
-    /// ([`start_session`]).
-    stream: bool,
+    /// The title cast.
+    row: &'a ItemRow,
     base: &'a str,
     /// Canceled when a newer cast to the device takes this one's place.
     ours: &'a CancellationToken,
@@ -407,13 +409,19 @@ impl Attempt<'_> {
     /// doesn't play is ended.
     async fn play(&self, caps: &Value) -> Result<(Player, tokio::sync::mpsc::Receiver<Event>, String, i64), Tried> {
         let (state, user, device, cast) = (self.state, self.user, self.device, self.cast);
+        // A device that shows no text subtitles beside a file played as it
+        // is (AirPlay's) asks for a stream when the cast shows some, in the
+        // version these caps play: its playlist names them. The file plays
+        // as it is, without them, should none start ([`start_session`]).
+        let stream = !device.protocol.shows_subtitles(false)
+            && shows_text_subtitles(state, user.id, self.row, cast, caps).await.map_err(Tried::Error)?;
         let request: PlaybackRequest = serde_json::from_value(serde_json::json!({
             "item_id": cast.item_id,
             "start_ms": cast.start_ms,
             "audio_index": cast.audio_index,
             "subtitle_index": cast.subtitle_index,
             "caps": caps,
-            "mode": if self.stream { "remux" } else { "auto" },
+            "mode": if stream { "remux" } else { "auto" },
             // One cast at a time on a device: a new one ends the last, once
             // it plays.
             "client_id": device.key(),
@@ -521,7 +529,7 @@ impl Attempt<'_> {
         let media = Media {
             url,
             content_type: content_type.to_owned(),
-            start_ms: cast.start_ms.unwrap_or(0),
+            start_ms: cast.starts_at(info.duration_ms),
             title,
             subtitle,
             fmp4,
@@ -563,11 +571,18 @@ impl Attempt<'_> {
 }
 
 /// Whether `cast` shows text subtitles: those the remote picked, else those
-/// the user's choices pick for the title `row`, as its session starts with.
-async fn shows_text_subtitles(state: &AppState, user_id: i64, row: &ItemRow, cast: &Cast) -> ApiResult<bool> {
-    let files = crate::catalog::files_for_item(&state.db, row.id).await?;
-    // The file a session plays when none is named.
-    let Some(file) = files.first() else {
+/// the user's choices pick for the title `row`, in the version its session
+/// plays on a device that plays `caps` (the cast names none).
+async fn shows_text_subtitles(
+    state: &AppState,
+    user_id: i64,
+    row: &ItemRow,
+    cast: &Cast,
+    caps: &Value,
+) -> ApiResult<bool> {
+    let request: PlaybackRequest = serde_json::from_value(serde_json::json!({"item_id": row.id, "caps": caps}))
+        .map_err(|err| AppError::bad_request(err.to_string()))?;
+    let Some(file) = crate::api::playback::version_to_play(state, user_id, row, &request).await? else {
         return Ok(false);
     };
     let streams = file.streams();
@@ -813,8 +828,8 @@ impl Following {
     ) {
         let Following { state, user_id, device, session_id, duration_ms, start_ms, cast_id } = self;
         let mut ask = tokio::time::interval(ASK_EVERY);
-        let item_id = state.sessions.get(&session_id).map(|s| s.item_id);
-        let Some(item_id) = item_id else {
+        let session = state.sessions.get(&session_id);
+        let Some(played) = session.map(|s| (s.item_id, s.file_id)) else {
             // Ended already: by a newer cast, which has the device, or in
             // Pley.
             if !ours.is_cancelled() {
@@ -864,7 +879,7 @@ impl Following {
                             tokio::spawn(async move { let _ = transcoder.touch_job(&job).await; });
                         }
                         if word != last.1 || recorded.elapsed() >= RECORD_EVERY {
-                            record(&state, user_id, item_id, position_ms, duration_ms, &device.name, word).await;
+                            record(&state, user_id, played, position_ms, duration_ms, &device.name, word).await;
                             recorded = Instant::now();
                         }
                         last = (position_ms, word);
@@ -929,7 +944,7 @@ impl Following {
         // Its place is kept however it ended: on the device, stopped in Pley,
         // or given way to a newer cast.
         if ended.is_some() || placed {
-            record(&state, user_id, item_id, position, duration_ms, &device.name, "stopped").await;
+            record(&state, user_id, played, position, duration_ms, &device.name, "stopped").await;
         }
         end_session(&state, &session_id);
         forget(&state.nearby.playing, &device.key(), cast_id);
@@ -1063,10 +1078,11 @@ impl Watching {
     }
 }
 
+/// Keeps the place of a cast that plays an item's file, `(item_id, file_id)`.
 async fn record(
     state: &AppState,
     user_id: i64,
-    item_id: i64,
+    (item_id, file_id): (i64, i64),
     position_ms: i64,
     duration_ms: i64,
     device: &str,
@@ -1077,6 +1093,7 @@ async fn record(
         &state.events,
         user_id,
         item_id,
+        Some(file_id),
         position_ms,
         duration_ms,
         Some(device),

@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Browse a mixed library's movies and TV shows together, under Titles and in collections. On
+  iPhone and iPad, administrators can add one and set each folder's type.
 - Manage server on iPhone and iPad, under Me, for an administrator: the dashboard (what
   plays, with Stop, the server's load and network, the transcoder, everyone's plays and
   storage), the libraries, accounts and profiles, and invitations.
@@ -191,9 +193,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Home shows the backdrop of the title you rest on behind the page.
 - Live TV has Recordings, beside Guide and Channels: recorded shows and films play from there, resuming
   where you stopped.
+- The version of a movie or an episode you pick is remembered, and a
+  movie's default version is marked in the Version list.
 
 ### Changed
 
+- A download played offline counts as watched just before its credits, as on the server, instead
+  of at 90%.
 - Search puts the group with the title you typed first, before titles found by their summary.
 - The remote bar says what plays first, then "Playing on" or "Paused on" the device.
 - The Playlists tab on iPhone and Apple TV is now Listen: recently played albums, your
@@ -242,6 +248,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Coming back to Pley always brings its screens up to date.
 - Play resumes a movie or episode stopped part way through a rewatch, and
   its tile shows how far it got.
+- A movie or an episode stopped late in a longer version shows as started,
+  and a shorter version starts over instead of ending at once.
 - A video playing on a TV through AirPlay goes on when you leave Pley or
   lock the iPhone or iPad.
 - Music playing here pauses once Play on… sends something to another

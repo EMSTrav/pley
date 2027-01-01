@@ -87,7 +87,7 @@ export function LibraryPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 px-4 pb-1 pt-6 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-accent">
-            <LibraryIcon kind={kind} className="size-5" />
+            <LibraryIcon kind={lib.data?.mixed ? "mixed" : kind} className="size-5" />
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-bold tracking-tight">{lib.data?.name ?? " "}</h1>
@@ -100,7 +100,7 @@ export function LibraryPage() {
             </Button>
           ) : null}
           {mixing ? <MakeMixModal libraryId={libId} onClose={() => setMixing(false)} /> : null}
-          <div className="flex rounded-lg bg-surface-2 p-1" role="tablist">
+          <div className="flex max-w-full overflow-x-auto rounded-lg bg-surface-2 p-1" role="tablist">
             {(kind === "music" || kind === "audiobooks"
               ? (["recommended", "library"] as const)
               : (["recommended", "library", "collections"] as const)
@@ -112,22 +112,22 @@ export function LibraryPage() {
                 aria-selected={tab === name}
                 onClick={() => setParam({ tab: name === "library" ? null : name })}
                 className={cn(
-                  "rounded-md px-4 py-1.5 text-sm font-medium capitalize transition-colors",
+                  "shrink-0 rounded-md px-4 py-1.5 text-sm font-medium transition-colors",
                   tab === name ? "bg-surface-3 text-fg shadow" : "text-muted hover:text-fg",
                 )}
               >
-                {t(`library.tabs.${name}`)}
+                {t(`library.tabs.${lib.data?.mixed && name === "library" ? "mixed" : name}`)}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {kind === "movies" ? <TmdbKeyNotice className="mx-4 mt-4 sm:mx-8" /> : null}
+      {kind === "movies" || lib.data?.mixed ? <TmdbKeyNotice className="mx-4 mt-4 sm:mx-8" /> : null}
       {tab === "recommended" ? (
         <RecommendedTab libraryId={libId} kind={kind} />
       ) : tab === "collections" && kind !== "music" && kind !== "audiobooks" ? (
-        <CollectionsTab libraryId={libId} kind={kind} />
+        <CollectionsTab libraryId={libId} kind={kind} mixed={lib.data?.mixed} />
       ) : (
         <LibraryTab
           libraryId={libId}
@@ -135,6 +135,7 @@ export function LibraryPage() {
           params={params}
           setParam={setParam}
           ready={lib.isSuccess && !restore}
+          mixed={lib.data?.mixed}
           libraryTotal={lib.data?.item_count}
         />
       )}
@@ -203,6 +204,7 @@ function LibraryTab({
   params,
   setParam,
   ready,
+  mixed,
   libraryTotal,
 }: {
   libraryId: number;
@@ -210,6 +212,7 @@ function LibraryTab({
   params: URLSearchParams;
   setParam: (u: Record<string, string | null>) => void;
   ready: boolean;
+  mixed?: boolean;
   /** Everything the library holds for this profile: "23 of 342 movies" when filtered. */
   libraryTotal?: number;
 }) {
@@ -222,7 +225,8 @@ function LibraryTab({
   const albums = listing === "albums";
   const sorts = albums ? ALBUM_SORTS : SORTS_BY_KIND[kind];
   // The library's count is of its artists, so albums are only counted as listed.
-  const counted = albums ? "albums" : kind;
+  const category = mixed ? "mixed" : kind;
+  const counted = albums ? "albums" : category;
   const ofTotal = albums ? undefined : libraryTotal;
   const rawSort = params.get("sort") as LibrarySort | null;
   const sort: LibrarySort = rawSort && sorts.includes(rawSort) ? rawSort : "title";
@@ -305,7 +309,7 @@ function LibraryTab({
                 setParam({ watched: v === "all" ? null : v === "watched" ? "true" : "false" });
               }}
             >
-              <option value="all">{t(`library.all.${kind}`)}</option>
+              <option value="all">{t(`library.all.${mixed ? "mixed" : kind}`)}</option>
               <option value="unwatched">{t("library.unwatched")}</option>
               <option value="watched">{t("library.watched")}</option>
             </Select>
@@ -381,7 +385,7 @@ function LibraryTab({
             <span className="hidden text-sm tabular-nums text-muted sm:inline">
               {items.data
                 ? filtered && ofTotal != null && ofTotal >= items.data.total
-                  ? t(`library.countOf.${kind}`, { shown: items.data.total, count: ofTotal })
+                  ? t(`library.countOf.${category}`, { shown: items.data.total, count: ofTotal })
                   : t(`library.count.${counted}`, { count: items.data.total })
                 : ""}
             </span>

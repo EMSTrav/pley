@@ -57,7 +57,7 @@ async fn start_transcoder() -> String {
 
 /// A Pley whose files' tags are read by [`start_transcoder`], and its
 /// administrator's token.
-async fn tagged_app() -> (TestApp, String) {
+pub async fn tagged_app() -> (TestApp, String) {
     let base = start_transcoder().await;
     let app = TestApp::with_config(|c| c.transcoder_url = Some(base)).await;
     app.state.transcoder.start();
@@ -67,7 +67,7 @@ async fn tagged_app() -> (TestApp, String) {
 }
 
 /// An audio file whose tags are `tags`.
-fn tagged(app: &TestApp, rel: &str, tags: Value) {
+pub fn tagged(app: &TestApp, rel: &str, tags: Value) {
     let path = app.media.path().join(rel);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, tags.to_string()).unwrap();
@@ -176,7 +176,7 @@ async fn books_and_their_parts() {
 }
 
 /// Play on a book takes it up in the part listened to last, where it was
-/// left; a part finishes only near its end, not at 90 % as a film does,
+/// left; a part finishes only in its last seconds, not at a share of it as a film does,
 /// and the next part comes after it. A book being listened to is in
 /// Continue Listening, on Home and in its library, until it is finished.
 #[tokio::test]

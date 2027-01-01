@@ -42,8 +42,9 @@ end function
 ' Night"), meta ("2019 · 2h 2m · PG-13 · ★ 7.4 · 4K · HDR") and its parts
 ' as MetaRow draws them ([{ text, boxed, star }]: the content rating and the
 ' quality boxed, the score after a star, as Android TV's), summary,
-' progress (0 to 1), timeLeft ("26 min left" while in progress), video
-' (it plays itself), watched, positionMs, durationMs, backdrop, complete }.
+' progress (0 to 1), timeLeft ("26 min left" while in progress), resumes
+' (it has a place to go on from), video (it plays itself), watched,
+' positionMs, durationMs, backdrop, complete }.
 function homeInfo(item as object, server as string, complete as boolean) as object
     kind = httpString(item.kind)
     title = httpSentence(item.title)
@@ -99,7 +100,7 @@ function homeInfo(item as object, server as string, complete as boolean) as obje
     duration = httpNumber(item.duration_ms, 0)
     ' A rewatch stopped part way resumes too; a track heard to its end starts
     ' again, as the server says (place_ms).
-    inProgress = (contentPlayable(kind) or not watched) and fmtResumable(position, duration)
+    inProgress = (contentPlayable(kind) or not watched) and fmtResumable(position)
     progress = 0.0
     timeLeft = ""
     if inProgress
@@ -116,6 +117,7 @@ function homeInfo(item as object, server as string, complete as boolean) as obje
         summary: httpClean(item.summary, 600, true),
         progress: progress,
         timeLeft: timeLeft,
+        resumes: inProgress,
         video: contentPlayable(kind),
         watched: watched,
         positionMs: position,
@@ -157,7 +159,7 @@ function homeHeroButtons(info as object) as object
     labels = []
     actions = []
     if info.video
-        if info.timeLeft <> ""
+        if info.resumes
             labels = [t("common.actions.resume"), t("browse.home.fromStart")]
             actions = ["resume", "start"]
         else
@@ -217,18 +219,19 @@ function homeMenu(libraries as object, live as boolean, discover as boolean, mus
 end function
 
 ' The rail's icon of a menu entry (homeMenu), as the Android TV app's
-' (RailItems.kt): a library's by its kind.
+' (RailItems.kt): a library's by its category.
 function homeMenuIcon(entry as object) as string
     icons = {
         search: "search", home: "house", discover: "compass", live: "tv-minimal",
         playlists: "list-music", collections: "layers", nowPlaying: "audio-lines", settings: "settings"
     }
     if entry.action = "library"
-        kind = ""
-        if entry.library <> invalid then kind = httpString(entry.library.kind)
-        if kind = "movies" then return "clapperboard"
-        if kind = "shows" then return "tv"
-        if kind = "music" then return "music"
+        category = ""
+        if entry.library <> invalid then category = httpString(entry.library.category)
+        if category = "movies" then return "clapperboard"
+        if category = "shows" then return "tv"
+        if category = "mixed" then return "library-big"
+        if category = "music" then return "music"
         return "film"
     end if
     icon = icons[entry.action]

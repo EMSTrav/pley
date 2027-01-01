@@ -68,6 +68,10 @@ def beside(base: str, info: dict, file=None) -> list:
     ]
 
 
+# Where the item `prepare` makes starts, in milliseconds: a property of it, unset at its start.
+STARTS = "pley.start_ms"
+
+
 def prepare(
     client: api.Client, base: str, item_id: int, start_ms: int, detail=None, restart=None, kind=None, given=None
 ) -> xbmcgui.ListItem:
@@ -99,7 +103,8 @@ def prepare(
     }
     request.update(remote.device())
     if (given or {}).get("audio") is not None:
-        # A cast's audio, of the first file, which plays when none is named.
+        # A cast's audio, which the server names only when it is the same
+        # track in every version: the server still chooses the version.
         request["audio_index"] = given["audio"]
     # The account's subtitles (or a cast's), when they are pictures Kodi
     # can't be given as a file (VobSub, DVB): drawn onto the video if the
@@ -119,6 +124,9 @@ def prepare(
         info = client.post("/api/playback", request)
     url = path_in(base, info["url"])
     duration_ms = info.get("duration_ms") or (detail or {}).get("duration_ms") or 0
+    if 0 < duration_ms <= start_ms:
+        # A longer version's place: this file ends before it, and would at once.
+        start_ms = 0
     if detail:
         li = listing.list_item(base, detail)
         listing.video_details(li, detail, base)
@@ -129,6 +137,8 @@ def prepare(
     else:
         li = xbmcgui.ListItem(offscreen=True)
     li.setPath(url)
+    if start_ms > 0:
+        li.setProperty(STARTS, str(int(start_ms)))
     if info.get("hls"):
         li.setMimeType("application/vnd.apple.mpegurl")
         li.setContentLookup(False)

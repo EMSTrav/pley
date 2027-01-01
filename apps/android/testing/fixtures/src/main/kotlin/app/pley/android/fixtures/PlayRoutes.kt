@@ -36,6 +36,7 @@ import app.pley.android.model.TrackDefaults
 import app.pley.android.model.TrackOption
 import app.pley.android.model.TranscodeInfo
 import app.pley.android.model.TrickplayInfo
+import app.pley.android.model.VersionChoice
 import app.pley.android.model.caps.ClientCaps
 import java.util.UUID
 import kotlinx.serialization.Serializable
@@ -103,6 +104,7 @@ internal class PlayRoutes(private val s: State) {
         route("POST", "/api/items/*/watched", PLAY) { _, c, v -> mark(c, v[0], watched = true) },
         route("POST", "/api/items/*/unwatched", PLAY) { _, c, v -> mark(c, v[0], watched = false) },
         route("PUT", "/api/items/*/streams", PLAY) { call, c, v -> streams(call, c, v[0]) },
+        route("PUT", "/api/items/*/version", PLAY) { call, c, v -> version(call, c, v[0]) },
         route("PUT", "/api/items/*/rating", PLAY) { call, c, v -> rating(call, c, v[0]) },
         route("DELETE", "/api/history/*", PLAY) { _, c, v ->
             val id = v[0].toLongOrNull()
@@ -125,6 +127,7 @@ internal class PlayRoutes(private val s: State) {
         val request = call.body(PlaybackRequest.serializer()) ?: return Reply.badRequest("the body isn't a playback request")
         val item = catalog.item(request.itemId)?.takeIf { it.kind.playable } ?: return Reply.notFound("no such item")
         val file = request.fileId?.let { id -> item.files.firstOrNull { it.id == id } ?: return Reply.notFound("no such file") }
+            ?: caller.profile.versionPicks[item.id]?.let { id -> item.files.firstOrNull { it.id == id } }
             ?: item.files.firstOrNull() ?: return Reply.notFound("the item has no file")
         val audio = file.streams.filter { it.kind == StreamKind.Audio }
         val defaultAudio = audio.firstOrNull { it.default } ?: audio.firstOrNull()
@@ -671,7 +674,7 @@ internal class PlayRoutes(private val s: State) {
 
     private fun playable(id: String): ItemDetail? = id.toLongOrNull()?.let(catalog::item)
 
-    /** POST /api/items/{id}/progress: at 90 % the item is watched, its position cleared and the play recorded. */
+    /** POST /api/items/{id}/progress: at 90 % (a movie at 92.5 %) the item is watched, its position cleared and the play recorded. */
     private fun progress(call: Call, caller: Caller, id: String): MockResponse {
         val item = playable(id)?.takeIf { it.kind.playable } ?: return Reply.notFound("no such item")
         val report = call.body(ProgressReport.serializer()) ?: return Reply.badRequest("the body isn't a progress report")
@@ -688,9 +691,10 @@ internal class PlayRoutes(private val s: State) {
                 ?.let { session.subtitleIndex = it }
             report.quality?.takeIf { id -> qualitiesOf(session.fileId).any { it.id == id } }?.let { session.quality = it }
         }
-        val done = duration > 0 && report.positionMs >= duration * 9 / 10
+        val end = if (item.kind == ItemKind.Movie) duration * 925 / 1000 else duration * 9 / 10
+        val done = duration > 0 && report.positionMs >= end
         val before = caller.profile.state(item.id)
-        // A play counts once: reports after the 90 % mark find it watched with no position.
+        // A play counts once: reports after that mark find it watched with no position.
         val counts = done && (before.positionMs > 0 || !before.watched)
         caller.profile.update(item.id) { state ->
             if (done) {
@@ -745,6 +749,16 @@ internal class PlayRoutes(private val s: State) {
         val audioNamed = call.body(JsonObject.serializer())?.containsKey("audio_index") == true
         val before = caller.profile.streamChoices[owner]
         caller.profile.streamChoices[owner] = if (audioNamed) choice else choice.copy(audioIndex = before?.audioIndex)
+        caller.profile.version++
+        return Reply.noContent()
+    }
+
+    /** PUT /api/items/{id}/version: the version picked; `null` forgets it (no movie here has a default). */
+    private fun version(call: Call, caller: Caller, id: String): MockResponse {
+        val item = playable(id)?.takeIf { it.kind.playable } ?: return Reply.notFound("no such item")
+        val choice = call.body(VersionChoice.serializer()) ?: return Reply.badRequest("the body isn't a version choice")
+        val file = choice.fileId?.let { fileId -> item.files.firstOrNull { it.id == fileId } ?: return Reply.notFound("file not found") }
+        if (file == null) caller.profile.versionPicks.remove(item.id) else caller.profile.versionPicks[item.id] = file.id
         caller.profile.version++
         return Reply.noContent()
     }

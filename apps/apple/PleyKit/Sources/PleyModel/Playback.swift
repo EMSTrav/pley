@@ -298,8 +298,8 @@ public struct ProgressState: WireValue {
 }
 
 /// The body of `POST /api/items/{id}/progress`: every 10 s while playing,
-/// on pause, every 30 s while paused, and `stopped` on closing. At 90 %
-/// the item is watched and its resume point cleared.
+/// on pause, every 30 s while paused, and `stopped` on closing. Near
+/// the end the item is watched and its resume point cleared.
 public struct ProgressReport: Codable, Hashable, Sendable {
     public var positionMs: Int
     /// The player's own duration; `nil`: the item's.
@@ -362,6 +362,21 @@ public struct StreamsChoice: Encodable, Hashable, Sendable {
             try c.encodeIfPresent(audioIndex, forKey: .audioIndex)
         }
         try c.encodeIfPresent(subtitleIndex, forKey: .subtitleIndex)
+    }
+}
+
+/// The body of `PUT /api/items/{id}/version`: the version picked, or
+/// `nil` (`file_id: null`) to follow the default again.
+public struct VersionChoice: Encodable, Hashable, Sendable {
+    public var fileId: Int?
+
+    public init(fileId: Int?) { self.fileId = fileId }
+
+    private enum CodingKeys: String, CodingKey { case fileId }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(fileId, forKey: .fileId)
     }
 }
 

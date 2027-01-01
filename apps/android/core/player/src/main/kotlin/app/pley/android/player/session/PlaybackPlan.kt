@@ -51,18 +51,29 @@ object PlaybackPlan {
         return sound?.withoutAudio(refusedAudio)
     }
 
-    /** The file to play: the one asked for, else the one that plays best here, else the first. */
+    /**
+     * The file to play: the one asked for, else the one that plays best
+     * here (of the preferred version's edition, when the profile has one:
+     * [PlaybackCapsPolicy.bestFile]), else the preferred version, else the
+     * first.
+     */
     fun file(item: ItemDetail, requested: Long?, caps: CapsSnapshot?, policy: PlaybackCapsPolicy): MediaFile? {
         requested?.let { id -> item.files.firstOrNull { it.id == id }?.let { return it } }
         val best = caps?.let { runCatching { policy.bestFile(item, it) }.getOrNull() }
-        return item.files.firstOrNull { it.id == best } ?: item.files.firstOrNull()
+        return item.files.firstOrNull { it.id == best } ?: item.preferredFile ?: item.files.firstOrNull()
     }
 
-    /** Where to start: as asked, else from the start when asked, else the resume point, a rewatch's too. */
-    fun startMs(item: ItemDetail, request: PlayRequest): Long = when {
-        request.startMs != null -> request.startMs.coerceAtLeast(0)
+    /** Where to start in [file]: as asked, else from the start when asked, else the resume point, a rewatch's too. */
+    fun startMs(item: ItemDetail, request: PlayRequest, file: MediaFile? = null): Long = when {
+        request.startMs != null -> within(request.startMs, file)
         request.fromStart -> 0
-        else -> item.userState.positionMs.coerceAtLeast(0)
+        else -> within(item.userState.positionMs, file)
+    }
+
+    /** [atMs], or the start of a [file] that ends before it: a longer version's place, which would end this one at once. */
+    fun within(atMs: Long, file: MediaFile?): Long {
+        val length = file?.durationMs?.takeIf { it > 0 }
+        return if (length != null && atMs >= length) 0 else atMs.coerceAtLeast(0)
     }
 
     fun audioStreams(file: MediaFile?): List<MediaStream> = file?.streams.orEmpty().filter { it.kind == StreamKind.Audio }

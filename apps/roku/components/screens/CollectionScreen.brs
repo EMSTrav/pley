@@ -35,7 +35,7 @@ sub init()
     ' The collections of a Home row of several, else invalid.
     m.ids = invalid
     ' The page as the API task made it (lib/Pages.brs pageCollection), and
-    ' the libraries once the server said ([{ id, name, kind }]).
+    ' the libraries once the server said ([{ id, name, category }]).
     m.collection = invalid
     m.libraries = invalid
     ' What the buttons do, in their order: "play", "shuffle", "collection"
@@ -279,7 +279,7 @@ sub onOnDeck(event as object)
         return
     end if
     tile = contentTile(episode, m.global.session.server, true)
-    uiNavigate({ to: "player", params: { itemId: tile.itemId, startMs: playerStartOf(tile.positionMs, tile.durationMs) } })
+    uiNavigate({ to: "player", params: { itemId: tile.itemId, startMs: playerStartOf(tile.positionMs) } })
 end sub
 
 sub onTile(event as object)

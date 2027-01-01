@@ -226,6 +226,21 @@ class LayoutTest(unittest.TestCase):
         # Drawn on all the same (asked for by an older Kodi): not given.
         self.assertEqual(len(playback.beside(BASE, streamed(burned=4, sup=True), english_pgs)), 3)
 
+    def test_the_file_named_for_none_is_the_version_picked_last(self):
+        # What the server plays without a file_id: the account's pick, made
+        # in another app, else the first, which is a movie's default.
+        detail = {"files": [{"id": 7}, {"id": 8}, {"id": 9}]}
+        self.assertEqual(tracks.file_of(detail)["id"], 7)
+        detail["picked_file_id"] = 9
+        self.assertEqual(tracks.file_of(detail)["id"], 9)
+        self.assertEqual(tracks.file_of(detail, 8)["id"], 8)
+        self.assertIsNone(tracks.file_of(detail, 99))
+        # A pick that isn't among the files any more: the first.
+        detail["picked_file_id"] = 42
+        self.assertEqual(tracks.file_of(detail)["id"], 7)
+        self.assertIsNone(tracks.file_of({"files": [], "picked_file_id": 9}))
+        self.assertIsNone(tracks.file_of(None))
+
 
 class FollowerTest(unittest.TestCase):
     def test_the_choice_is_shown_once_kodi_lists_the_streams(self):
@@ -554,6 +569,13 @@ class PrepareTest(unittest.TestCase):
         self.assertEqual(len(server.posts), 1)
         playing = json.loads(kodi.get_property(kodi.PLAYING))
         self.assertEqual((playing["tracks"]["subtitle_index"], playing["tracks"]["known"]), (4, True))
+
+    def test_a_longer_versions_place_is_the_start_of_a_file_that_ends_before_it(self):
+        answer = dict(direct(), duration_ms=60_000)
+        for place, start in ((59_999, 59.999), (60_000, 0.0), (90_000, 0.0)):
+            li = playback.prepare(Server(self.item(None), [answer]), BASE, 9, place, self.item(None))
+            self.assertEqual(li.video.values["setResumePoint"], (start, 60.0))
+            self.assertEqual(li.getProperty(playback.STARTS), str(place) if start else "")
 
     def test_pgs_is_given_to_kodi_rather_than_drawn_on(self):
         # The details known: PGS isn't named, the stream keeps its picture,

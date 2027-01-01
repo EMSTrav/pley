@@ -215,6 +215,7 @@ public final class FixtureServer: Sendable {
         var progress: [ProgressRecord] = []
         var playbackBodies: [Data] = []
         var streamsBodies: [Data] = []
+        var versionBodies: [Data] = []
         var playbackMethod = "direct"
         var playbackFails: Int?
         var refuseBeside = false
@@ -572,6 +573,9 @@ public final class FixtureServer: Sendable {
     /// The bodies of `PUT /api/items/{id}/streams`, in order.
     public var streamsChoices: [Data] { state.withLock { $0.streamsBodies } }
 
+    /// The bodies of `PUT /api/items/{id}/version`, in order.
+    public var versionChoices: [Data] { state.withLock { $0.versionBodies } }
+
     /// The sessions started, in no order, and whether each is still open.
     public var openSessions: Set<String> {
         state.withLock { s in Set(s.sessions.filter { !$0.value.deleted && !$0.value.expired }.keys) }
@@ -859,9 +863,10 @@ public final class FixtureServer: Sendable {
                     if session.expired || session.deleted { return expiredAnswer() }
                     reported(&s, sid, body)
                 }
-                // As the server keeps the place: at 90 % or more, watched from the start.
+                // As the server keeps the place: at 90 % or more (a movie, 92.5 %), watched from the start.
                 if let position = body["position_ms"] as? Int, var playable = s.playables[id] {
-                    if playable.durationMs > 0, Double(position) >= Double(playable.durationMs) * 0.9 {
+                    let share = playable.book == nil && playable.episode == nil ? 0.925 : 0.9
+                    if playable.durationMs > 0, Double(position) >= Double(playable.durationMs) * share {
                         playable.watched = true
                         playable.positionMs = 0
                     } else {
@@ -881,6 +886,11 @@ public final class FixtureServer: Sendable {
                 }
                 // Left out or null: subtitles off.
                 if let id = Int(parts[2]) { s.playables[id]?.selectedSubtitle = body["subtitle_index"] as? Int }
+                return Answer(status: 204, headers: [:], body: Data())
+            }
+        case ("PUT", 4, "items") where parts[3] == "version":
+            return withToken(&s, request, scope: "play") { s, _ in
+                s.versionBodies.append(request.body)
                 return Answer(status: 204, headers: [:], body: Data())
             }
         case ("GET", 5, "files") where parts[3] == "chapters" && parts[4].hasSuffix(".jpg"):

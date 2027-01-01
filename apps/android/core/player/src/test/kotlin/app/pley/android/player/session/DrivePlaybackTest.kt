@@ -113,6 +113,23 @@ class DrivePlaybackTest {
     )
 
     @Test
+    fun aFilmWithoutAnIndexPlaysOnWhenItIsSoughtInAndSaysWhy() {
+        engine.indexed = false
+        val c = play()
+        read()
+        engine.durationMs = 7_200_000
+        engine.ready()
+        advance(10_000)
+        c.seekTo(3_600_000)
+        advance(5_000)
+        // No server makes a stream of it, and the engine would go to the start.
+        assertEquals(emptyList<Long>(), engine.seeks)
+        assertEquals(1, engine.prepared.size)
+        assertEquals(15_000L, c.state.value.positionMs)
+        assertEquals(texts.notSeekable, c.state.value.notice)
+    }
+
+    @Test
     fun aFilmOnADrivePlaysAsItIsWithTheSubtitleFilesBesideIt() {
         File("$root/Mad Max.en.srt").writeText("1\n00:00:01,000 --> 00:00:02,000\nWitness me\n")
         File("$root/Mad Max.notes.txt").writeText("not subtitles")
@@ -265,6 +282,17 @@ class DrivePlaybackTest {
         assertFalse(error.offline)
         assertEquals(Recovery.MAX_NETWORK + 1, engine.prepared.size)
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun aFileCutShortSaysItNeedsAServerNotThatTheDriveWasPulledOut() {
+        val c = play()
+        engine.fail(EngineError.Http(416, "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE"))
+        scheduler.runCurrent()
+        val error = c.state.value.phase as PlayerPhase.Error
+        assertEquals(texts.driveUnplayable, error.message)
+        assertFalse(error.canRetry)
+        assertEquals("read once", 1, engine.prepared.size)
     }
 
     @Test

@@ -18,21 +18,37 @@ import PleyModel
 /// - `subtitle_index` only to burn picture subtitles into HLS, and never
 ///   when this player side-loads them.
 public enum PlaybackPlan {
-    /// The file to play: the one asked for, else the one that plays best here, else the first.
+    /// The file to play: the one asked for; else the version picked or
+    /// the default (`ItemDetail.preferredFile`) when it plays here as it is
+    /// and fits the screen, else the copy of its edition that plays best
+    /// here; else, with neither, the file that plays best here; else the first.
+    ///
+    /// The preference picks the cut, the device picks the copy: a 4K
+    /// default on a 1080p screen plays the 1080p copy of the same edition,
+    /// never another edition (a file without one is an edition of its own).
     public static func file(_ item: ItemDetail, requested: Int?, caps: ClientCaps?) -> MediaFile? {
         if let requested, let file = item.files.first(where: { $0.id == requested }) { return file }
-        if let caps, let best = CapsPolicy.bestFile(item, caps), let file = item.files.first(where: { $0.id == best }) {
+        let preferred = item.preferredFile
+        guard let caps else { return preferred ?? item.files.first }
+        if let preferred {
+            if CapsPolicy.playsAsItIs(preferred, caps) { return preferred }
+            let cut = item.files.filter { $0.edition == preferred.edition }
+            return CapsPolicy.bestFile(cut, caps).flatMap { best in cut.first { $0.id == best } } ?? preferred
+        }
+        if let best = CapsPolicy.bestFile(item, caps), let file = item.files.first(where: { $0.id == best }) {
             return file
         }
         return item.files.first
     }
 
-    /// Where to start: as asked, else 0 when asked from the start, else the
-    /// resume point, a rewatch's too (reaching 90 % clears it).
-    public static func startMs(_ item: ItemDetail, _ request: PlayRequest) -> Int {
-        if let start = request.startMs { return max(start, 0) }
-        if request.fromStart { return 0 }
-        return max(item.userState.positionMs, 0)
+    /// Where to start in `file`: as asked, else 0 when asked from the start,
+    /// else the resume point, a rewatch's too (finishing it clears it). A
+    /// longer version's place is the start of a file that ends before it:
+    /// it would end at once.
+    public static func startMs(_ item: ItemDetail, _ request: PlayRequest, file: MediaFile? = nil) -> Int {
+        let start = max(request.startMs ?? (request.fromStart ? 0 : item.userState.positionMs), 0)
+        if let length = file?.durationMs, length > 0, start >= length { return 0 }
+        return start
     }
 
     /// The audio to start with: the track asked for, else `nil`, which

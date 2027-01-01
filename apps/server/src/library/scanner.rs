@@ -8,9 +8,9 @@
 //! what people did with the old one), gives the audiobooks it touched what
 //! their first parts say, refreshes sidecar artwork, subtitles and NFO files
 //! (whose ids decide a title's match, and whose fields win over the online
-//! source's), recomputes counts and finally lets the metadata agent enrich
-//! new items. Titles that went leave what people watched of them for those
-//! that come back ([`super::gone`]).
+//! source's) and what `.plexmatch` files say of shows, recomputes counts and
+//! finally lets the metadata agent enrich new items. Titles that went leave
+//! what people watched of them for those that come back ([`super::gone`]).
 //!
 //! The database has a single writer, which progress reports, logins and
 //! edits wait for: whatever takes time (matching sidecar files, deciding
@@ -29,7 +29,10 @@ use sqlx::{Connection, SqliteConnection};
 use tokio::sync::mpsc;
 
 use super::nfo::{self, Nfo, NfoFields, NfoIds, NfoKind};
-use super::parse::{AudiobookName, EpisodeName, parse_audiobook, parse_episode, parse_movie, parse_track, show_dir};
+use super::parse::{
+    AudiobookName, EpisodeName, parse_audiobook, parse_hinted_episode, parse_movie, parse_track, show_dir,
+};
+use super::plexmatch::{self, PlexMatches, ShowHint};
 use super::scope::{MOST_PATHS, Scope};
 use super::sidecar::{ExternalSub, Sidecars};
 use super::walk::{Extra, ExtraKind, FoundFile, Walked, walk, walk_part};
@@ -193,6 +196,8 @@ pub struct Scanner {
     /// The `tvshow.nfo` files the last scan of each library read
     /// ([`super::shows::NfoCache`]).
     show_nfos: Mutex<HashMap<i64, super::shows::NfoCache>>,
+    /// The `.plexmatch` files the last scans of each library read.
+    plexmatches: Arc<Mutex<HashMap<i64, plexmatch::Cache>>>,
 }
 
 /// Has a library being added count as being scanned until dropped (see
@@ -382,6 +387,7 @@ impl Scanner {
             unreached: Mutex::default(),
             merges_held: Mutex::default(),
             show_nfos: Mutex::default(),
+            plexmatches: Arc::default(),
         });
         tokio::spawn(scanner.clone().worker(rx));
         scanner
@@ -676,9 +682,12 @@ impl Scanner {
             status.first = true;
         }
         // Where paths changed: the part of the library they're in, unless
-        // it was never scanned or every file is probed again.
+        // it was never scanned, every file is probed again, or titles of it
+        // have lost their files, wherever those are.
         let scope = match &req.changed {
-            Some(paths) if req.files && !force && lib.scanned_at.is_some() => {
+            Some(paths)
+                if req.files && !force && lib.scanned_at.is_some() && !lost_files(&self.db, library_id).await? =>
+            {
                 let (roots, kind, mut paths, meanwhile) = (lib.paths(), lib.kind(), paths.clone(), req.meanwhile);
                 crate::util::blocking(move || {
                     // For what went, the library folder's own files are
@@ -720,20 +729,23 @@ impl Scanner {
         let whole = phases.changed.is_none();
 
         let mut phase = Instant::now();
-        if req.metadata && self.metadata.enabled_for(lib.kind()) {
+        let kinds = if lib.is_mixed() { vec![LibraryKind::Movies, LibraryKind::Shows] } else { vec![lib.kind()] };
+        for kind in kinds.into_iter().filter(|&k| req.metadata && self.metadata.enabled_for(k)) {
             self.set_status(&lib, ScanPhase::Metadata, 0, 0);
             let progress = |done: u64, total: u64| self.set_status(&lib, ScanPhase::Metadata, done, total);
             // Titles found nothing for are looked up again as the whole
             // library is scanned, not as each change in it is: some sources
             // answer a request a second.
-            if let Err(err) = self.metadata.refresh_library(&lib, refetch, whole, &progress).await {
+            let mut section = lib.clone();
+            section.kind = kind.as_str().to_owned();
+            if let Err(err) = self.metadata.refresh_library(&section, refetch, whole, &progress).await {
                 tracing::warn!("metadata refresh for library {} failed: {err:#}", lib.id);
             }
             self.events.send(ServerEvent::LibraryChanged { library_id });
         }
         // Copies of a movie matched to the same title (by TMDB, or by their
         // NFO files without it) become one movie.
-        if lib.kind() == LibraryKind::Movies && !self.merges_held.lock().contains(&library_id) {
+        if (lib.kind() == LibraryKind::Movies || lib.is_mixed()) && !self.merges_held.lock().contains(&library_id) {
             match super::merge::same_movies(&self.db, library_id).await {
                 Ok(merged) if !merged.is_empty() => self.events.send(ServerEvent::LibraryChanged { library_id }),
                 Ok(_) => {}
@@ -793,25 +805,46 @@ impl Scanner {
     ) -> anyhow::Result<Option<(Totals, Phases, u64, u64)>> {
         let library_id = lib.id;
         let kind = lib.kind();
+        let folders: HashMap<_, _> = lib.mixed_folders().unwrap_or_default().into_iter().collect();
+        let has_shows = kind == LibraryKind::Shows || !folders.is_empty();
+        let mixed = !folders.is_empty();
+        let read_nfo = self.metadata.read_nfo();
+        let strm_files = self.settings.get().strm_files;
         let roots = lib.paths();
         self.set_status(lib, ScanPhase::Walking, 0, 0);
 
         let mut phase = Instant::now();
         // In a TV library, with the show each episode and bonus material is
         // in (see `super::shows`).
-        let mut existing: Vec<KnownFile> = sqlx::query_as(if kind == LibraryKind::Shows {
+        let mut existing: Vec<KnownFile> = sqlx::query_as(if has_shows {
             "SELECT f.id, f.item_id, f.path, COALESCE(f.link_size, f.size) AS size, f.mtime, f.probed, f.external_subs,
-                    f.duration_ms, CASE i.kind WHEN 'episode' THEN i.grandparent_id WHEN 'extra' THEN i.parent_id END
+                    f.duration_ms, f.hinted, CASE i.kind WHEN 'episode' THEN i.grandparent_id WHEN 'extra' THEN (SELECT id FROM items WHERE id = i.parent_id AND kind = 'show') END
                     AS show_id
                  FROM media_files f JOIN items i ON i.id = f.item_id WHERE f.library_id = ?"
         } else {
-            "SELECT id, item_id, path, COALESCE(link_size, size) AS size, mtime, probed, external_subs, duration_ms,
+            "SELECT id, item_id, path, COALESCE(link_size, size) AS size, mtime, probed, external_subs, duration_ms, hinted,
                     NULL AS show_id
                  FROM media_files WHERE library_id = ?"
         })
         .bind(library_id)
         .fetch_all(&self.db.read)
         .await?;
+        // What `.plexmatch` files said, until this server has read them.
+        let mut had = plexmatch::Had::default();
+        if has_shows && !self.plexmatches.lock().contains_key(&library_id) {
+            let shows: Vec<(String, String)> = sqlx::query_as(
+                "SELECT i.path, n.plexmatch FROM items i JOIN item_nfo n ON n.item_id = i.id
+                 WHERE i.library_id = ? AND i.kind = 'show' AND i.path IS NOT NULL AND n.plexmatch IS NOT NULL",
+            )
+            .bind(library_id)
+            .fetch_all(&self.db.read)
+            .await?;
+            had.shows = shows
+                .into_iter()
+                .filter_map(|(path, hint)| Some((PathBuf::from(path), serde_json::from_str(&hint).ok()?)))
+                .collect();
+            had.files = existing.iter().filter_map(|f| Some((PathBuf::from(&f.path), f.hinted.clone()?))).collect();
+        }
         // The folders media was found in before, and the drives in them (see
         // `super::drives`).
         let super::drives::Recorded { folders: known_ids, drives } = super::drives::recorded(&self.db, lib).await?;
@@ -822,6 +855,7 @@ impl Scanner {
         phase = Instant::now();
         let walk = {
             let roots = roots.clone();
+            let plexmatches = self.plexmatches.clone();
             // Not those on a drive mounted in a library folder: its folder may
             // go for as long as it is away.
             let known: Vec<String> = match scope {
@@ -847,6 +881,32 @@ impl Scanner {
                     tracing::info!("library {library_id}: changes went unnoticed");
                     return Ok(None);
                 }
+                let mut hints = if has_shows {
+                    let mut plexmatches = plexmatches.lock();
+                    // A scan of part of the library isn't the first to know
+                    // them all: `had` is there for one of all of it.
+                    let mut part = plexmatch::Cache::new();
+                    let cache = match scope {
+                        None => plexmatches.entry(library_id).or_default(),
+                        Some(_) => plexmatches.get_mut(&library_id).unwrap_or(&mut part),
+                    };
+                    // One in a folder that couldn't be read may be there.
+                    let would_list = |path: &Path| match &scope {
+                        Some(scope) => scope.holds(path) && !walked.maybe_unavailable(path),
+                        None => true,
+                    };
+                    PlexMatches::read(&walked.plexmatch_files, cache, would_list, &had)
+                } else {
+                    PlexMatches::default()
+                };
+                if mixed {
+                    let mut shows = hints.show_folders();
+                    if read_nfo {
+                        shows.extend(super::mixed::show_folders(walked.nfo_files.keys()));
+                    }
+                    super::mixed::classify(&mut walked, &folders, &shows, strm_files);
+                }
+                hints.assign(&mut walked.media);
                 let sidecars = Sidecars::new(std::mem::take(&mut walked.sidecars));
                 let folder_ids: HashMap<PathBuf, super::walk::FolderId> = roots
                     .iter()
@@ -856,11 +916,11 @@ impl Scanner {
                         (super::walk::folder_id(root) == Some(id)).then(|| (root.clone(), id))
                     })
                     .collect();
-                Ok(Some((walked, Arc::new(sidecars), scope.map(Arc::new), folder_ids)))
+                Ok(Some((walked, Arc::new(sidecars), Arc::new(hints), scope.map(Arc::new), folder_ids)))
             })
             .await?
         };
-        let Some((mut walked, sidecars, scope, folder_ids)) = walk else { return Ok(None) };
+        let Some((mut walked, sidecars, hints, scope, folder_ids)) = walk else { return Ok(None) };
         let mut phases = Phases {
             changed: scope.as_ref().map(|scope| scope.len()),
             folders: walked.folders,
@@ -891,12 +951,32 @@ impl Scanner {
 
         let mut to_process = Vec::new();
         let mut unchanged = Vec::new();
+        let mut reclassified = HashMap::new();
+        let mut unread = HashSet::new();
         let mut seen = HashSet::new();
         // `.strm` files turned off: left out, so those listed before go.
-        let strm_files = self.settings.get().strm_files;
         for file in walked.media.iter().filter(|f| strm_files || !super::walk::is_strm(&f.path)) {
             let key = path_str(&file.path);
             match existing_by_path.get(key.as_str()) {
+                Some(known)
+                    if mixed
+                        && known.show_id.is_some() != (file.kind == LibraryKind::Shows)
+                        && known.size == file.size
+                        && known.mtime == file.mtime =>
+                {
+                    // A new folder type keeps stream data even if probing is unavailable.
+                    reclassified.insert(key.clone(), known.duration_ms);
+                    to_process.push(file.clone());
+                }
+                // A `.plexmatch` file makes it another episode now, or no
+                // longer does. One to probe goes there even if it can't be.
+                Some(known) if known.hinted != file.hinted && known.size == file.size && known.mtime == file.mtime => {
+                    if force || !known.probed {
+                        unread.insert(key.clone());
+                    }
+                    reclassified.insert(key.clone(), known.duration_ms);
+                    to_process.push(file.clone());
+                }
                 Some(known) if !force && known.size == file.size && known.mtime == file.mtime && known.probed => {
                     unchanged.push((known.id, file.path.clone(), known.external_subs.clone()));
                 }
@@ -1044,13 +1124,18 @@ impl Scanner {
         // files of those that go to another show (see `super::shows`).
         let mut placement = super::shows::Placement::default();
         let mut moves = HashMap::new();
-        if kind == LibraryKind::Shows {
+        if has_shows {
             let tvshow_nfo = |path: &Path| path.file_stem().is_some_and(|stem| stem.eq_ignore_ascii_case("tvshow"));
             let scan = super::shows::Scan {
                 library_id,
-                media: walked.media.iter().filter(|f| strm_files || !super::walk::is_strm(&f.path)).collect(),
+                media: walked
+                    .media
+                    .iter()
+                    .filter(|f| f.kind == LibraryKind::Shows && (strm_files || !super::walk::is_strm(&f.path)))
+                    .collect(),
                 known: existing.iter().filter_map(|f| Some((f.path.as_str(), (f.show_id?, f.duration_ms)))).collect(),
                 sidecars: sidecars.clone(),
+                hints: hints.clone(),
                 read_nfo: self.metadata.read_nfo(),
                 listed: walked
                     .nfo_files
@@ -1091,7 +1176,8 @@ impl Scanner {
             }
         }
         // Those that aren't read again anyway are written again as they are.
-        let mut as_they_are = HashSet::new();
+        let mut as_they_are: HashSet<_> = reclassified.keys().filter(|path| !unread.contains(*path)).cloned().collect();
+        moves.extend(reclassified);
         if !moves.is_empty() {
             let reading: HashSet<String> = to_process.iter().map(|f| path_str(&f.path)).collect();
             for file in &walked.media {
@@ -1136,7 +1222,8 @@ impl Scanner {
             super::shows::prepare(&mut tx, &placement).await?;
             tx.commit().await?;
         }
-        let mut writer = Writer::new(lib, &sidecars, force, moved, placement.keys);
+        let last = super::merge::last_item(&mut *self.db.read.acquire().await?).await?;
+        let mut writer = Writer::new(lib, &sidecars, force, moved, placement.keys, last);
         let (as_they_are, moves) = (&as_they_are, &moves);
         let mut batch: Vec<(FoundFile, ProbeOutcome)> = Vec::with_capacity(WRITE_BATCH);
         let mut processed = 0u64;
@@ -1245,6 +1332,11 @@ impl Scanner {
             }
             tx.commit().await?;
         }
+        if lib.is_mixed() {
+            let mut tx = self.db.write.begin().await?;
+            labels_follow(&mut tx, library_id).await?;
+            tx.commit().await?;
+        }
         let mut containers = Vec::new();
         loop {
             let mut tx = self.db.write.begin().await?;
@@ -1255,8 +1347,8 @@ impl Scanner {
         let mut tx = self.db.write.begin().await?;
         // Seasons that folders left get a folder of theirs again, also after
         // a scan that stopped before.
-        if kind == LibraryKind::Shows {
-            super::shows::season_folders(&mut tx, library_id, &roots).await?;
+        if has_shows {
+            super::shows::season_folders(&mut tx, library_id, &roots, &hints).await?;
         }
         // A movie whose files went to another, but for one that is gone,
         // goes into it now (unless a file of it renamed took what was done
@@ -1353,7 +1445,7 @@ impl Scanner {
         }
         // NFO files too, before what they set is applied below.
         if !kind.is_audio() {
-            self.read_nfos(lib, &sidecars, &mut walked, covers, touched.as_deref()).await?;
+            self.read_nfos(lib, &sidecars, &hints, &mut walked, covers, touched.as_deref()).await?;
         }
         phases.sidecars = phase.elapsed();
 
@@ -1387,14 +1479,16 @@ impl Scanner {
 
     /// Reads the NFO files of the library's movies, shows, seasons and
     /// episodes that appeared or changed, and lets go of those that went
-    /// (all of them when NFO files aren't read). Like artwork, what changed
-    /// is worked out off the async workers and without the writer, and only
+    /// (all of them when NFO files aren't read), and takes what `.plexmatch`
+    /// files (`hints`) say of the shows. Like artwork, what changed is
+    /// worked out off the async workers and without the writer, and only
     /// that is written. Of the `touched` items only (a JSON array), when
     /// given.
     async fn read_nfos(
         &self,
         lib: &LibraryRow,
         sidecars: &Arc<Sidecars>,
+        hints: &Arc<PlexMatches>,
         walked: &mut Walked,
         covers: Covers,
         touched: Option<&str>,
@@ -1408,6 +1502,17 @@ impl Scanner {
         let context = NfoContext {
             read: self.metadata.read_nfo(),
             roots: lib.paths(),
+            auto: lib
+                .mixed_folders()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(root, kind)| (kind == super::FolderKind::Auto).then_some(root))
+                .collect(),
+            shows: super::mixed::show_folders(walked.nfo_files.keys())
+                .into_iter()
+                .chain(hints.show_folders())
+                .collect(),
+            hints: hints.clone(),
             unavailable: walked.unavailable(),
             listed: std::mem::take(&mut walked.nfo_files),
             region: crate::ratings::region(&self.db).await?,
@@ -1461,15 +1566,49 @@ impl Scanner {
                 outcome => outcome,
             };
             // A file renamed or moved is a file changed.
-            let is_new = known.is_none() && !writer.moved.contains_key(path.as_str());
-            match writer.write(&mut tx, &file, outcome).await {
+            let moved = writer.moved.get(path.as_str()).copied();
+            let is_new = known.is_none() && moved.is_none();
+            // Where the file was: what kept people from it goes with it.
+            let was = match (known, moved) {
+                (Some(known), _) => super::merge::place(&mut tx, known.item_id).await?,
+                (None, Some(id)) => {
+                    let item: Option<i64> = sqlx::query_scalar("SELECT item_id FROM media_files WHERE id = ?")
+                        .bind(id)
+                        .fetch_optional(&mut *tx)
+                        .await?;
+                    match item {
+                        Some(item) => super::merge::place(&mut tx, item).await?,
+                        None => None,
+                    }
+                }
+                (None, None) => None,
+            };
+            let written = writer.write(&mut tx, &file, outcome).await;
+            if written.is_ok() && (file.hinted.is_some() || !is_new) {
+                sqlx::query(
+                    "UPDATE media_files SET hinted = ?1 WHERE library_id = ?2 AND path = ?3 AND hinted IS NOT ?1",
+                )
+                .bind(&file.hinted)
+                .bind(writer.library_id)
+                .bind(&path)
+                .execute(&mut *tx)
+                .await?;
+            }
+            match written {
                 Ok(_) if is_new => totals.added += 1,
                 Ok(item) => {
                     totals.updated += 1;
+                    let made = match item {
+                        Some(item) => super::merge::place(&mut tx, item).await?,
+                        None => None,
+                    };
+                    if let (Some(made), Some(was)) = (made, was) {
+                        super::merge::keep_limits(&mut tx, made, was, writer.last).await?;
+                    }
                     let Some((known, item)) = known.zip(item).filter(|(known, item)| known.item_id != *item) else {
                         continue;
                     };
-                    match writer.kind {
+                    match file.kind {
                         // A movie whose every file now makes another (copies
                         // their names once made a movie of their own, now
                         // read as that one's editions) goes into it, with
@@ -1478,7 +1617,7 @@ impl Scanner {
                         // files, to be removed by the next. One with a file
                         // left is seen again once the files that went are
                         // removed.
-                        LibraryKind::Movies => {
+                        LibraryKind::Movies if known.show_id.is_none() => {
                             if !super::merge::absorb(&mut tx, known.item_id, item).await? {
                                 writer.versions.push((known.item_id, item));
                             }
@@ -1487,7 +1626,7 @@ impl Scanner {
                         // show folder went to another show, gives it what was
                         // done with it once it has no file left, as a file
                         // renamed does (`relink`).
-                        LibraryKind::Shows => {
+                        LibraryKind::Shows | LibraryKind::Movies => {
                             sqlx::query("UPDATE media_files SET moved_from = COALESCE(moved_from, ?) WHERE id = ?")
                                 .bind(known.item_id)
                                 .bind(known.id)
@@ -1517,6 +1656,8 @@ struct KnownFile {
     probed: bool,
     external_subs: String,
     duration_ms: Option<i64>,
+    /// The season and episode `.plexmatch` files gave it ([`FoundFile`]).
+    hinted: Option<String>,
     /// In a TV library, the show its episode or bonus material is in.
     show_id: Option<i64>,
 }
@@ -1540,7 +1681,6 @@ enum ProbeOutcome {
 /// Writes items for scanned files, caching container ids for the scan.
 struct Writer<'a> {
     library_id: i64,
-    kind: LibraryKind,
     sidecars: &'a Sidecars,
     containers: HashMap<String, i64>,
     /// A scan of every file again, changed or not.
@@ -1558,6 +1698,8 @@ struct Writer<'a> {
     /// Show folder → the key of the show its episodes go into
     /// ([`super::shows`]).
     shows: HashMap<PathBuf, String>,
+    /// The last item there was before the scan wrote any.
+    last: i64,
 }
 
 struct NewItem {
@@ -1612,10 +1754,10 @@ impl<'a> Writer<'a> {
         force: bool,
         moved: HashMap<String, i64>,
         shows: HashMap<PathBuf, String>,
+        last: i64,
     ) -> Self {
         Self {
             library_id: lib.id,
-            kind: lib.kind(),
             sidecars,
             containers: HashMap::new(),
             force,
@@ -1624,6 +1766,7 @@ impl<'a> Writer<'a> {
             versions: Vec::new(),
             written: HashSet::new(),
             shows,
+            last,
         }
     }
 
@@ -1643,7 +1786,7 @@ impl<'a> Writer<'a> {
             ProbeOutcome::Moved(duration) => (None, true, None, Some(duration)),
         };
         let duration = as_it_is.unwrap_or_else(|| info.as_ref().and_then(|i| i.duration_ms));
-        let item_id = match (&file.extra, self.kind) {
+        let item_id = match (&file.extra, file.kind) {
             (Some(extra), _) => match self.write_extra(conn, file, extra, duration).await? {
                 Some(id) => id,
                 // Its movie or show is not in the library (yet): next scan.
@@ -1666,7 +1809,7 @@ impl<'a> Writer<'a> {
                 .await?;
             return Ok(Some(item_id));
         }
-        let subs = if self.kind.is_audio() { Vec::new() } else { self.sidecars.subtitles(&file.path) };
+        let subs = if file.kind.is_audio() { Vec::new() } else { self.sidecars.subtitles(&file.path) };
         // A file renamed or moved keeps its row, and with it its id, the
         // subtitles people added to it and its markers. The item it was a
         // file of is noted until its new one has what people did with it
@@ -1744,8 +1887,8 @@ impl<'a> Writer<'a> {
         file: &FoundFile,
         extra: &Extra,
     ) -> sqlx::Result<Option<i64>> {
-        if self.kind == LibraryKind::Shows
-            && let Some(key) = show_dir(&file.path, &file.root)
+        if file.kind == LibraryKind::Shows
+            && let Some(key) = show_dir(&file.path, file.naming_root())
                 .filter(|folder| extra.owner_dir.starts_with(folder))
                 .and_then(|folder| self.shows.get(&folder))
         {
@@ -1764,14 +1907,17 @@ impl<'a> Writer<'a> {
             }
         }
         let dir = path_str(&extra.owner_dir);
-        match self.kind {
+        match file.kind {
             LibraryKind::Movies => {
+                // The paths that begin with the folder's, a range of their
+                // index: LIKE would go through every file of the library.
                 let candidates: Vec<(i64, String)> = sqlx::query_as(
                     "SELECT f.item_id, f.path FROM media_files f JOIN items i ON i.id = f.item_id
-                     WHERE f.library_id = ? AND i.kind = 'movie' AND f.path LIKE ? ESCAPE '^'",
+                     WHERE f.library_id = ? AND i.kind = 'movie' AND f.path >= ? AND f.path < ?",
                 )
                 .bind(self.library_id)
-                .bind(format!("{}%", crate::store::like_escape(&dir)))
+                .bind(&dir)
+                .bind(format!("{dir}{}", char::MAX))
                 .fetch_all(&mut *conn)
                 .await?;
                 let direct: Vec<(i64, String)> = candidates
@@ -1819,7 +1965,7 @@ impl<'a> Writer<'a> {
         file: &FoundFile,
         duration: Option<i64>,
     ) -> anyhow::Result<i64> {
-        let name = parse_episode(&file.path, &file.root);
+        let name = parse_hinted_episode(&file.path, file.naming_root(), file.hint.as_deref());
         // The show its folder goes into (see `super::shows`), else the one
         // its name makes.
         let show_key = match name.show_dir.as_ref().and_then(|dir| self.shows.get(dir)) {
@@ -2214,14 +2360,16 @@ async fn upsert_file(
     let container = info
         .and_then(|i| i.container.clone())
         .or_else(|| file.path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()));
+    let (path, duration_ms) = (path_str(&file.path), info.and_then(|i| i.duration_ms));
+    crate::markers::forget_other_cut(conn, library_id, &path, (file.size, file.mtime), duration_ms).await?;
     let now = now();
     sqlx::query(
         "INSERT INTO media_files (id, item_id, library_id, path, size, mtime, container, duration_ms, bitrate, width,
                                   height, video_codec, dynamic_range, audio_codec, media_info, external_subs, probed,
                                   added_at, updated_at)
          VALUES ((SELECT last + 1 FROM file_ids), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(path) DO UPDATE SET
-            item_id = excluded.item_id, library_id = excluded.library_id, size = excluded.size, mtime = excluded.mtime,
+         ON CONFLICT(path, library_id) DO UPDATE SET
+            item_id = excluded.item_id, size = excluded.size, mtime = excluded.mtime,
             container = excluded.container, duration_ms = excluded.duration_ms, bitrate = excluded.bitrate,
             width = excluded.width, height = excluded.height, video_codec = excluded.video_codec,
             dynamic_range = excluded.dynamic_range,
@@ -2233,11 +2381,11 @@ async fn upsert_file(
     )
     .bind(item_id)
     .bind(library_id)
-    .bind(path_str(&file.path))
+    .bind(path)
     .bind(file.size)
     .bind(file.mtime)
     .bind(container)
-    .bind(info.and_then(|i| i.duration_ms))
+    .bind(duration_ms)
     .bind(info.and_then(|i| i.bitrate))
     .bind(video.and_then(|v| v.width))
     .bind(video.and_then(|v| v.height))
@@ -2274,8 +2422,8 @@ async fn upsert_link(
         "INSERT INTO media_files (id, item_id, library_id, path, size, link_size, link_key, mtime, container,
                                   external_subs, probed, added_at, updated_at)
          VALUES ((SELECT last + 1 FROM file_ids), ?1, ?2, ?3, 0, ?4, ?5, ?6, 'strm', ?7, 1, ?8, ?8)
-         ON CONFLICT(path) DO UPDATE SET
-            item_id = excluded.item_id, library_id = excluded.library_id, link_size = excluded.link_size,
+         ON CONFLICT(path, library_id) DO UPDATE SET
+            item_id = excluded.item_id, link_size = excluded.link_size,
             link_key = excluded.link_key, mtime = excluded.mtime, external_subs = excluded.external_subs,
             probed = 1, updated_at = excluded.updated_at,
             size = CASE WHEN media_files.link_key IS excluded.link_key AND NOT ?9 THEN media_files.size ELSE 0 END,
@@ -2445,6 +2593,56 @@ async fn probe_found(db: &Db, id: i64) -> Option<Box<MediaInfo>> {
     serde_json::from_str(&info?).ok()
 }
 
+/// Keeps the labels of a mixed library's files on the titles they make now.
+/// Another type for a folder can turn one title into several, or a show into
+/// movies, and profiles are kept from titles by labels: each file's new title
+/// has those its old one had, its season's and show's among them.
+///
+/// A show or season takes a label when all its episodes have it, so that a
+/// profile that never sees the label doesn't see the show's name, and one
+/// that always sees it is shown no other episode. Runs before [`relink`],
+/// while the old titles are there.
+async fn labels_follow(conn: &mut SqliteConnection, library_id: i64) -> sqlx::Result<()> {
+    const CAME: &str = "came(item_id, label) AS (
+             SELECT f.item_id, l.label FROM media_files f JOIN items w ON w.id = f.moved_from
+             JOIN item_labels l ON l.item_id IN (w.id, w.parent_id, w.grandparent_id)
+             WHERE f.library_id = ? AND f.moved_from IS NOT NULL AND f.moved_from != f.item_id)";
+    // The show, then the season for what the show doesn't take.
+    for above in ["grandparent_id", "parent_id"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "WITH {CAME}, labeled(id, label) AS (
+                 SELECT item_id, label FROM came
+                 UNION SELECT e.id, l.label FROM items e JOIN item_labels l ON l.item_id IN (e.id, e.parent_id)
+                 WHERE e.{above} IN (SELECT n.{above} FROM came JOIN items n ON n.id = came.item_id))
+             INSERT OR IGNORE INTO item_labels (item_id, label)
+             SELECT e.{above}, l.label FROM labeled l JOIN items e ON e.id = l.id
+             WHERE e.kind = 'episode' AND EXISTS (SELECT 1 FROM media_files f WHERE f.item_id = e.id)
+               AND l.label COLLATE NOCASE IN (SELECT label FROM came)
+               AND NOT EXISTS (SELECT 1 FROM item_labels has
+                               WHERE has.item_id = e.grandparent_id AND has.label = l.label)
+             GROUP BY e.{above}, l.label COLLATE NOCASE
+             HAVING COUNT(DISTINCT e.id) = (
+                 SELECT COUNT(*) FROM items o WHERE o.{above} = e.{above} AND o.kind = 'episode'
+                   AND EXISTS (SELECT 1 FROM media_files f WHERE f.item_id = o.id))"
+        )))
+        .bind(library_id)
+        .execute(&mut *conn)
+        .await?;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "WITH {CAME}
+         INSERT OR IGNORE INTO item_labels (item_id, label)
+         SELECT n.id, came.label FROM came JOIN items n ON n.id = came.item_id
+         WHERE n.kind IN ('movie', 'episode')
+           AND NOT EXISTS (SELECT 1 FROM item_labels has
+                           WHERE has.item_id IN (n.parent_id, n.grandparent_id) AND has.label = came.label)"
+    )))
+    .bind(library_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 /// Gives the titles renamed and moved files make now what people did with
 /// those they made before, which have no file left ([`super::merge::carry`]):
 /// a movie renamed, an episode moved to another show's folder. A batch at a
@@ -2474,13 +2672,25 @@ async fn relink(conn: &mut SqliteConnection, library_id: i64) -> anyhow::Result<
         .await?;
         let Some((kind, parent, grandparent)) = found else { continue };
         // A film that became bonus material, say, is another thing.
-        let found: Option<(Option<i64>, Option<i64>)> =
-            sqlx::query_as("SELECT parent_id, grandparent_id FROM items WHERE id = ? AND kind = ?")
-                .bind(into)
-                .bind(&kind)
-                .fetch_optional(&mut *conn)
-                .await?;
+        let found: Option<(Option<i64>, Option<i64>)> = sqlx::query_as(
+            "SELECT parent_id, grandparent_id FROM items WHERE id = ?1
+                AND (kind = ?2 OR (kind IN ('movie', 'episode') AND ?2 IN ('movie', 'episode')))",
+        )
+        .bind(into)
+        .bind(&kind)
+        .fetch_optional(&mut *conn)
+        .await?;
         let Some((into_parent, into_grandparent)) = found else { continue };
+        // A former one-episode show can give its favorites to the movie
+        // once its last episode has gone. Shared containers stay intact.
+        if kind == "episode" && into_grandparent.is_none() {
+            containers.extend([parent, grandparent].into_iter().flatten().map(|id| (id, into)));
+        }
+        if kind == "movie"
+            && let Some(show) = into_grandparent
+        {
+            movie_to_show(conn, show, from).await?;
+        }
         super::merge::carry(conn, into, from).await?;
         // The season and show an episode went to, a show it was told apart
         // into say, were in the library since it came.
@@ -2495,6 +2705,17 @@ async fn relink(conn: &mut SqliteConnection, library_id: i64) -> anyhow::Result<
             .execute(&mut *conn)
             .await?;
         }
+        // An episode without details is as old as the one it was now: older
+        // than its show's, which are fetched again for one added since.
+        sqlx::query(
+            "UPDATE items SET metadata_at = MIN(items.metadata_at, MAX(e.added_at, 1)) FROM items e
+             WHERE items.id = ? AND items.kind = 'show' AND items.metadata_at > 0
+               AND e.id = ? AND e.metadata_at IS NULL",
+        )
+        .bind(into_grandparent)
+        .bind(into)
+        .execute(&mut *conn)
+        .await?;
         if matches!(kind.as_str(), "episode" | "track" | "part") {
             for pair in [(parent, into_parent), (grandparent, into_grandparent)] {
                 if let (Some(was), Some(is)) = pair
@@ -2513,6 +2734,44 @@ async fn relink(conn: &mut SqliteConnection, library_id: i64) -> anyhow::Result<
     Ok(Some(containers))
 }
 
+/// Gives `show` what people did with `movie`, now an episode of it, that an
+/// episode can't hold: its place on My List and in collections. The rest
+/// goes to the episode ([`super::merge::carry`]), but for a match made by
+/// hand (Fix Match), which is a film's.
+async fn movie_to_show(conn: &mut SqliteConnection, show: i64, movie: i64) -> sqlx::Result<()> {
+    let statements = [
+        "INSERT OR IGNORE INTO watchlist (user_id, item_id, added_at)
+         SELECT user_id, ?1, added_at FROM watchlist WHERE item_id = ?2",
+        "DELETE FROM watchlist WHERE item_id = ?2",
+        // TMDB's collections are of films alone.
+        "INSERT OR IGNORE INTO collection_items (collection_id, item_id, position)
+         SELECT ci.collection_id, ?1, ci.position FROM collection_items ci JOIN collections c ON c.id = ci.collection_id
+         WHERE ci.item_id = ?2 AND c.tmdb_id IS NULL",
+        "DELETE FROM collection_items WHERE item_id = ?2",
+        "DELETE FROM item_overrides WHERE item_id = ?2 AND field = ?3",
+    ];
+    for sql in statements {
+        sqlx::query(sql).bind(show).bind(movie).bind(crate::overrides::MATCH).execute(&mut *conn).await?;
+    }
+    Ok(())
+}
+
+/// Whether titles of a library are without files, as no scan leaves them:
+/// another library on the same folder took them, before each had its own. A
+/// scan of all of it finds them again; one of a part would remove the titles
+/// ([`cleanup_orphans`]).
+async fn lost_files(db: &Db, library_id: i64) -> sqlx::Result<bool> {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT EXISTS ({ORPHANS})")))
+        .bind(library_id)
+        .fetch_one(&db.read)
+        .await
+}
+
+/// The titles of a library without files.
+const ORPHANS: &str =
+    "SELECT id FROM items WHERE library_id = ? AND kind IN ('movie', 'episode', 'track', 'part', 'extra')
+     AND NOT EXISTS (SELECT 1 FROM media_files f WHERE f.item_id = items.id)";
+
 /// Removes the items left without files: titles, then the containers left
 /// empty. What people watched of the movies and episodes that go is kept a
 /// while ([`super::gone`]). A container whose titles were all renamed or
@@ -2524,13 +2783,7 @@ async fn cleanup_orphans(
     library_id: i64,
     containers: &[(i64, i64)],
 ) -> anyhow::Result<()> {
-    let orphans: Vec<i64> = sqlx::query_scalar(
-        "SELECT id FROM items WHERE library_id = ? AND kind IN ('movie', 'episode', 'track', 'part', 'extra')
-         AND NOT EXISTS (SELECT 1 FROM media_files f WHERE f.item_id = items.id)",
-    )
-    .bind(library_id)
-    .fetch_all(&mut *conn)
-    .await?;
+    let orphans: Vec<i64> = sqlx::query_scalar(ORPHANS).bind(library_id).fetch_all(&mut *conn).await?;
     if !orphans.is_empty() {
         let orphans = serde_json::to_string(&orphans)?;
         super::gone::keep(conn, &orphans, now()).await?;
@@ -2558,6 +2811,16 @@ async fn cleanup_orphans(
             .fetch_one(&mut *conn)
             .await?;
             if left {
+                // A show's match (Fix Match) says nothing of a movie.
+                sqlx::query(
+                    "DELETE FROM item_overrides WHERE item_id = ? AND field = ?
+                     AND EXISTS (SELECT 1 FROM items WHERE id = ? AND kind = 'movie')",
+                )
+                .bind(from)
+                .bind(crate::overrides::MATCH)
+                .bind(into)
+                .execute(&mut *conn)
+                .await?;
                 super::merge::carry(conn, into, from).await?;
             }
         }
@@ -2827,10 +3090,11 @@ fn artwork_changes(rows: Vec<ArtworkRow>, sidecars: &Sidecars, covers: &dyn Fn(&
 /// JSON array `?2` only, unless it's null), with the NFO file each had at
 /// the last scan.
 const NFO_ROWS: &str = "SELECT i.id, i.kind, i.path, i.idx, i.parent_id, i.grandparent_id, s.idx AS season, i.title,
+        i.year, i.metadata_at > 0 AS described,
         i.tmdb_id, i.imdb_id, i.tvdb_id, i.tvmaze_id, i.metadata_locked,
         EXISTS (SELECT 1 FROM item_overrides o WHERE o.item_id = i.id AND o.field = 'match') AS rematched,
         n.path AS nfo_path, n.size AS nfo_size, n.mtime AS nfo_mtime, n.ids AS nfo_ids, n.fields AS nfo_fields,
-        n.locked AS nfo_locked
+        n.locked AS nfo_locked, n.plexmatch
      FROM items i LEFT JOIN items s ON s.id = i.parent_id AND i.kind = 'episode'
      LEFT JOIN item_nfo n ON n.item_id = i.id
      WHERE i.library_id = ?1 AND i.kind IN ('movie', 'show', 'season', 'episode')
@@ -2854,6 +3118,9 @@ struct NfoRow {
     /// An episode's season number.
     season: Option<i64>,
     title: String,
+    year: Option<i64>,
+    /// An online source described it.
+    described: Option<bool>,
     #[sqlx(flatten)]
     ids: ItemIds,
     metadata_locked: bool,
@@ -2865,6 +3132,7 @@ struct NfoRow {
     nfo_ids: Option<String>,
     nfo_fields: Option<String>,
     nfo_locked: Option<bool>,
+    plexmatch: Option<String>,
 }
 
 impl NfoRow {
@@ -2877,6 +3145,7 @@ impl NfoRow {
             ids: self.nfo_ids.as_deref().and_then(|ids| serde_json::from_str(ids).ok()).unwrap_or_default(),
             fields: self.nfo_fields.as_deref().and_then(|f| serde_json::from_str(f).ok()).unwrap_or_default(),
             locked: self.nfo_locked.unwrap_or_default(),
+            hint: self.plexmatch.as_deref().and_then(|hint| serde_json::from_str(hint).ok()),
         })
     }
 
@@ -2998,7 +3267,9 @@ impl ItemIds {
     }
 }
 
-/// An item's NFO file, and what the scan read in it.
+/// An item's NFO file, and what the scan read in it. A show's has the ids of
+/// its `.plexmatch` files too, which win; without an NFO file it is made of
+/// those alone, under the path of the show folder's.
 #[derive(Debug, Clone, PartialEq)]
 struct ItemNfo {
     path: String,
@@ -3007,6 +3278,7 @@ struct ItemNfo {
     ids: NfoIds,
     fields: NfoFields,
     locked: bool,
+    hint: Option<ShowHint>,
 }
 
 impl ItemNfo {
@@ -3015,6 +3287,25 @@ impl ItemNfo {
     fn sets_anything(&self) -> bool {
         self.locked || self.ids != NfoIds::default() || self.fields != NfoFields::default()
     }
+
+    /// With what the show's `.plexmatch` files say. When they name another
+    /// show than the NFO file does, the rest of that file is the other's.
+    fn hinted(mut self, hint: Option<ShowHint>) -> Self {
+        if let Some(hint) = &hint {
+            let (wanted, own) = (hint.ids(), ItemIds::of_nfo("show", &self.ids));
+            if wanted.conflicts_with(&own) && !wanted.shares_with(&own) {
+                (self.ids, self.fields, self.locked) = Default::default();
+            }
+            self.ids = plexmatch::joined(hint.ids.clone(), &self.ids);
+        }
+        self.hint = hint;
+        self
+    }
+
+    /// The title and year its `.plexmatch` files give, to search by.
+    fn hinted_name(&self) -> (Option<&str>, Option<i32>) {
+        self.hint.as_ref().map(|hint| (hint.title.as_deref(), hint.year)).unwrap_or_default()
+    }
 }
 
 /// What the NFO pass of a scan needs besides the items.
@@ -3022,6 +3313,11 @@ struct NfoContext {
     /// Whether NFO files are read (the `read_nfo` setting).
     read: bool,
     roots: Vec<PathBuf>,
+    /// A mixed library's folders whose types are detected, and the folders a
+    /// `tvshow.nfo` or a `.plexmatch` file makes a show's there.
+    auto: HashSet<PathBuf>,
+    shows: HashSet<PathBuf>,
+    hints: Arc<PlexMatches>,
     /// Folders the walk couldn't read: NFO files in them haven't gone.
     unavailable: Vec<PathBuf>,
     /// The size and modification time of the NFO files the walk listed.
@@ -3048,8 +3344,13 @@ struct NfoChange {
     /// and what the item gets back (its names', or nothing until the next
     /// refresh fills it).
     reverts: Vec<(&'static str, String, Option<String>)>,
+    /// Columns that the NFO file sets to something else now: the value it
+    /// set, and what takes its place as the default under an edit.
+    changed: Vec<(&'static str, String, Option<String>)>,
     /// Jellyfin's lockdata, as the item has it and as the NFO file has it.
     locked: Option<(bool, bool)>,
+    /// The title and year a show is searched for by from now on.
+    renamed: Option<(String, Option<i64>)>,
 }
 
 impl NfoChange {
@@ -3079,15 +3380,20 @@ impl NfoChange {
             if set.rows_affected() == 0 {
                 return Ok(());
             }
+            // Matched to another title from now on.
+            if *seen != ItemIds::default() && !seen.shares_with(next) {
+                crate::overrides::rematched(conn, self.item_id).await?;
+            }
         }
         match (&self.before, &self.after) {
             (_, Some(nfo)) => {
                 // Unless the item went meanwhile.
                 sqlx::query(
-                    "INSERT INTO item_nfo (item_id, path, size, mtime, ids, fields, locked)
-                     SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM items WHERE id = ?)
+                    "INSERT INTO item_nfo (item_id, path, size, mtime, ids, fields, locked, plexmatch)
+                     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM items WHERE id = ?)
                      ON CONFLICT(item_id) DO UPDATE SET path = excluded.path, size = excluded.size,
-                        mtime = excluded.mtime, ids = excluded.ids, fields = excluded.fields, locked = excluded.locked",
+                        mtime = excluded.mtime, ids = excluded.ids, fields = excluded.fields, locked = excluded.locked,
+                        plexmatch = excluded.plexmatch",
                 )
                 .bind(self.item_id)
                 .bind(&nfo.path)
@@ -3096,6 +3402,13 @@ impl NfoChange {
                 .bind(serde_json::to_string(&nfo.ids).map_err(|e| sqlx::Error::Encode(e.into()))?)
                 .bind(serde_json::to_string(&nfo.fields).map_err(|e| sqlx::Error::Encode(e.into()))?)
                 .bind(nfo.locked)
+                .bind(
+                    nfo.hint
+                        .as_ref()
+                        .map(serde_json::to_string)
+                        .transpose()
+                        .map_err(|e| sqlx::Error::Encode(e.into()))?,
+                )
                 .bind(self.item_id)
                 .execute(&mut *conn)
                 .await?;
@@ -3104,6 +3417,19 @@ impl NfoChange {
                 sqlx::query("DELETE FROM item_nfo WHERE item_id = ?").bind(self.item_id).execute(&mut *conn).await?;
             }
             (None, None) => {}
+        }
+        if let Some((title, year)) = &self.renamed {
+            sqlx::query("UPDATE items SET title = ?, sort_title = ?, year = ?, updated_at = ? WHERE id = ?")
+                .bind(title)
+                .bind(sort_title(title))
+                .bind(year)
+                .bind(now())
+                .bind(self.item_id)
+                .execute(&mut *conn)
+                .await?;
+        }
+        for (column, set, new) in &self.changed {
+            crate::overrides::default_gone(conn, self.item_id, column, set, new.as_deref()).await?;
         }
         let now = now();
         for (column, set, back) in &self.reverts {
@@ -3121,6 +3447,7 @@ impl NfoChange {
             .bind(set)
             .execute(&mut *conn)
             .await?;
+            crate::overrides::default_gone(conn, self.item_id, column, set, back.as_deref()).await?;
         }
         if let Some((seen, locked)) = self.locked {
             sqlx::query("UPDATE items SET metadata_locked = ? WHERE id = ? AND metadata_locked = ?")
@@ -3165,6 +3492,7 @@ fn nfo_changes(rows: Vec<NfoRow>, files: Vec<(i64, String)>, sidecars: &Sidecars
         }
     }
     let unavailable = |path: &Path| cx.unavailable.iter().any(|p| path.starts_with(p));
+    let unavailable_in = |folder: &Path| cx.unavailable.iter().any(|p| p.starts_with(folder));
     let no_files = Vec::new();
 
     let mut changes = Vec::new();
@@ -3191,9 +3519,11 @@ fn nfo_changes(rows: Vec<NfoRow>, files: Vec<(i64, String)>, sidecars: &Sidecars
             };
             Some((path_str(&path), size, mtime))
         });
+        let folder = row.path.as_deref().map(Path::new).filter(|_| row.kind == "show");
+        let hint = folder.and_then(|folder| cx.hints.show_hint(folder));
         let after = match (&found, &before) {
             (Some((path, size, mtime)), Some(seen))
-                if *path == seen.path && *size == seen.size && *mtime == seen.mtime =>
+                if *path == seen.path && *size == seen.size && *mtime == seen.mtime && seen.hint == hint =>
             {
                 continue;
             }
@@ -3208,15 +3538,29 @@ fn nfo_changes(rows: Vec<NfoRow>, files: Vec<(i64, String)>, sidecars: &Sidecars
                         // A season's NFO file names it and says what it is about.
                         fields = NfoFields { title: fields.title, summary: fields.summary, ..Default::default() };
                     }
-                    ItemNfo { path: path.clone(), size: *size, mtime: *mtime, ids, fields, locked }
+                    ItemNfo { path: path.clone(), size: *size, mtime: *mtime, ids, fields, locked, hint: None }
                 })
             }
             (None, _) => None,
         };
+        let after = match (after, folder.filter(|_| hint.is_some())) {
+            (None, Some(folder)) => {
+                let (path, size, mtime) = found.unwrap_or_else(|| (path_str(&folder.join(".plexmatch")), 0, 0));
+                let nothing = NfoFields::default();
+                Some(ItemNfo { path, size, mtime, ids: NfoIds::default(), fields: nothing, locked: false, hint: None })
+            }
+            (after, _) => after,
+        }
+        .map(|nfo| nfo.hinted(hint));
+        if after.is_some() && after == before {
+            continue;
+        }
         match (&before, &after) {
             (None, None) => continue,
             // Not gone: its folder couldn't be read this time.
-            (Some(seen), None) if cx.read && unavailable(Path::new(&seen.path)) => continue,
+            (Some(seen), None) if (cx.read || seen.hint.is_some()) && unavailable(Path::new(&seen.path)) => continue,
+            // Nor what the season folders' files said of the show.
+            (Some(seen), None) if seen.hint.is_some() && folder.is_some_and(unavailable_in) => continue,
             _ => {}
         }
 
@@ -3234,14 +3578,22 @@ fn nfo_changes(rows: Vec<NfoRow>, files: Vec<(i64, String)>, sidecars: &Sidecars
             // It gives no ids any more: those it gave make way for the
             // names', or a search.
             (Some(seen), _) => row.ids.without_nfo(&row.kind, &seen.ids, || {
-                named(&row, named_in, &cx.roots).map(|names| names.ids).unwrap_or_default()
+                named(&row, named_in, cx).map(|names| names.ids).unwrap_or_default()
             }),
             (None, _) => None,
         }
         .map(|next| (row.ids.clone(), next));
+        let (ids, renamed) = match (&before, &after) {
+            _ if row.rematched || folder.is_none() => (ids, None),
+            _ => renamed(&row, before.as_ref(), after.as_ref(), ids, named_in, cx),
+        };
         let reverts = match &before {
             Some(seen) => nfo_reverts(&row, &seen.fields, after.as_ref().map(|a| &a.fields), named_in, cx),
             None => Vec::new(),
+        };
+        let changed = match (&before, &after) {
+            (Some(seen), Some(nfo)) => nfo_changed(&row.kind, &seen.fields, &nfo.fields, &cx.region),
+            _ => Vec::new(),
         };
         // Lockdata goes with the title the file describes.
         let matched = ids.as_ref().map_or(&row.ids, |(_, next)| next);
@@ -3251,13 +3603,48 @@ fn nfo_changes(rows: Vec<NfoRow>, files: Vec<(i64, String)>, sidecars: &Sidecars
         // episode's ids don't decide it), the NFO file went or stopped
         // setting fields, or it no longer locks the item.
         let refetch = (ids.is_some() && matches!(row.kind.as_str(), "movie" | "show"))
+            || renamed.is_some()
             || !reverts.is_empty()
             || locked == Some((true, false))
             || (after.is_none() && before.as_ref().is_some_and(ItemNfo::sets_anything));
         let refresh = if refetch { row.refreshed_with() } else { None };
-        changes.push(NfoChange { item_id: row.id, refresh, before, after, ids, reverts, locked });
+        changes.push(NfoChange { item_id: row.id, refresh, before, after, ids, reverts, changed, locked, renamed });
     }
     changes
+}
+
+/// What a show becomes once its `.plexmatch` files name it otherwise than
+/// `before`: its ids, changed (`ids`) or not, and the title and year to
+/// search for it by. Without an id in the files they decide the match: a
+/// show found as another by its folder's name loses the ids that came with
+/// it. One whose files no longer say anything goes by its folder's name
+/// again.
+type Renamed = (Option<(ItemIds, ItemIds)>, Option<(String, Option<i64>)>);
+
+fn renamed(
+    row: &NfoRow,
+    before: Option<&ItemNfo>,
+    after: Option<&ItemNfo>,
+    ids: Option<(ItemIds, ItemIds)>,
+    files: &[String],
+    cx: &NfoContext,
+) -> Renamed {
+    let hinted = |nfo: Option<&ItemNfo>| nfo.map(|nfo| (nfo.hinted_name().0.map(str::to_owned), nfo.hinted_name().1));
+    let (was, is) = (hinted(before).unwrap_or_default(), hinted(after).unwrap_or_default());
+    let let_go = ids.is_some() && before.is_some_and(|seen| seen.hint.is_some());
+    if was == is && !let_go {
+        return (ids, None);
+    }
+    let Some(names) = named(row, files, cx) else { return (ids, None) };
+    let agrees =
+        normalize_key(&row.title) == normalize_key(&names.title) && (names.year.is_none() || names.year == row.year);
+    let given = after.is_some_and(|nfo| ItemIds::of_nfo("show", &nfo.ids) != ItemIds::default());
+    // An id has found it already, whatever its title is there.
+    if agrees || (given && ids.is_none() && row.described == Some(true)) {
+        return (ids, None);
+    }
+    let ids = if given { ids } else { ids.or_else(|| Some((row.ids.clone(), names.ids)).filter(|(a, b)| a != b)) };
+    (ids, Some((names.title, names.year)))
 }
 
 /// Where an item's NFO file is: `<video>.nfo` next to a movie's or an
@@ -3329,12 +3716,18 @@ struct Named {
 
 /// What `row`'s names say: a movie's or an episode's file's, a show's
 /// (`files` are then an episode's), a season's number.
-fn named(row: &NfoRow, files: &[String], roots: &[PathBuf]) -> Option<Named> {
+fn named(row: &NfoRow, files: &[String], cx: &NfoContext) -> Option<Named> {
     if row.kind == "season" {
         return Some(Named { title: season_title(row.idx?), year: None, release_date: None, ids: ItemIds::default() });
     }
     let file = Path::new(files.first()?);
-    let root = roots.iter().find(|root| file.starts_with(root))?;
+    let root = cx.roots.iter().find(|root| file.starts_with(root))?;
+    let root = if cx.auto.contains(root) && matches!(row.kind.as_str(), "episode" | "show") {
+        super::mixed::episode_root(file, root, &cx.shows).unwrap_or(root)
+    } else {
+        root
+    };
+    let episode = || parse_hinted_episode(file, root, cx.hints.hint(file, root).as_ref());
     Some(match row.kind.as_str() {
         "movie" => {
             let name = parse_movie(file, root);
@@ -3342,7 +3735,7 @@ fn named(row: &NfoRow, files: &[String], roots: &[PathBuf]) -> Option<Named> {
             Named { title: name.title, year: name.year.map(i64::from), release_date: None, ids }
         }
         "show" => {
-            let name = parse_episode(file, root);
+            let name = episode();
             let ids = ItemIds {
                 tmdb_id: name.show_tmdb_id,
                 imdb_id: name.show_imdb_id,
@@ -3352,12 +3745,37 @@ fn named(row: &NfoRow, files: &[String], roots: &[PathBuf]) -> Option<Named> {
             Named { title: name.show, year: name.show_year.map(i64::from), release_date: None, ids }
         }
         "episode" => {
-            let name = parse_episode(file, root);
+            let name = episode();
             let year = name.air_date.as_deref().and_then(|d| d.get(..4)).and_then(|y| y.parse().ok());
             Named { title: episode_title(&name, file), year, release_date: name.air_date, ids: ItemIds::default() }
         }
         _ => return None,
     })
+}
+
+/// The columns an NFO file sets to something else than it did: what it set,
+/// and what it sets now. A content rating it changed has nothing under it:
+/// the file's own is written over that while it has one, and the earlier one
+/// must not come back when it has none, for age limits go by it.
+fn nfo_changed(
+    kind: &str,
+    before: &NfoFields,
+    after: &NfoFields,
+    region: &str,
+) -> Vec<(&'static str, String, Option<String>)> {
+    let after: HashMap<&str, String> = crate::overrides::nfo_values(kind, after, region).into_iter().collect();
+    let before = crate::overrides::nfo_values(kind, before, region);
+    let country = before.iter().find(|(column, _)| *column == "content_rating_country").map(|(_, value)| value);
+    let country_changed = after.get("content_rating_country") != country;
+    before
+        .into_iter()
+        .filter(|(column, _)| *column != "content_rating_country")
+        .filter_map(|(column, set)| {
+            let new = after.get(column)?;
+            let rating = column == "content_rating";
+            (*new != set || (rating && country_changed)).then(|| (column, set, (!rating).then(|| new.clone())))
+        })
+        .collect()
 }
 
 /// The columns an NFO file set that it no longer sets (`after` is `None`
@@ -3383,7 +3801,7 @@ fn nfo_reverts(
     if gone.is_empty() {
         return Vec::new();
     }
-    let names = named(row, files, &cx.roots);
+    let names = named(row, files, cx);
     let title_back = gone.iter().any(|(c, _)| *c == "title");
     let mut reverts = Vec::new();
     for (column, set) in gone {
@@ -3447,7 +3865,9 @@ pub(crate) async fn nfo_match_dropped(db: &Db, item_id: i64) -> sqlx::Result<()>
         after: None,
         ids: next.map(|next| (row.ids, next)),
         reverts: Vec::new(),
+        changed: Vec::new(),
         locked,
+        renamed: None,
     };
     let mut tx = db.write.begin().await?;
     change.save(&mut tx).await?;
@@ -3665,6 +4085,8 @@ mod tests {
             grandparent_id: None,
             season,
             title: String::new(),
+            year: None,
+            described: None,
             ids: ItemIds::default(),
             metadata_locked: false,
             rematched: false,
@@ -3674,6 +4096,7 @@ mod tests {
             nfo_ids: None,
             nfo_fields: None,
             nfo_locked: None,
+            plexmatch: None,
         }
     }
 
@@ -3740,6 +4163,7 @@ my content
             ids: nfo_ids(Some(603), None, None),
             fields: NfoFields::default(),
             locked: false,
+            hint: None,
         };
         let change = NfoChange {
             item_id: 1,
@@ -3748,7 +4172,9 @@ my content
             after: Some(nfo),
             ids: Some((ItemIds::default(), ids(Some(603), None, None, None))),
             reverts: Vec::new(),
+            changed: Vec::new(),
             locked: None,
+            renamed: None,
         };
         async fn stored(db: &Db) -> (Option<i64>, Option<String>, i64) {
             let item: (Option<i64>, Option<String>) =

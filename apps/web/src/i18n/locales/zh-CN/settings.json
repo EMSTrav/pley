@@ -157,6 +157,10 @@
     "nfoToggle": "读取 NFO 文件",
     "language": "标题和简介",
     "languageHint": "适用于 TMDB 和 TheTVDB。TVmaze 仅提供英文。",
+    "originalLanguages": "保留原始语言",
+    "originalLanguagesHint": "以这些语言制作的电影和剧集，其标题和简介使用原始语言；缺少时使用上面的语言。不适用于 TVmaze。更改后会重新获取所有电影和剧集。",
+    "originalLanguagesAdd": "添加语言…",
+    "originalLanguagesRemove": "移除{{language}}",
     "attribution": "本产品使用 TMDB API，但未获得 TMDB 的认可或认证。剧集元数据来自 <tvdb>TheTVDB</tvdb>。TVmaze 的剧集数据采用 <license>CC BY-SA</license> 许可；MusicBrainz 的音乐数据和 Open Library 的有声书数据属于公有领域；Audnexus 的有声书数据和封面以及 fanart.tv 的艺人图片归其所有者所有。",
     "introdb": {
       "label": "使用 TheIntroDB",
@@ -421,6 +425,7 @@
     "description": "Pley 监视其中电影、剧集和音乐的文件夹。",
     "sharedOrder": "除非用户自行排序，否则所有人都会按此顺序查看。",
     "items": {
+      "mixed_other": "{{count, number}} 部影片",
       "movies_other": "{{count, number}} 部电影",
       "shows_other": "{{count, number}} 部剧集",
       "music_other": "{{count, number}} 位艺人",
@@ -452,6 +457,11 @@
     "deleteMessage": "<name>{{name}}</name> 及其观看记录将从 Pley 中移除。你的媒体文件不会受到影响。",
     "deleted": "已删除“{{name}}”",
     "kinds": {
+      "mixed": {
+        "label": "混合",
+        "layout": "自动识别同一文件夹内的电影和剧集，也可以为每个文件夹指定类型。",
+        "defaultName": "混合"
+      },
       "movies": {
         "label": "电影",
         "layout": "电影名称 (年份)/电影名称 (年份).mkv",
@@ -486,7 +496,12 @@
       "browse": "浏览…",
       "removePath": "移除 {{path}}",
       "typePath": "…或输入文件夹路径",
+      "auto": "自动识别",
+      "mixedHint": "将电影和剧集放在同一个媒体库中。",
+      "mixedWarning": "混合媒体库可能会导致识别和元数据匹配出现问题。",
+      "folderKind": "{{path}} 的媒体类型",
       "folderPath": "文件夹路径",
+      "mixedForGood": "保存后无法撤销。",
       "layout": "推荐布局：<path>{{layout}}</path>",
       "tmdbCollections": "根据 TMDB 创建合集",
       "tmdbCollectionsHint": "根据 TMDB 将电影分组为合集。如果你使用 Kometa 等外部工具管理合集，请关闭此项。",

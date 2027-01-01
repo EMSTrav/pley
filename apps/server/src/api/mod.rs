@@ -22,7 +22,7 @@ pub(crate) mod playback;
 mod playlists;
 pub(crate) mod remote;
 mod requests;
-mod subtitles;
+pub(crate) mod subtitles;
 mod two_step;
 mod watchlist;
 
@@ -133,6 +133,7 @@ pub fn router(state: AppState) -> Router {
         .route("/playlists/{id}/order", put(playlists::reorder))
         .route("/items", get(items::many))
         .route("/items/{id}", get(items::get).patch(editing::edit))
+        .route("/items/{id}/edits", delete(editing::reset))
         .route("/items/{id}/matches", get(editing::matches))
         .route("/items/{id}/match", post(editing::rematch))
         .route(
@@ -152,6 +153,9 @@ pub fn router(state: AppState) -> Router {
         .route("/items/{id}/progress", post(items::progress))
         .route("/items/{id}/watched", post(items::watched))
         .route("/items/{id}/streams", put(items::set_streams))
+        .route("/items/{id}/version", put(items::set_version))
+        .route("/items/{id}/default-version", put(items::set_default_version))
+        .route("/items/{id}/files/{file_id}/edition", put(items::set_edition))
         .route("/items/{id}/rating", put(items::set_rating))
         .route("/items/{id}/unwatched", post(items::unwatched))
         .route("/items/{id}/refresh", post(items::refresh))

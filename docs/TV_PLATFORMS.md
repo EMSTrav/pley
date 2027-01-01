@@ -1,6 +1,21 @@
 # Pley for Samsung TV
 
-Pley for Samsung TV is a web app for Samsung's Tizen TVs, in `apps/tizen`.
+This page is for working on the apps for Samsung TVs. To install and use
+one, see [Pley on a Samsung TV](guide/apps/samsung.md).
+
+There are two, and a TV can have both:
+
+| | Web app | Native app |
+|---|---|---|
+| Runs on | 2018 sets and later (Tizen 4.0) | Tizen 9: 2025 sets, and older ones updated to it |
+| In | `apps/tizen` and `packages/tv` | `apps/tizen-native` |
+| Package in a release | `pley-samsung-web-<version>.wgt` | `pley-samsung-native-<version>.tpk` |
+| Name on the TV | Pley | Pley (native) |
+
+This page is about the web app, and what both share, up to
+[The native Samsung app](#the-native-samsung-app).
+
+The web app is for Samsung's Tizen TVs, in `apps/tizen`.
 Everything that doesn't call into the TV is in `packages/tv` (TypeScript
 and Preact): the API client, sign-in, focus, screens, the player's logic and
 subtitles. `apps/tizen` adds the TV's player, remote keys, capability probe
@@ -17,11 +32,9 @@ is a native app: [LG.md](LG.md).)
 
 The app is a web app that hands the file's address to the TV's own player,
 with its hardware decoders, HDR and sound output. No video goes through a
-JavaScript player. Samsung's TVs also run Tizen .NET apps, and a native
-Samsung app is being built beside the web one
-([The native Samsung app](#the-native-samsung-app)).
+JavaScript player.
 
-It isn't in a store: it is installed on a TV in developer mode.
+Neither app is in a store: they are installed on a TV in developer mode.
 
 - [Install](#install)
 - [Using it](#using-it)
@@ -34,15 +47,17 @@ It isn't in a store: it is installed on a TV in developer mode.
 
 There is no store release: take the package from a Pley release and sign it
 ([Installing a release](#installing-a-release-of-the-web-app)), or build it
-([Commands](#commands)), then install it on a TV in developer mode.
+([Commands](#commands)), then install it on a TV in developer mode. The
+[guide](guide/apps/samsung.md#install) has the steps one by one, for both
+apps. In short:
 
 1. **Certificate.** TVs from 2023 (Tizen 7.0) in developer mode, and the TV
    emulator, install only packages signed with a Samsung certificate
    ([install policy](https://developer.samsung.com/smarttv/develop/getting-started/using-sdk/tv-emulator/application-install-policy.html)).
    Make one in Samsung's Certificate Manager with a Samsung account; it
    lists the TVs' DUIDs. Older TVs take a Tizen author certificate.
-2. **Developer mode** on the TV: Apps, `12345` on the remote, Developer
-   mode On with your computer's IP address, then restart the TV.
+2. [Developer mode](guide/apps/samsung.md#turn-on-developer-mode) on the TV,
+   with your computer's address.
 3. `sdb connect <TV address>`; `sdb devices` names the target.
 4. With a Samsung certificate, run `tizen install-permit -t <target>` once.
 5. `tizen install -n pley.wgt -t <target> -- apps/tizen/out`, or a
@@ -51,6 +66,9 @@ There is no store release: take the package from a Pley release and sign it
 
 The native Samsung app installs the same way, as a `.tpk`
 ([Setting up](#setting-up)).
+
+Neither app checks for updates. Install a newer package over the old one,
+signed with the same author certificate: the TV refuses another one's.
 
 ## Using it
 
@@ -77,16 +95,52 @@ until it has, asks "Who's watching?". What differs:
 - Samsung's `ChannelUp`, `ChannelDown`, `ChannelList` and `Guide` keys are
   registered.
 
+### Versions
+
+- A title with several versions plays, unless one is picked on its page,
+  the version the profile last picked in a Version list (in any of Pley's
+  apps), else the movie's default version: as it is when this TV plays it
+  without conversion and it is no taller than the screen, else the copy of
+  the same cut (its edition) that plays best here. So a 4K default on a
+  1080p TV plays the 1080p copy of that cut, never another cut.
+- Without either, the version that plays best here: one played as it is,
+  then one no taller than the screen, then the tallest, the richest
+  dynamic range, the highest bitrate.
+- The Version lists mark the default "Default". A version picked there is
+  kept for the profile; one a track was picked for is kept on that page
+  only. Both Samsung apps share the rule
+  (`packages/tv/test/fixtures/tracks.json`).
+### Home
+
+Both Samsung apps open Home on a hero, with no setting to turn it off. It
+features what the web's banner and the Android app do: the newest movies and
+shows not yet watched that have a backdrop, a library's at a time, then My
+List's (the newest watched ones once everything has been), each with why it is
+there ("New in Movies"), Play, Info and My List. It takes turns through them:
+Right from its last button goes on to the next title, focus back on Play, and
+it turns by itself every 9 s while no key is pressed, each press starting the
+time over; with Reduce motion only Right turns it. With nothing to feature,
+the hero is Continue Watching's first and stays.
+
 ### Audio and subtitles
 
 - The server picks the audio track that this TV plays best in the
   profile's language, unless you pick one on the title's page or in the
   player. Picks are saved for the show or movie; subtitles picked alone are
-  saved without the audio.
+  saved without the audio. In a file played as it is, the app switches to
+  that track once AVPlay has opened the file (before that it lists none),
+  unless AVPlay says it plays that one already.
+- The TV's player lists a file's audio in the file's order, without the
+  tracks it leaves out (DTS and TrueHD,
+  [below](#what-a-samsung-tv-plays)): a track is found by its place among
+  the rest, and by its language. TVs have names of their own for some
+  languages (a 2019 set says "jp", and "fr" for Finnish; a 2024 Frame's
+  native player says "der" for German), so the place counts where no track
+  has the language's name.
 - **Settings → Profile** sets the defaults (Audio language, Subtitles,
   Subtitle language).
-- **Subtitle sync:** 0.1 s steps, up to 10 s either way, kept per file on
-  the TV.
+- **Subtitle sync:** 0.1 s steps, up to 10 s either way, kept on the TV per
+  profile and file (the latest 300).
 - **Settings → Subtitles and display:** size, background, font and
   position (raised 5, 10 or 16 % of the height). A font is offered only if
   the TV has a face for it. They are for text subtitles: picture subtitles
@@ -96,7 +150,8 @@ until it has, asks "Who's watching?". What differs:
   the server's `.mks` onto a canvas.
 - **Find subtitles** searches OpenSubtitles in the profile's subtitle
   language (or another picked there). The TV has no file upload and no
-  delete.
+  delete. The native app has no Find subtitles; it shows those found in
+  another app.
 - **Speed:** none. AVPlay's speeds are trick play, 2× and up, with no
   promise about sound.
 
@@ -215,7 +270,7 @@ without them, remembered on the TV so it shows at launch. On this TV:
   each channel shows, for it (asking starts no transcode); a channel the
   server doesn't know by then has no badge until Playback info has asked,
   and none shows while a channel tunes.
-- **Settings → Playback details** keeps the compact readout over a
+- **Settings → Playback → Playback details** keeps the compact readout over a
   channel as over a title, while the controls, the channel list and
   Playback info are closed: the way, the panel's Video, Audio, Bitrate and
   Encoder lines, then what the TV's player decodes, drops and holds. The
@@ -374,6 +429,20 @@ app runs too. A server from before categories answers
 did, in one grid, and its rows' See all opens the library in the row's
 order.
 
+### Mixed libraries
+
+A library of movies and shows together
+([the guide](guide/libraries.md#mix-movies-and-tv-shows)) has an icon of its
+own in the rail and on the Libraries page. Its tabs are those of any other,
+the Library tab named Titles, and it counts titles, as its collections do.
+A collection of both kinds plays its movies one after another; one of shows
+alone, a show's next episode.
+
+Making such a library is in the web, desktop and phone apps. A server from
+before mixed libraries never says that a library is one, and nothing
+changes. The icon and the words are pinned by
+`packages/tv/test/fixtures/library.json`.
+
 ### Requests
 
 Where the server takes requests ([API.md](API.md#requests)), the rail has
@@ -406,15 +475,6 @@ also what waits for them, in red while some failed.
   What came while the app wasn't listening (before it started, while the
   event stream was down) is found among the 20 newest unseen requests.
   Other news shows only as the number and in the lists.
-- **Home:** the hero features what the web's banner and the Android app
-  do: the newest movies and shows not yet watched that have a backdrop, a
-  library's at a time, then My List's (the newest watched ones once
-  everything has been), each with why it is there ("New in Movies"), Play,
-  Info and My List. It takes turns through them: Right from its last
-  button goes on to the next title, focus back on Play, and it turns by
-  itself every 9 s while no key is pressed, each press starting the time
-  over; with Reduce motion only Right turns it. With nothing to feature,
-  the hero is Continue Watching's first and stays.
 - **Discover:** a hero for the first trending title, then Trending this
   week, Popular movies, Popular shows, Coming to cinemas and Popular
   anime, each loaded as it comes near the screen, then Your requests;
@@ -548,8 +608,8 @@ the same way (the Kodi add-on follows Kodi's own Regional settings
 instead, [KODI.md](KODI.md)).
 
 - **The server's default:** an administrator can choose a Date format
-  and a Time format for every device in the server's Settings → General.
-  The apps read them from `GET /api/server` (`date_format`,
+  and a Time format for every device in the web app's Settings → Server,
+  under General. The apps read them from `GET /api/server` (`date_format`,
   `time_format`) with the server language, keep them for the next start,
   and Automatic writes in them; a format picked on the device still wins.
   A server before them, or a format an app doesn't know, leaves Automatic
@@ -699,7 +759,9 @@ its packages into the SDK by hand and it runs on WHPX.
 **Built for a 2018 TV:** one script and one stylesheet packaged with the
 fonts; the first screen drawn from saved data before any network; compiled
 for Chrome 56 with small polyfills; laid out at 960×540 and zoomed to the
-TV's graphics plane. Only `transform` and `opacity` animate, rows and grids
+TV's graphics plane. The TV's keyboard halves the window's height: the page
+keeps its size, and moves up when the field typed in would be under the
+keyboard (`ui/shell/fit.ts`). Only `transform` and `opacity` animate, rows and grids
 draw only what is near the screen, and focus resting 400 ms on a title
 prefetches what playing it needs. What scrolls out of view is cut off by a
 box with `overflow: hidden`, never `clip-path`: on a 2019 set, rows under a
@@ -734,10 +796,12 @@ and field reports:
   Vorbis, PCM. **No DTS**, decoded or passed through. E-AC-3 with Atmos
   reaches a receiver when the TV's digital output passes Dolby; apps can
   read that setting (`tizen.tvaudiocontrol.getOutputMode()`) but not change
-  it. TrueHD doesn't leave an app: on a 2025 S95F the native player lists
-  a file's audio tracks without its TrueHD, and the E-AC-3 (Atmos) beside it
-  plays instead. The native app switches to a track by its place in the
-  player's list, once the player is ready, and Info shows the one playing.
+  it. Neither TrueHD nor DTS leaves an app: the TV's player lists a file's
+  audio tracks without them (TrueHD on a 2025 S95F, both on a 2024 Frame),
+  and the first other track in the language plays instead. Both apps switch
+  to a track by its place in the player's list, once the player is ready
+  (`packages/tv/test/fixtures/audio-tracks.json` pins it), and Info in the
+  native app shows the one playing.
 - **`<video>` and MSE** stop H.264 at 1080p; 4K and 8K need AVPlay.
 - **AVPlay sends no request headers** but a cookie and a User-Agent, so
   the app plays from [keyed addresses](API.md#keyed-urls).
@@ -748,8 +812,13 @@ Pley's capability report (`apps/tizen/src/caps.ts`,
 [version 2](API.md#version-2)) comes from the model year (from the Tizen
 version), the panel (4K, 8K, HDR), codec queries on Tizen 6.0 and later,
 and the sound output. AC-3 and E-AC-3 are passed through when the TV's
-output is set to Dolby; TrueHD and DTS only when Settings → Audio asks.
-Before 2020, AVPlay plays AC-3 and E-AC-3 from a file but is silent on
+output is set to Dolby; TrueHD and DTS only when Settings → Audio asks
+(Pass through Dolby TrueHD, Pass through DTS). The native app's report
+(`TizenCaps` in its Core) takes a choice for each of six formats from its
+Settings → Audio instead: Dolby Digital, Dolby Digital Plus, Dolby Atmos,
+Dolby TrueHD, DTS, and DTS-HD and DTS:X. Auto follows the TV's output, On
+passes the format through whatever the output says, and Off never does, so
+the server converts it. Before 2020, AVPlay plays AC-3 and E-AC-3 from a file but is silent on
 E-AC-3 in a stream's MPEG-TS segments, and says nothing of it. AC-3 is
 heard there on a 2019 set and not known to be on a 2018 one: the report's
 `hls.audio` says what a stream's audio can be (AC-3, AAC or MP3 on 2019
@@ -793,6 +862,11 @@ file's own; `NO_VIDEO_SIZE`, `_HDR`, `_CODEC`, `_FORMAT`, `_AUDIO`,
 `_SETTING`, and `_FAILED` when it couldn't open such a file earlier,
 `NO_VIDEO` in `apps/tizen/src/engine-select.ts`). When the TV hides the app, the
 session closes and reopens at the same place.
+
+A TV can take the native app's player back as a film opens: a 2024 Frame
+does so a few seconds after the app's window lets the video show through.
+The film then goes on where it was, with a new player and the window left
+as it is, once; taken again, or later on, it is an error like any other.
 
 AVPlay can say it is ready before it plays, and a seek in a stream can
 leave it paused (Tizen 5): the engine asks it to play before it says ready,
@@ -847,8 +921,7 @@ server answers with another version than the last time
 The app has two players (`apps/tizen/src/engine-select.ts`). On sets
 before 2020, a file played as it is goes to `<video>`
 (`packages/tv/src/player/video-engine.ts`), whose pipeline fetches it by
-HTTP range and seeks in it from there, as Jellyfin's player does on these
-TVs, when it is H.264 or HEVC up to 1080p
+HTTP range and seeks in it from there, when it is H.264 or HEVC up to 1080p
 in SDR, in MKV, MP4, TS or WebM, with the audio track the file starts with
 in AAC, AC-3, E-AC-3, MP3, FLAC, Opus or PCM. AVPlay plays the rest:
 streams and live channels, 4K and 8K, HDR and Dolby Vision, and another
@@ -859,23 +932,21 @@ that kind of file stays on AVPlay while the player is open; the session's
 stall clock starts again with AVPlay. Later sets play such files on
 AVPlay, as before. On any set, a seek AVPlay refuses in a file `<video>`
 takes (and in HEVC up to 4K, in SDR, HDR10, HDR10+, HLG or Dolby Vision
-with a base layer, every profile but 5, as Jellyfin plays it there) plays
-the same address on `<video>` at the place before a remux, with the
-file's own audio, which a remux on a set before 2020 may have to convert.
-No Samsung TV shows Dolby Vision, so both players show such a file's base
-layer.
+with a base layer, every profile but 5) plays the same address on
+`<video>` at the place before a remux, with the file's own audio, which a
+remux on a set before 2020 may have to convert. No Samsung TV shows Dolby
+Vision, so both players show such a file's base layer.
 One `<video>` can't open goes to the remux. What each player refuses is
 remembered apart; what a TV learned under rules since changed (before
 `<video>` took HDR files, and before a seek was asked again once the file
 plays, both December 2026) is forgotten once, as it would keep such
 files' seeks off a player that may make them now. A file started part-way
-has the place in its address too, as a media fragment (`#t=`), as
-Jellyfin's player gives it: a pipeline that honors it opens the file
-there, and is asked for no seek unless it then plays from elsewhere. A
-start's seek isn't asked for while the element knows no length that holds
-the place (Samsung's web engine cuts a seek to the length it knows, 0
-until the TV's player says it): it is asked once the length does, or once
-the file plays. `<video>` takes
+has the place in its address too, as a media fragment (`#t=`): a pipeline
+that honors it opens the file there, and is asked for no seek unless it then
+plays from elsewhere. A start's seek isn't asked for while the element knows
+no length that holds the place (Samsung's web engine cuts a seek to the
+length it knows, 0 until the TV's player says it): it is asked once the
+length does, or once the file plays. `<video>` takes
 a seek as made when it lands within 5 s of the place, or nearer it than
 where it was (a keyframe), or, for one shorter than 30 s, anywhere but
 where it was; one still fetching over a slow network is left to the
@@ -891,6 +962,22 @@ convert a file played as it is. Settings → Playback → Player set to AVPlay
 only plays everything on AVPlay. An audio track picked while `<video>`
 plays starts a new session on AVPlay: `<video>` can't be told which track
 to play.
+
+AVPlay waits for up to 10 s of video or 32 MB before it plays, and after every
+seek and stall. Settings → Playback → Automatic buffer, off by default, has
+it wait for 4 s, the least Samsung documents for `setBufferingParam`
+(`apps/tizen/src/buffer.ts`); on 1 s, a 90 Mbps file stopped at once on
+the Tizen 5.0 TV emulator. There, AVPlay loads as far ahead with either
+once it plays, so the short buffer is a risk only soon after a start, a
+seek or a stall. AVPlay takes the amount only between `open` and
+`prepareAsync`, so what a stall teaches is for the next video: after two
+within 5 minutes, videos wait for AVPlay's own amount again for 24 hours.
+That is kept for each server address and connection (Wi-Fi or Ethernet,
+from Samsung's Network API), files and streams apart, as a stream can wait
+for the server to convert it. Turning the setting off forgets it. Live
+channels always use 4 s, as they come as they air. `<video>` has no such
+setting. The native app sets its own buffer
+([below](#the-native-samsung-app)) and has no need of this one.
 
 Music plays a file as it is through `<audio>`, which on Tizen 5 doesn't
 move in a FLAC file whose size it didn't read (above): told a new
@@ -954,86 +1041,97 @@ Exit key always exits
 - No playback speed.
 - No subtitle upload or delete.
 - No audiobooks, in this app or the native one: the server gives them no
-  audiobook library, nor their books on Home, in search or in history.
-  They are in the web and desktop apps, on Android and Kodi, and in the
-  Apple apps.
+  audiobook library, nor their books on Home, in search or in history
+  ([the apps that have them](guide/watch/music-and-audiobooks.md)).
+- No videos from a USB drive in the web app; the native app has them
+  ([Videos on a USB drive](#videos-on-a-usb-drive)).
+- The native app has no Find subtitles and doesn't work with the TV's Voice
+  Guide.
 
 ## The native Samsung app
 
 Pley for Samsung TV, native, is the Samsung app rewritten in C# for Tizen
 .NET, so its screens are drawn by the TV's own graphics engine (NUI) rather
-than a web engine. It runs on Tizen 9 TVs and is built beside the web app,
-which stays the Samsung app until the native one has its features. So far
-it has the Android TV app's "Choose your server" screen (servers found on
-the network, an address typed on the TV's keyboard, forgetting a server),
-its sign-in with a code and a QR code (the server proving itself before
-a token goes, [Telling servers apart](API.md#telling-servers-apart), and
-saying when the server requires two-step sign-in, which the approving
-phone sets up), Who's watching? with PINs (opened with Switch profile,
-Back keeps the profile in use and goes back to the page), and
-Home: the hero, the server's rows and the rail, and item pages: the hero
-and its buttons, seasons and episodes, Extras, Cast and More Like This,
-and the side panels; library pages (the chips and panels, the filters by
-resolution and dynamic range among them, the grid with the A to Z jump,
-Recommended, and Collections grouped by category with the Category chip,
-as [Collections](#collections) describes) and the Libraries page;
-search (the field and the TV's keyboard, results in rows in the order
-the server first lists each kind, each with all the server finds, up to
-200, Live TV's channels in a row before People
-that play the one chosen, recent searches); people's pages (the photo, the name and a row per role); the
-rail's Collections, a collection's page with Play and Shuffle, and the
-merged page of a Home row of several libraries' collections; the
-watch history page; playlists (their covers, a playlist's page with
-moving and removing entries, Rename and Delete, Add to playlist, New
-playlist and saving a library's filters as a smart playlist); Settings
-(its categories and their rows, the side panels of choices, the web
-page's address and QR code, signing out, and Appearance's themes and accents,
-[Appearance](#appearance)); Diagnostics (the TV's facts and
-what it tells the server it plays); Live TV's page (the categories and
-their search, the guide and the channels' tiles, a program's details
-and favorites, and the recordings and a recorded show's page) and its
-live player (changing channel, number keys, what's on, the channel list
-on OK and the controls on OK held, Playback details, and why a channel
-doesn't play); music's artist and
-album pages (Play, Shuffle, the albums, the tracks by disc) and Now Playing
-(the scrubber, the controls and the queue), with the
-music playing on behind the other pages, driven by the remote's media keys
-on Now Playing, and pausing for a video; Discover and requests, ported from Android TV
-([Requests](#requests): the rail's entry and its number, Discover's hero
-and rows, a title's page and Which seasons?, the requests and their
-actions, Discover's row in Search, Request more seasons on a show's page,
-what is ready to watch popping up, and TMDB's credit in Settings →
-About; Overview opens in a panel beside
-the page, where the TV's dialogs hold four lines); and the player: the stream on
-the TV's own player, chosen with the TV's capabilities, seeking with Left
-and Right with previews of where to (as YouTube's TV app: it waits for OK,
-and a held key runs faster the longer it's held), OK showing the
-controls, the scrubber with its chapters (Up while a seek waits opens
-them as a row of cards to go to) and the control row, the title
-for a few seconds as each item begins, text subtitles in Settings' look
-(the CAPTIONS key turns them off and on), picture subtitles (PGS, VobSub,
-DVB) decoded from the server's `.mks` and drawn as the web app draws them
-(a whole one read in parts by its Cues, `Player/PictureRanges.cs`: the
-pictures from 30 s before the film to 5 minutes after it once its picture
-shows, the next as it plays on, those around a seek as it lands; one the
-server is still making, or without Cues, read whole), burned in by the
-server only when it can't make that file, the side
-panels (Subtitles with Sync and, for text subtitles, their look, Audio,
-Quality, Speed where the TV's player has other speeds, and Info,
-where the server's speed sits beside the TV's network speed: the fastest
-second of the last ten, from the bytes the TV's network received, since
-Tizen's player doesn't say how fast it downloads),
-Chapters opening the chapters' cards, Skip Intro and Skip Credits (on their own for 8 seconds,
-then with the controls over the scrubber, where Up reaches them, as on Android TV and as
-[Skip Intro and Skip Credits](#skip-intro-and-skip-credits) describes), Up
-Next (the next episode, or the next in a playlist or collection, at
-credits that run to the end of the file, else at its end, as
-[Up Next](#up-next) describes),
-recovering by itself from stalls and a server out of reach, and Try again
-when it can't play. Back on its first screen asks "Exit Pley?". As on
-Android TV, its music pauses while the app is hidden (a hidden app gives
-up the TV's player), and plays on from there when the app is back.
-The other pages come next.
+than a web engine. It runs on Tizen 9 TVs, and is released beside the web
+app, which older TVs need. It has the Android TV app's screens, and what the
+web app has but for Find subtitles and Voice Guide
+([Known limits](#known-limits)):
+
+- **Signing in:** "Choose your server" (servers found on the network, an
+  address typed on the TV's keyboard, forgetting a server), then a code and a
+  QR code (the server proving itself before a token goes, [Telling servers
+  apart](API.md#telling-servers-apart), and saying when the server requires
+  two-step sign-in, which the approving phone sets up), and Who's watching?
+  with PINs (opened with Switch profile, Back keeps the profile in use and
+  goes back to the page).
+- **Home:** the hero ([Home](#home)), the server's rows and the rail.
+- **Item pages:** the hero and its buttons, seasons and episodes, Extras, Cast
+  and More Like This, and the side panels.
+- **Library pages:** the chips and panels, the filters by resolution and
+  dynamic range among them, the grid with the A to Z jump, Recommended, and
+  Collections grouped by category with the Category chip, as
+  [Collections](#collections) describes; and the Libraries page.
+- **Search:** the field and the TV's keyboard, results in rows in the order
+  the server first lists each kind, each with all the server finds, up to 200,
+  Live TV's channels in a row before People that play the one chosen, and
+  recent searches.
+- **Other pages:** people's (the photo, the name and a row per role); the
+  rail's Collections, a collection's page with Play and Shuffle, and the
+  merged page of a Home row of several libraries' collections; the watch
+  history.
+- **Playlists:** their covers, a playlist's page with moving and removing
+  entries, Rename and Delete, Add to playlist, New playlist and saving a
+  library's filters as a smart playlist.
+- **Settings:** its categories and their rows, the side panels of choices, the
+  web page's address and QR code, signing out, and Appearance's themes and
+  accents ([Appearance](#appearance)); and Diagnostics (the TV's facts and
+  what it tells the server it plays).
+- **Live TV:** its page (the categories and their search, the guide and the
+  channels' tiles, a program's details and favorites, and the recordings and a
+  recorded show's page) and its live player (changing channel, number keys,
+  what's on, the channel list on OK and the controls on OK held, Playback
+  details, and why a channel doesn't play).
+- **Music:** the artist and album pages (Play, Shuffle, the albums, the tracks
+  by disc) and Now Playing (the scrubber, the controls and the queue), with
+  the music playing on behind the other pages, driven by the remote's media
+  keys from any of them, and pausing for a video. As on Android TV, it pauses
+  while the app is hidden (a hidden app gives up the TV's player), and plays
+  on from there when the app is back.
+- **Discover and requests,** ported from Android TV ([Requests](#requests)):
+  the rail's entry and its number, Discover's hero and rows, a title's page
+  and Which seasons?, the requests and their actions, Discover's row in
+  Search, Request more seasons on a show's page, what is ready to watch
+  popping up, and TMDB's credit in Settings → About. Overview opens in a panel
+  beside the page, where the TV's dialogs hold four lines.
+- **The player:** the stream on the TV's own player, chosen with the TV's
+  capabilities, seeking with Left and Right with previews of where to (as
+  YouTube's TV app: it waits for OK, and a held key runs faster the longer
+  it's held), OK showing the controls, the scrubber with its chapters (Up
+  while a seek waits opens them as a row of cards to go to) and the control
+  row, and the title for a few seconds as each item begins. It recovers by
+  itself from stalls and a server out of reach, and offers Try again when it
+  can't play.
+- **Subtitles:** text ones in Settings' look (the CAPTIONS key turns them off
+  and on), and picture ones (PGS, VobSub, DVB) decoded from the server's
+  `.mks` and drawn as the web app draws them (a whole one read in parts by its
+  Cues, `Player/PictureRanges.cs`: the pictures from 30 s before the film to 5
+  minutes after it once its picture shows, the next as it plays on, those
+  around a seek as it lands; one the server is still making, or without Cues,
+  read whole), burned in by the server only when it can't make that file.
+- **The player's side panels:** Subtitles with Sync and, for text subtitles,
+  their look, Audio, Quality, and Info, where the server's speed sits beside
+  the TV's network speed: the fastest second of the last ten, from the bytes
+  the TV's network received, since Tizen's player doesn't say how fast it
+  downloads. Chapters opens the chapters' cards. There is no playback speed:
+  Tizen's rate changes the pitch or drops the sound on many TVs.
+- **Skip Intro and Skip Credits,** on their own for 8 seconds, then with the
+  controls over the scrubber, where Up reaches them, as on Android TV and as
+  [Skip Intro and Skip Credits](#skip-intro-and-skip-credits) describes.
+- **Up Next:** the next episode, or the next in a playlist or collection, at
+  credits that run to the end of the file, else at its end, as
+  [Up Next](#up-next) describes.
+
+Back on its first screen asks "Exit Pley?".
 
 Tizen's player prepares an HLS stream from its first segment and ignores
 `EXT-X-START`, so a film resumed part-way had it fetch the film's start,
@@ -1064,6 +1162,10 @@ landed (a little off where it was sent), and when it stands still 1.5 s
 while it should play; it puts the position on the film's timeline too.
 The engine says it is prepared apart (`Opened`), for the audio chosen to
 be switched to before it plays.
+To a file of a kind it doesn't know (an old AVI with MPEG-4 video, a file
+that is no video), Tizen's player answers a number outside its documented
+errors: said as the file opens, the server converts the file, once, as for
+one the player says it doesn't support (`EngineError.OfTizen`).
 
 A channel starts as on Android: its `stream.ts` (the provider's MPEG-TS,
 from its last keyframe) is read while the server says what the channel is
@@ -1111,15 +1213,24 @@ sections of those names do ("HEVC 10-bit · 3840×2160 · 50 fps → H.264
 1080p", "EAC3 5.1 → AAC 2.0"). The video's bit depth is written only above
 8, in its line and in the reason, and a transcode's size by a film's name
 for it ("4K", "1080p").
-This TV has a film's lines: what the TV's player says it decodes, its
-buffer, the channel's stalls and the time to its first picture. A line
-whose value isn't known is left out. While the panel shows, the plan is
+This TV has a film's lines: what the TV's player says it decodes, the
+channel's stalls and the time to its first picture. A line
+whose value isn't known is left out, and Tizen's player doesn't say how
+far it has loaded. While the panel shows, the plan is
 asked again 2.5 s after each answer, for the provider's bitrate as it is
 now; asking starts no transcode. A channel that stops closes the panel for
 its card. The bar over the picture says the way too, in the film player's
 badge beside Live, as on Android TV: from the plan the player asked for as
 it tuned, with nothing more asked of the server, so a channel on HLS whose
 plan isn't known has no badge until Playback details have asked for it.
+
+**Settings → Playback details** keeps Android TV's compact readout over a
+film or a channel, at the top left, while nothing else is over the picture:
+the controls, a panel or the channel list, Up Next, and a film's title as it
+begins. It says the way, then a film's video, what it is converted to, its
+sound, subtitles and bitrate, or a channel's Video, Audio, Bitrate and
+Encoder lines, then the TV's network speed. It is read once a second, and
+the server is asked for the details only while it or the Info panel shows.
 
 Someone taking over a channel's connection (the server's
 `live_taken_over`) stops it at once, as on Android TV: the card says "Live
@@ -1376,8 +1487,8 @@ On the computer:
 
 For each TV:
 
-1. **Developer mode:** Apps, `12345` on the remote, Developer mode On
-   with the computer's IP address, then restart the TV.
+1. [Developer mode](guide/apps/samsung.md#turn-on-developer-mode), with the
+   computer's address.
 2. **Its DUID**, which the certificate lists: `duid` in
    `http://<TV address>:8001/api/v2/`, or Certificate Manager reads it
    from a TV connected with `sdb connect <TV address>`.
@@ -1399,7 +1510,7 @@ dotnet test apps/tizen-native/test/Pley.Tv.Core.Tests   # the Core's tests
 PLEY_TIZEN_PROFILE=<profile> bun run tizen-native        # apps/tizen-native/out/pley-tizen.tpk, signed
 tizen install -n pley-tizen.tpk -t <target> -- apps/tizen-native/out
 tizen run -p app.pley.tizen -t <target>
-bun scripts/check-nuget-licenses.mjs                     # the licences of the packages it ships with, and NOTICES.txt
+bun scripts/check-nuget-licenses.mjs                     # the licenses of the packages it ships with, and NOTICES.txt
 ```
 
 `tizen run` brings the app to the front when it is running already; an
@@ -1448,7 +1559,7 @@ whose model name holds the text given.
 ```sh
 node apps/tizen-native/scripts/metrics.mjs shot                 # prints the screenshot's path
 node apps/tizen-native/scripts/metrics.mjs keys Left Down OK    # Up, Down, Left, Right, OK, Back, Menu
-node apps/tizen-native/scripts/metrics.mjs --tv S89C shot
+node apps/tizen-native/scripts/metrics.mjs --tv <model> shot
 ```
 
 An animation takes the TV longer to capture than it lasts, so `record`
@@ -1490,8 +1601,8 @@ marks each seek's time until the picture moves again, the engine's status
 as it changes and the player screen's spinner as it shows and goes.
 
 ```sh
-node apps/tizen-native/scripts/metrics.mjs --tv S89C speed
-node apps/tizen-native/scripts/metrics.mjs --tv S89C wifi
+node apps/tizen-native/scripts/metrics.mjs --tv <model> speed
+node apps/tizen-native/scripts/metrics.mjs --tv <model> wifi
 ```
 
 A build without `PLEY_TIZEN_METRICS` has none of this: the calls of
@@ -1504,7 +1615,7 @@ While a drive is plugged into the TV, the rail ends with **USB drive**,
 after every other entry; the rail's entries scroll when they don't all
 fit, the focused entry fourth from the top, as Android TV's do. The drive's page lists the drive's folders, then
 the videos the TV's player opens (MKV, MP4,
-M4V, MOV, TS, M2TS, WebM, AVI, MPEG), sorted as a person sorts names;
+M4V, MOV, TS, M2TS, MTS, WebM, AVI, MPG, MPEG), sorted as a person sorts names;
 hidden files and what Windows and macOS leave on a drive aren't shown. A
 folder opens over the one before, with ".." first to go back up. The
 page's title is the drive's make and model as it reports them ("Kingston

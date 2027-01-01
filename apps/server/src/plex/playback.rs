@@ -16,7 +16,7 @@ use pley_transcoder_api::{JobStatus, VideoMode};
 use super::meta::{self, Detail, Sections};
 use super::{ClientInfo, Node, Params, PlexAdmin, PlexError, PlexResult, PlexUser};
 use crate::auth::{AuthUser, CurrentToken, SourceIp, compatibility};
-use crate::catalog::{self, ItemRow};
+use crate::catalog::{self, FileRow, ItemRow};
 use crate::events::ServerEvent;
 use crate::library::list_libraries;
 use crate::library::sidecar::EXTERNAL_INDEX_BASE;
@@ -217,6 +217,15 @@ async fn playable(state: &AppState, user: &AuthUser, id: i64) -> PlexResult<Item
     Ok(row)
 }
 
+/// The version a report is of: Plex's reports name no part, but give the
+/// length of what plays, which tells cuts apart; of equals, the first listed.
+fn played_file(files: &[FileRow], duration_ms: Option<i64>) -> Option<&FileRow> {
+    match duration_ms.filter(|d| *d > 0) {
+        Some(played) => files.iter().min_by_key(|f| f.duration_ms.map_or(i64::MAX, |d| (d - played).abs())),
+        None => files.first(),
+    }
+}
+
 /// Records progress like pley's own player does, and keeps a pley session
 /// for the Plex client so it shows up as "now playing" everywhere.
 async fn report(
@@ -230,9 +239,18 @@ async fn report(
 ) -> PlexResult<()> {
     let duration = duration_ms.filter(|d| *d > 0).or(row.duration_ms).unwrap_or(0);
     let device = client.device_name.as_deref().or(client.product.as_deref());
-    let recorded =
-        catalog::record_progress(&state.db, &state.events, user.id, row.id, time_ms, duration, device, play_state)
-            .await?;
+    let recorded = catalog::record_progress(
+        &state.db,
+        &state.events,
+        user.id,
+        row.id,
+        None,
+        time_ms,
+        duration,
+        device,
+        play_state,
+    )
+    .await?;
     if recorded.left_watchlist {
         state.events.send(ServerEvent::WatchlistChanged { user_id: user.id });
     }
@@ -262,7 +280,8 @@ async fn report(
             if let Some(client_id) = &client.identifier {
                 end_sessions(state, state.sessions.take_client_sessions(user.id, client_id));
             }
-            if let Some(file) = catalog::files_for_item(&state.db, row.id).await?.into_iter().next() {
+            let files = catalog::files_for_item(&state.db, row.id).await?;
+            if let Some(file) = played_file(&files, duration_ms) {
                 let mut session = Session::new(
                     user.id,
                     user.username.clone(),
@@ -370,11 +389,17 @@ pub async fn rate(State(state): State<AppState>, PlexUser(user): PlexUser, param
     Ok(Node::container())
 }
 
-async fn set_watched(state: &AppState, user: &AuthUser, params: &Params, watched: bool) -> PlexResult<Node> {
+async fn set_watched(
+    state: &AppState,
+    user: &AuthUser,
+    params: &Params,
+    watched: bool,
+    device: Option<&str>,
+) -> PlexResult<Node> {
     let id = rating_key(params)?;
     let row = catalog::item(&state.db, user.id, id).await?.ok_or(PlexError::NotFound)?;
     super::reachable(state, user, row.library_id).await?;
-    if catalog::set_watched(&state.db, &state.events, user.id, id, &row.kind, watched).await? {
+    if catalog::set_watched(&state.db, &state.events, user.id, id, &row.kind, watched, None, device).await? {
         state.events.send(ServerEvent::WatchlistChanged { user_id: user.id });
     }
     state.events.send(ServerEvent::LibraryChanged { library_id: row.library_id });
@@ -382,12 +407,17 @@ async fn set_watched(state: &AppState, user: &AuthUser, params: &Params, watched
 }
 
 /// `/:/scrobble?key=1`: mark played (shows, seasons, … mark every episode).
-pub async fn scrobble(State(state): State<AppState>, PlexUser(user): PlexUser, params: Params) -> PlexResult<Node> {
-    set_watched(&state, &user, &params, true).await
+pub async fn scrobble(
+    State(state): State<AppState>,
+    PlexUser(user): PlexUser,
+    params: Params,
+    client: ClientInfo,
+) -> PlexResult<Node> {
+    set_watched(&state, &user, &params, true, client.shown_device().as_deref()).await
 }
 
 pub async fn unscrobble(State(state): State<AppState>, PlexUser(user): PlexUser, params: Params) -> PlexResult<Node> {
-    set_watched(&state, &user, &params, false).await
+    set_watched(&state, &user, &params, false, None).await
 }
 
 /// `PUT /actions/removeFromContinueWatching?ratingKey=…`: takes the movie,
@@ -738,11 +768,14 @@ pub async fn universal_decision(
     let row = playable(&state, &user, path_item(&params)?).await?;
     let libraries = list_libraries(&state.db).await?;
     let files = catalog::files_for_item(&state.db, row.id).await?;
+    // The version `start` plays for the same `mediaIndex`.
+    let media_index = params.parse::<usize>("mediaIndex").unwrap_or(0);
+    let file = files.get(media_index).or(files.first());
     let extras = meta::load_extras(&state.db, &[row.id]).await?;
     let mut node = meta::item_node(
         &row,
         extras.get(&row.id),
-        &files[..files.len().min(1)],
+        file.map(std::slice::from_ref).unwrap_or_default(),
         &Sections::new(&libraries),
         Detail { guids: false, full: true, media: true, markers: false, labels: false },
     );

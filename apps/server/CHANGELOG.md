@@ -25,8 +25,161 @@ describes how they are made.
   the whole queue for a shuffle, playlist or collection, to jump to any of
   them, and a Previous button beside Next.
 - Continue Watching can show one episode per show, the one played last,
-  instead of every episode left part way through: Settings → Server →
+  instead of also the one left part way through before its next one: Settings → Server →
   General. It applies to every account and app, and is off by default.
+- Movies and shows made in the languages you choose keep their titles and
+  summaries in them (Settings → Metadata → Keep original language).
+
+### Changed
+
+- A movie or an episode counts as watched 20 seconds before its credits instead
+  of at 90%. When Pley doesn't know where they begin, a movie does at 92.5% and
+  an episode still at 90%.
+
+### Fixed
+
+- Going back a little as a movie or an episode ends no longer counts it as
+  played twice or puts it back in Continue Watching, and neither does playing
+  on in a Plex or Jellyfin app that marked it watched itself.
+- On the web and on a Chromecast or an AirPlay device, a shorter version of a
+  movie or an episode left late in a longer one starts over instead of ending
+  at once.
+
+## [0.2.1] - 2026-12-30
+
+### Added
+
+- An administrator can change the rating of a movie, show or episode in Edit
+  details…, or through the API, and Plex and Jellyfin tools can set it too.
+- Reset to defaults, in Edit details…, undoes every edit of a title's details.
+  Unlocking one field brings its default back at once.
+- Pley installs as a package on Synology NAS models with a 64-bit ARM
+  processor, such as the DS118 and DS223, for playing files as they are:
+  Allow video transcoding, Seek previews and Detect intros and credits start
+  off there. A static Linux arm64 archive comes with it.
+- `.plexmatch` files, as in Plex, say which show a folder is and which seasons
+  and episodes its files are, when their names don't.
+
+### Changed
+
+- In Edit details…, every field has a lock, to keep it as it is without
+  changing it. A field you empty stays empty.
+- Continue Watching shows one unfinished episode of each show, the one its
+  Play button starts, not all of them.
+- Generating seek previews for MKV files is now much faster, especially for
+  media on hard disks and network shares.
+
+### Fixed
+
+- Skip Credits and Up Next no longer come minutes early in episodes with more
+  than one version. Pley checks those episodes again after the update.
+- An episode whose file is renamed to another number gets that episode's title
+  and details at once, not a day later.
+- Titles whose file or folder name leaves out accents get their details and
+  artwork: "Bjornstad" is found as "Björnstad".
+- A converted video whose picture, sound or subtitles end at different times
+  plays to its end, instead of stopping with an error. The next scan reads
+  every video again to find where it ends.
+- HEVC videos in MP4 files that wouldn't resume partway on Apple devices do.
+- The last thumbnail in a video's seek previews is no longer black.
+- Seek previews no longer show the same thumbnail several times in a row in
+  some videos. After the update, Pley makes your libraries' seek previews
+  again in the background, if it makes them after each scan.
+
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- An administrator can choose which version of a movie plays by default,
+  in its page's More menu → Default version…, and the version of a movie
+  or an episode you pick is remembered. Without either, each device plays
+  the version it plays best. Jellyfin apps play the version you picked,
+  else the default.
+- An administrator can name the edition of each version of a movie or an
+  episode, such as Director's Cut, in its page's More menu → Editions…,
+  in place of the one its file name gives; Plex tools can set a movie's
+  edition too.
+- In Settings → Libraries, choose Mixed to detect movies and TV shows in the
+  same folder or set each folder's type. Browse them together and in
+  collections. A mixed library has an icon of its own, and its
+  collections count titles, not only movies or shows. A library made mixed
+  can't be changed back.
+- Movie and TV libraries recognize RMVB and F4V files, including local paths in `.strm` files.
+- Jellyfin apps that can look for subtitles find them on OpenSubtitles
+  through Pley and add them to a title, or upload a file of their own. They
+  offer it once Settings > Metadata has an OpenSubtitles API key.
+- Audio and subtitle settings changed in a Jellyfin app are saved, and
+  Jellyfin apps start titles with the languages you chose.
+- Live TV channels that come as HLS in fragmented MP4 play and record.
+
+### Changed
+
+- The server answers many times faster when several people or apps use it at
+  once.
+- Large libraries, their filters and Home open faster, TV libraries with many
+  episodes most of all.
+- Posters and backdrops appear sooner the first time they are shown.
+- Playing or downloading a file as it is takes the server less processor
+  time.
+- Scans of movie libraries with many trailers and extras are faster.
+- The first start after this update takes longer on a very large server: over
+  a minute with 200,000 files.
+- The Docker tag `:0.1` stays at 0.1.34. If your container uses it, change it
+  to `:0.2` or `:latest` to keep getting updates.
+
+### Fixed
+
+- With TheIntroDB on, Skip Credits and Up Next wait for the story's end when
+  its times are too early or a scene comes during the credits. After the
+  update, episodes with its times have no Skip Credits until Pley has checked
+  them again, by itself.
+- Skip Credits and Up Next come in more episodes, and as soon as the credits
+  begin.
+- Skip Intro skips the whole opening where a file's chapters or TheIntroDB end
+  it early, and no longer a scene they take for it.
+- An episode or movie replaced by a longer or shorter version no longer keeps
+  the old one's Skip Intro and Skip Credits until Pley has checked the new one.
+- A show's Play no longer goes back to an episode left part way once later ones
+  were watched.
+- A picture several people or pages ask for at the same moment is no longer
+  sent to some of them at its full size.
+- Channel logos shown small have no dark edge.
+- Subtitles are no longer missing their end for good when a network share
+  drops while they are read, and a file that couldn't be read during a scan
+  is no longer taken for damaged. The next scan looks at such files again.
+- Drawings and notes in ASS subtitles no longer show as text.
+- The sound of some Live TV channels no longer plays seconds late.
+- Live TV channels whose sound comes apart from their picture no longer fail
+  to start at times when someone is already watching or recording them.
+- A copy, show or album that becomes a title of its own, because it was split
+  off, renamed or tagged anew, keeps the labels and the age rating you set
+  that hide it from a profile.
+- Jellyfin apps that ask for titles up to an age rating, as some
+  screensavers do, get only those.
+- Titles that sync tools such as CrossWatch mark watched through the
+  Jellyfin-compatible API keep the date they were watched, instead of the
+  time of the sync. A tool that asks for another account than its token's
+  gets an error, instead of that token's own titles.
+- Marking a show or a season watched keeps the dates of the episodes that
+  were watched already.
+- Signing in again in a browser ends its earlier session, which stayed in
+  the list of devices.
+- A damaged WebP picture can no longer make the server run out of memory.
+- Importing from Plex gives titles that were only marked watched in Pley, by
+  hand or by a sync tool, the dates they were watched on Plex. Import again
+  to correct those, where ten or more were marked at once.
+- Movies, shows and seasons get their details from TMDB even when an entry
+  in their cast or crew there is incomplete.
+- A Plex import's progress no longer shows a library as waiting again for a
+  moment once its scan is done.
+- Libraries can share a folder, or have one inside another's, such as Kids
+  inside Movies. Titles this left with nothing to play have their files
+  again after their library's next scan.
+- Playing a damaged file says that it can't be played, instead of showing a
+  server error.
+- In a short window, the form for a library shows why it wasn't saved.
+- On the web, playing on after a pause shows at once in the dashboard and on
+  your other devices.
 
 ## [0.1.34] - 2026-12-23
 
@@ -1779,7 +1932,9 @@ On Intel graphics:
 - First release with a version of its own (builds before it carried 0.2.0,
   the version every app shared).
 
-[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-23...HEAD
+[Unreleased]: https://github.com/pley-media-server/pley/compare/release-2026-12-30...HEAD
+[0.2.1]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-30
+[0.2.0]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29
 [0.1.34]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-23
 [0.1.33]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-22
 [0.1.32]: https://github.com/pley-media-server/pley/releases/tag/release-2026-12-21

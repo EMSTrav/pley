@@ -158,6 +158,10 @@
     "nfoToggle": "NFO-Dateien lesen",
     "language": "Titel und Zusammenfassungen",
     "languageHint": "Für TMDB und TheTVDB. TVmaze ist auf Englisch.",
+    "originalLanguages": "Originalsprache beibehalten",
+    "originalLanguagesHint": "Filme und Serien, die in diesen Sprachen gedreht wurden, behalten Titel und Zusammenfassungen in ihrer Originalsprache. Was in ihr fehlt, erscheint in der oben gewählten Sprache. Nicht für TVmaze. Bei einer Änderung werden alle Filme und Serien neu abgerufen.",
+    "originalLanguagesAdd": "Sprache hinzufügen…",
+    "originalLanguagesRemove": "{{language}} entfernen",
     "attribution": "Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert. TV-Metadaten von <tvdb>TheTVDB</tvdb>. TV-Daten von TVmaze stehen unter der Lizenz <license>CC BY-SA</license>; Musikdaten von MusicBrainz und Hörbuchdaten von Open Library sind gemeinfrei; Hörbuchdaten und Cover von Audnexus sowie Künstlerbilder von fanart.tv gehören ihren Eigentümern.",
     "introdb": {
       "label": "TheIntroDB verwenden",
@@ -422,7 +426,9 @@
     "description": "Ordner, die Pley auf Filme, Serien und Musik überwacht.",
     "sharedOrder": "Alle sehen sie in dieser Reihenfolge, sofern sie sie nicht selbst sortieren.",
     "items": {
+      "mixed_one": "{{count, number}} Titel",
       "movies_one": "{{count, number}} Film",
+      "mixed_other": "{{count, number}} Titel",
       "movies_other": "{{count, number}} Filme",
       "shows_one": "{{count, number}} Serie",
       "shows_other": "{{count, number}} Serien",
@@ -457,6 +463,11 @@
     "deleteMessage": "<name>{{name}}</name> und der zugehörige Wiedergabeverlauf werden aus Pley entfernt. Deine Mediendateien bleiben unberührt.",
     "deleted": "„{{name}}“ gelöscht",
     "kinds": {
+      "mixed": {
+        "label": "Gemischt",
+        "layout": "Filme und Serien im selben Ordner automatisch erkennen oder für jeden Ordner einen Typ wählen.",
+        "defaultName": "Gemischt"
+      },
       "movies": {
         "label": "Filme",
         "layout": "Filmname (Jahr)/Filmname (Jahr).mkv",
@@ -491,7 +502,12 @@
       "browse": "Durchsuchen…",
       "removePath": "{{path}} entfernen",
       "typePath": "…oder einen Ordnerpfad eingeben",
+      "auto": "Automatisch",
+      "mixedHint": "Vereint Filme und Serien in einer Mediathek.",
+      "mixedWarning": "Gemischte Mediatheken können zu Problemen bei der Erkennung und bei der Zuordnung von Metadaten führen.",
+      "folderKind": "Typ für {{path}}",
       "folderPath": "Ordnerpfad",
+      "mixedForGood": "Nach dem Speichern lässt sich das nicht rückgängig machen.",
       "layout": "Empfohlene Struktur: <path>{{layout}}</path>",
       "tmdbCollections": "Sammlungen aus TMDB erstellen",
       "tmdbCollectionsHint": "Fasst Filme anhand von TMDB zu Sammlungen zusammen. Schalte das aus, wenn du Sammlungen mit einem externen Tool wie Kometa verwaltest.",

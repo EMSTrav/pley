@@ -157,6 +157,10 @@
     "nfoToggle": "NFO 파일 읽기",
     "language": "제목 및 줄거리",
     "languageHint": "TMDB와 TheTVDB에 적용됩니다. TVmaze는 영어로 제공됩니다.",
+    "originalLanguages": "원래 언어 유지",
+    "originalLanguagesHint": "이 언어로 제작된 영화와 프로그램은 제목과 줄거리가 원래 언어로 표시되고, 없으면 위에서 고른 언어로 표시됩니다. TVmaze에는 적용되지 않습니다. 바꾸면 모든 영화와 프로그램의 정보를 다시 가져옵니다.",
+    "originalLanguagesAdd": "언어 추가…",
+    "originalLanguagesRemove": "삭제: {{language}}",
     "attribution": "이 제품은 TMDB API를 사용하지만 TMDB의 보증이나 인증을 받지 않았습니다. TV 메타데이터는 <tvdb>TheTVDB</tvdb>에서 가져옵니다. TVmaze의 TV 데이터는 <license>CC BY-SA</license> 라이선스를 따르며, MusicBrainz의 음악 데이터와 Open Library의 오디오북 데이터는 퍼블릭 도메인입니다. Audnexus의 오디오북 데이터와 커버, fanart.tv의 아티스트 사진은 각 소유자에게 권리가 있습니다.",
     "introdb": {
       "label": "TheIntroDB 사용",
@@ -421,6 +425,7 @@
     "description": "Pley가 영화, TV 프로그램, 음악을 감시하는 폴더입니다.",
     "sharedOrder": "모든 사용자에게 이 순서로 표시되며, 각자 직접 정렬할 수도 있습니다.",
     "items": {
+      "mixed_other": "작품 {{count, number}}편",
       "movies_other": "영화 {{count, number}}편",
       "shows_other": "프로그램 {{count, number}}개",
       "music_other": "아티스트 {{count, number}}명",
@@ -452,6 +457,11 @@
     "deleteMessage": "<name>{{name}}</name> 라이브러리와 시청 기록이 Pley에서 제거됩니다. 미디어 파일은 그대로 남습니다.",
     "deleted": "“{{name}}” 라이브러리를 삭제했습니다",
     "kinds": {
+      "mixed": {
+        "label": "혼합",
+        "layout": "같은 폴더의 영화와 TV 프로그램을 자동으로 구분하거나 폴더별로 유형을 선택하세요.",
+        "defaultName": "혼합"
+      },
       "movies": {
         "label": "영화",
         "layout": "영화 제목 (연도)/영화 제목 (연도).mkv",
@@ -486,7 +496,12 @@
       "browse": "찾아보기…",
       "removePath": "{{path}} 제거",
       "typePath": "…또는 폴더 경로 입력",
+      "auto": "자동 감지",
+      "mixedHint": "영화와 TV 프로그램을 한 라이브러리에 모아 둡니다.",
+      "mixedWarning": "혼합 라이브러리에서는 감지와 메타데이터 일치에 문제가 생길 수 있습니다.",
+      "folderKind": "폴더 유형({{path}})",
       "folderPath": "폴더 경로",
+      "mixedForGood": "저장하면 되돌릴 수 없습니다.",
       "layout": "권장 구조: <path>{{layout}}</path>",
       "tmdbCollections": "TMDB에서 컬렉션 만들기",
       "tmdbCollectionsHint": "TMDB 정보로 영화를 컬렉션으로 묶습니다. Kometa 같은 외부 도구로 컬렉션을 관리한다면 끄세요.",

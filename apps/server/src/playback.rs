@@ -13,8 +13,8 @@ use std::time::Duration;
 use parking_lot::Mutex;
 use pley_transcoder_api::{
     AudioCodec, AudioMode, AudioRequest, DolbyVisionLayer, DolbyVisionMode, DynamicRange, FileContainer, JobRequest,
-    JobStatus, MediaInfo, MediaStream, OutputRange, SegmentFormat, StreamKind, SubtitleBurnRequest, VariantRequest,
-    VideoCodec, VideoMode, VideoPlan, VideoRequest, default_video_kbps, video_range_label,
+    JobStatus, MediaInfo, MediaStream, OutputRange, SOUND_COPIED_MS, SegmentFormat, StreamKind, SubtitleBurnRequest,
+    VariantRequest, VideoCodec, VideoMode, VideoPlan, VideoRequest, default_video_kbps, video_range_label,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
@@ -89,6 +89,13 @@ pub struct Caps {
     /// Audio codecs sent as they are to a receiver or a TV.
     #[serde(default)]
     pub audio_passthrough: Option<Vec<String>>,
+    /// The codecs audio may be converted to, of those the player takes, for
+    /// one that may not take a codec as FFmpeg makes it: `["ac3", "aac"]`
+    /// for an Xbox, where FFmpeg's E-AC-3 was reported to play without
+    /// sound. It changes nothing of what is played or copied as it is, and
+    /// AAC stands in for whatever is left out.
+    #[serde(default)]
+    pub audio_convert: Option<Vec<String>>,
     /// The most channels the audio output takes: 2, 6, 8.
     #[serde(default)]
     pub audio_channels: Option<u32>,
@@ -229,6 +236,12 @@ impl Caps {
     fn decoded_channels(&self, codec: &str) -> Option<i64> {
         let limits = self.audio_decode_channels.as_ref().filter(|_| self.is_v2())?;
         limits.iter().filter(|(c, _)| c.eq_ignore_ascii_case(codec)).map(|(_, &most)| i64::from(most)).min()
+    }
+
+    /// Audio may be converted to this codec, as far as a version 2 player
+    /// says ([`Caps::audio_convert`]).
+    fn converts_to(&self, codec: &str) -> bool {
+        self.audio_convert.as_deref().filter(|_| self.is_v2()).is_none_or(|list| listed(list, codec))
     }
 
     /// The screen shows this dynamic range (version 2 names).
@@ -1464,15 +1477,18 @@ fn bit_depth(v: &MediaStream) -> i64 {
 /// The codec and channels audio is converted to: E-AC-3 5.1 for a
 /// multichannel output that takes E-AC-3 (decoded or passed through), else
 /// AC-3 5.1, else AAC with as many channels as the output takes (up to
-/// 5.1, and no more than the player decodes in AAC). Stereo sources, stereo
-/// outputs and players that don't say how many channels they have (the web)
-/// get stereo AAC. A track the player asked to have converted (`asked`,
+/// 5.1, and no more than the player decodes in AAC). E-AC-3 and AC-3 are
+/// passed over for a player that wants no conversions in them
+/// ([`Caps::audio_convert`]). Stereo sources, stereo outputs and players
+/// that don't say how many channels they have (the web) get stereo AAC. A
+/// track the player asked to have converted (`asked`,
 /// [`PlaybackRequest::convert_audio`]), as it does once it has failed on
 /// it, isn't made again in its own codec: E-AC-3 becomes AC-3 5.1 or AAC.
 fn converted_audio(caps: &Caps, source: &MediaStream, asked: bool) -> (AudioCodec, u32) {
     let output = caps.audio_channels.unwrap_or(2).max(1);
     let surround = output >= 6 && source.channels.unwrap_or(2) > 2;
-    let takes = |codec: &str| caps.plays_audio(codec, 6) && !(asked && source.codec == codec);
+    let takes =
+        |codec: &str| caps.plays_audio(codec, 6) && caps.converts_to(codec) && !(asked && source.codec == codec);
     if surround && takes("eac3") {
         (AudioCodec::Eac3, 6)
     } else if surround && takes("ac3") {
@@ -1514,6 +1530,13 @@ fn hls_copyable(codec: &str, format: SegmentFormat, h264_only: bool) -> bool {
         SegmentFormat::Ts => codec == "h264" || (codec == "hevc" && !h264_only),
         SegmentFormat::Fmp4 => matches!(codec, "h264" | "hevc" | "vp9" | "av1"),
     }
+}
+
+/// Whether silence follows `sound` for so long, while the picture of `video`
+/// goes on, that a stream can't copy it ([`SOUND_COPIED_MS`]).
+fn silence_follows(video: Option<&MediaStream>, sound: &MediaStream) -> bool {
+    let ends = video.and_then(|v| v.ends_ms).zip(sound.ends_ms);
+    ends.is_some_and(|(picture, sound)| picture - sound > SOUND_COPIED_MS)
 }
 
 /// Containers the browser can play natively (used when a file was never probed).
@@ -1679,7 +1702,7 @@ pub fn decide(file: &FileRow, info: Option<&MediaInfo>, streams: &[MediaStream],
     let audio_is_default = match (audio, default_audio) {
         (Some(a), Some(d)) => a.index == d.index,
         _ => true,
-    } || (v2 && caps.audio_track_switching == Some(true));
+    } || ((v2 || req.api == Api::Jellyfin) && caps.audio_track_switching == Some(true));
     if !audio_is_default {
         reasons.push("Audio track switching not supported.".into());
     }
@@ -1804,8 +1827,10 @@ pub fn decide(file: &FileRow, info: Option<&MediaInfo>, streams: &[MediaStream],
         }
     });
     let audio_req = audio.map(|a| {
-        // As the choice of the track counted on (streams::fit).
-        let copy = !req.convert_audio && crate::streams::AudioOut::stream_copies(caps, a);
+        // As the choice of the track counted on (streams::fit). Not for a
+        // download, which keeps each track as long as it is.
+        let silence_follows = !req.download && silence_follows(video, a);
+        let copy = !req.convert_audio && !silence_follows && crate::streams::AudioOut::stream_copies(caps, a);
         let (codec, channels) = converted_audio(caps, a, req.convert_audio);
         AudioRequest {
             stream_index: Some(a.index),
@@ -2351,7 +2376,8 @@ pub struct Sessions {
 /// several people may wait for it.
 #[derive(Debug, Default)]
 struct Conversion {
-    file_id: i64,
+    /// The files it was asked for of: one on disk, in each library that has it.
+    files: std::collections::BTreeSet<i64>,
     asked_by: std::collections::HashSet<i64>,
 }
 
@@ -2363,6 +2389,7 @@ pub struct Stopped {
     pub user_id: i64,
     pub client_id: Option<String>,
     pub item_id: i64,
+    pub file_id: i64,
     /// What the one who stopped it said, if anything.
     pub message: Option<String>,
     /// Its keyed addresses' key, so they answer `410` too.
@@ -2478,14 +2505,14 @@ impl Sessions {
     pub fn note_conversion(&self, id: &str, file_id: i64, user_id: i64) {
         let mut conversions = self.conversions.lock();
         let conversion = conversions.entry(id.to_owned()).or_default();
-        conversion.file_id = file_id;
+        conversion.files.insert(file_id);
         conversion.asked_by.insert(user_id);
     }
 
-    /// The file conversion `id` is made of; `None` for one not asked for
-    /// since the server started (asked again, it is known again).
-    pub fn conversion_file(&self, id: &str) -> Option<i64> {
-        self.conversions.lock().get(id).map(|c| c.file_id)
+    /// The files conversion `id` was asked for of; none for one not asked
+    /// for since the server started (asked again, it is known again).
+    pub fn conversion_files(&self, id: &str) -> Vec<i64> {
+        self.conversions.lock().get(id).map(|c| c.files.iter().copied().collect()).unwrap_or_default()
     }
 
     /// `user_id` doesn't want conversion `id` any more: whether nobody else
@@ -2690,6 +2717,7 @@ impl Sessions {
                 user_id: session.user_id,
                 client_id: session.client_id.clone(),
                 item_id: session.item_id,
+                file_id: session.file_id,
                 message,
                 media_key: session.media_key.clone(),
                 at: now,
@@ -3151,6 +3179,7 @@ mod tests {
             external_subs: "[]".into(),
             fingerprint: None,
             added_subs: "[]".into(),
+            edited_edition: None,
         }
     }
 
@@ -3494,6 +3523,27 @@ mod tests {
         let d = decide(&file("mp4", 5_000_000), Some(&i), &i.streams, &req);
         assert_eq!(d.method, Method::Remux);
         assert_eq!(d.audio.unwrap().stream_index, Some(2));
+    }
+
+    #[test]
+    fn sound_that_ends_well_before_the_picture_is_converted_to_go_on_as_silence() {
+        let mut i = info("h264", &["aac"], DynamicRange::Sdr);
+        let mut sound = |ends: Option<i64>, download: bool| {
+            (i.streams[0].ends_ms, i.streams[1].ends_ms) = (Some(60_000), ends);
+            let req = PlaybackRequest { download, ..request() };
+            let d = decide(&file("mkv", 5_000_000), Some(&i), &i.streams, &req);
+            assert_eq!((d.method, d.video.unwrap().mode), (Method::Remux, VideoMode::Copy), "{ends:?}");
+            let made = d.audio.unwrap();
+            (made.mode, made.codec, d.reasons)
+        };
+        let copied = sound(None, false);
+        assert_eq!(copied.0, AudioMode::Copy, "a file whose tracks' ends aren't known");
+        assert_eq!(sound(Some(50_000), false), copied);
+        let made = sound(Some(49_000), false);
+        assert_eq!((made.0, made.1), (AudioMode::Transcode, AudioCodec::Aac));
+        assert_eq!(made.2, copied.2, "the player takes the codec");
+        // A file has each track as long as it is.
+        assert_eq!(sound(Some(49_000), true).0, AudioMode::Copy);
     }
 
     #[test]

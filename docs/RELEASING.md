@@ -10,7 +10,8 @@ names), with each unit's notes. Each
 unit's notes are folded under its name and version, so readers open only
 their app's; a release of one unit shows them open. The first release is `release-2026-11-01`, for 0.1.1; the
 versions before it have no tag, and the changelogs link them to the source
-at their commit.
+at their commit. [Updating](guide/install/updating.md) in the user guide has
+what people do with a release.
 
 ## Releasing
 
@@ -121,28 +122,35 @@ the tags, so fetch them first (`git fetch --tags`).
 
 | Unit | What | Version in | Release files |
 |---|---|---|---|
-| `server` | The server, its transcoder and the web app it embeds | `apps/server/Cargo.toml`, `apps/transcoder/Cargo.toml`, `packages/transcoder-api/Cargo.toml`, `apps/web/package.json` | `pley-server-<version>-<os>-<arch>.zip`/`.tar.gz` (`linux-x86_64`, `linux-arm64`, `linux-x86_64-static`, `windows-x86_64`, `macos-arm64`), the Windows installer `…-windows-x86_64-setup.exe`, the Mac app PleyServer `…-macos-arm64.dmg`, the Synology package `…-synology-x86_64.spk`, the Docker image `ghcr.io/pley-media-server/pley:<version>`, `:<major>.<minor>` and `:latest` |
+| `server` | The server, its transcoder and the web app it embeds | `apps/server/Cargo.toml`, `apps/transcoder/Cargo.toml`, `packages/transcoder-api/Cargo.toml`, `apps/web/package.json` | `pley-server-<version>-<os>-<arch>.zip`/`.tar.gz` (`linux-x86_64`, `linux-arm64`, `linux-x86_64-static`, `linux-arm64-static`, `windows-x86_64`, `macos-arm64`), the Windows installer `…-windows-x86_64-setup.exe`, the Mac app PleyServer `…-macos-arm64.dmg`, the Synology packages `…-synology-x86_64.spk` and `…-synology-arm64.spk`, the Docker image `ghcr.io/pley-media-server/pley:<version>`, `:<major>.<minor>` and `:latest` |
 | `desktop` | The desktop app (Tauri) | `apps/desktop/package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` | `pley-desktop-<version>-<os>-<arch>` `.msi`, `-setup.exe`, `.dmg`, `.deb`, `.rpm`, `.AppImage` |
 | `android` | Phones, tablets, Android TV, Fire TV | `apps/android/app/build.gradle.kts` (`appVersion`) | `pley-android-<version>.apk`, `pley-android-<version>-play.aab` |
 | `samsung` | Samsung TVs, the web app (`apps/tizen`) | `apps/tizen/package.json`, `config.xml` | `pley-samsung-web-<version>.wgt`, unsigned, which its user signs with their own Samsung certificate ([TV_PLATFORMS.md](TV_PLATFORMS.md#installing-a-release-of-the-web-app)) |
 | `samsung-native` | Samsung TVs, the native app (`apps/tizen-native`, Tizen .NET) | `apps/tizen-native/Directory.Build.props`, `src/Pley.Tv.Tizen/tizen-manifest.xml` | `pley-samsung-native-<version>.tpk`, with Tizen's default certificate, which its user signs again with their own Samsung one ([TV_PLATFORMS.md](TV_PLATFORMS.md#installing-a-release)) |
 | `lg` | LG TVs (`apps/webos`, a native app) | `apps/webos/appinfo.json`, `apps/webos/crates/app/Cargo.toml` (`pley-lg`) | `pley-lg-<version>.ipk` |
+| `xbox` | Xbox consoles (`apps/xbox`, a native UWP app), in development | `apps/xbox/crates/app/Cargo.toml` (`pley-xbox`), `apps/xbox/package/AppxManifest.xml` | `pley-xbox-<version>.msixbundle`, which a console in Developer Mode installs, and `pley-xbox-<version>.msixupload`, for the Microsoft Store, once the app has its identity there ([XBOX.md](XBOX.md)) |
 | `kodi` | The Kodi add-on | `apps/kodi/plugin.video.pley/addon.xml` | `plugin.video.pley-<version>.zip` |
 | `roku` | The Roku app | `apps/roku/manifest` (major, minor, build), `apps/roku/package.json` | `pley-roku-<version>.zip` |
 
 - In a release's name the units are Media Server, Desktop, Android,
-  Samsung (the native app; the web one is Samsung (web)), LG, Kodi and
-  Roku, in that order.
+  Samsung (the native app; the web one is Samsung (web)), LG, Xbox, Kodi
+  and Roku, in that order.
 - The lock files record the versions too; `version.mjs set` updates them.
 - The transcoder, the protocol crate and the web app carry the server's
   version: they ship only inside the server's release files. The server and
   transcoder check compatibility with the protocol's `api_version`.
 - `packages/tv`, `packages/picture-subtitles` and
   `packages/placeholder` have no version: the apps that use them build
-  them in. Neither do the LG app's other crates: they
-  are built into its one binary.
+  them in. Neither do the LG and Xbox apps' other crates: they are built
+  into each app's one binary.
 - webOS takes three numbers for a version, with no suffix.
-- Each unit's `CHANGELOG.md` is in its folder.
+- An Xbox package's version has a fourth number, which the Microsoft Store
+  keeps for itself: `AppxManifest.xml` says `1.2.3.0` for 1.2.3. The Store
+  takes no package whose first number is 0, so the versions sent to it
+  start at 1.0.0.
+- Each unit's `CHANGELOG.md` is in its folder. A new unit's starts with a
+  section for the version of its first builds, linked to their commit, and
+  what the app does under Unreleased; its first bump puts it in a release.
 - Builds show their commit beside the version, as "0.0.1 (1a2b3c4d5)"
   (`scripts/commit.mjs`, `PLEY_COMMIT`).
 
@@ -177,11 +185,12 @@ workflow's `on.paths` has the exact list.
 | Samsung TV | `apps/tizen`, `packages/tv` and the packages they are built with, the root `package.json` and `bun.lock`, `scripts/commit.mjs` |
 | Samsung TV (native) | `apps/tizen-native`, `packages/tv/test/fixtures`, `scripts/check-nuget-licenses.mjs`, `scripts/commit.mjs` |
 | LG TV | `apps/webos`, `deny.toml`, `rustfmt.toml`, the license and version scripts |
+| Xbox | `apps/xbox`, what it uses of `apps/webos` and `packages`, `deny.toml`, `rustfmt.toml`, the license and version scripts |
 | Kodi | `apps/kodi`, and the server's Rust code: its end-to-end test runs against a server built from the same commit (a pull request that changes the server alone runs only that test) |
 | Roku | `apps/roku`, the root `package.json` (Bun's version) |
 | Apple | `apps/apple` (not its Markdown) |
 | FFmpeg | `deploy/ffmpeg` on master: publishes the Docker image's FFmpeg, and the Windows and macOS builds ([deploy/ffmpeg](../deploy/ffmpeg/README.md)) |
-| Repository | `.github/workflows/`, the version and release scripts, any `CHANGELOG.md`, `README.md`, a unit's version (the first file in its "Version in") |
+| Repository | `.github/workflows/`, the version and release scripts, `deploy/stores`, any `CHANGELOG.md`, `README.md`, a unit's version (the first file in its "Version in") |
 | Release | A unit's version on master (the first file in its "Version in") |
 
 Repository also fails a pull request whose merge would leave a unit's
@@ -217,10 +226,10 @@ changes the workflow itself runs them all.
 | Jobs | Run for a pull request that changes |
 |---|---|
 | Rust, on Linux and Windows and at its minimum version | Anything but the web app, the image's recipe, the packaging and the docs |
-| Rust on macOS | A file with code for macOS (`target_os = "macos"`), `Cargo.toml`, `Cargo.lock`, the macOS FFmpeg |
+| Rust on macOS | A Rust file with code that only a Mac compiles, `Cargo.toml`, `Cargo.lock`, the script that gets its FFmpeg |
 | The web app's checks and build | Anything but the Rust code, the image's recipe, the packaging and the docs |
 | License boundary | `Cargo.toml`, `Cargo.lock`, `deny.toml`, the license script |
-| Docker image | Anything the image is built from, but not the web app's sources alone, which the web app's build compiles |
+| Docker image | Anything the image is built from |
 | Docker image for arm64 | What only the image's build reads (`deploy/docker`, `deploy/ffmpeg`, `.dockerignore`, `Cargo.lock`): the Rust jobs build its code on arm64 already |
 | Windows installer, Synology package, Mac app, around stand-ins for the programs | What each is made from: its folder in `deploy`, its build script, the server's icons |
 | Windows and macOS FFmpeg | `deploy/ffmpeg` |
@@ -280,6 +289,9 @@ by address and SHA-256, then runs `cargo xtask check`, packs
 the .ipk and reads it back; it keeps the package (`lg-ipk`) and the binary
 before stripping (`lg-symbols`) as artifacts. A release adds the package
 as `pley-lg-<version>.ipk` ([LG.md](LG.md#releases)).
+
+Xbox checks its version, formats, lints and tests `apps/xbox`, checks its
+licenses and builds its package ([XBOX.md](XBOX.md#publishing)).
 
 Samsung TV checks its version, type-checks and tests the app and builds
 it; a release adds its unsigned .wgt as `pley-samsung-web-<version>.wgt`

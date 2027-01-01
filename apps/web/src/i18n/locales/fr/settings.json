@@ -159,6 +159,10 @@
     "nfoToggle": "Lire les fichiers NFO",
     "language": "Titres et résumés",
     "languageHint": "Pour TMDB et TheTVDB. TVmaze est en anglais.",
+    "originalLanguages": "Garder la langue d’origine",
+    "originalLanguagesHint": "Les films et séries tournés dans ces langues y gardent leurs titres et résumés, ou les ont dans la langue ci-dessus s’ils manquent. Pas pour TVmaze. Tout changement récupère à nouveau tous les films et séries.",
+    "originalLanguagesAdd": "Ajouter une langue…",
+    "originalLanguagesRemove": "Retirer {{language}}",
     "attribution": "Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB. Métadonnées TV de <tvdb>TheTVDB</tvdb>. Les données TV de TVmaze sont sous licence <license>CC BY-SA</license> ; les données musicales de MusicBrainz et celles des livres audio d’Open Library sont dans le domaine public ; les données et couvertures de livres audio d’Audnexus et les images d’artistes de fanart.tv appartiennent à leurs ayants droit.",
     "introdb": {
       "label": "Utiliser TheIntroDB",
@@ -423,8 +427,11 @@
     "description": "Les dossiers que Pley surveille pour les films, les séries et la musique.",
     "sharedOrder": "Tout le monde les voit dans cet ordre, à moins de trier les siennes.",
     "items": {
+      "mixed_one": "{{count, number}} titre",
       "movies_one": "{{count, number}} film",
+      "mixed_many": "{{count, number}} de titres",
       "movies_many": "{{count, number}} de films",
+      "mixed_other": "{{count, number}} titres",
       "movies_other": "{{count, number}} films",
       "shows_one": "{{count, number}} série",
       "shows_many": "{{count, number}} de séries",
@@ -462,6 +469,11 @@
     "deleteMessage": "<name>{{name}}</name> et son historique de visionnage seront retirés de Pley. Vos fichiers multimédias ne sont pas touchés.",
     "deleted": "« {{name}} » supprimée",
     "kinds": {
+      "mixed": {
+        "label": "Mixte",
+        "layout": "Détectez les films et les séries dans un même dossier ou choisissez un type par dossier.",
+        "defaultName": "Mixte"
+      },
       "movies": {
         "label": "Films",
         "layout": "Nom du film (Année)/Nom du film (Année).mkv",
@@ -496,7 +508,12 @@
       "browse": "Parcourir…",
       "removePath": "Retirer {{path}}",
       "typePath": "…ou saisissez le chemin d’un dossier",
+      "auto": "Automatique",
+      "mixedHint": "Réunit films et séries dans une seule bibliothèque.",
+      "mixedWarning": "Les bibliothèques mixtes peuvent poser des problèmes de détection et de correspondance des métadonnées.",
+      "folderKind": "Type de contenu de {{path}}",
       "folderPath": "Chemin du dossier",
+      "mixedForGood": "Une fois enregistré, ce choix est définitif.",
       "layout": "Organisation recommandée : <path>{{layout}}</path>",
       "tmdbCollections": "Créer les collections depuis TMDB",
       "tmdbCollectionsHint": "Regroupe les films dans les collections de TMDB. Désactivez cette option si vous gérez les collections avec un outil externe, comme Kometa.",

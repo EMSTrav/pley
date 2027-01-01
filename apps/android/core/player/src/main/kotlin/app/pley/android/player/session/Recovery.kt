@@ -13,6 +13,9 @@ enum class FallbackReason {
 
     /** The original didn't play smoothly here. */
     NotSmooth,
+
+    /** The original has no index to seek by. */
+    NotSeekable,
 }
 
 /** Why playback gave up. */
@@ -57,12 +60,17 @@ enum class Failure {
  * - Direct play that the device can't decode or open: a remux when the
  *   video is H.264 or HEVC and only the container or the audio failed,
  *   else a transcode; each once.
+ * - Direct play answered 416: the file is cut short, its index or the place
+ *   to start from past its end. The same as one the device can't open: the
+ *   server's FFmpeg plays what there is of it.
  * - 404 or 410 ("playback session expired") or an unreadable playlist: a
  *   new session at the position, at most 3 times.
  * - Network errors (after the engine's own retries): a new session, at most 3.
  * - A 12 s stall: a direct play that has data but doesn't move becomes a
  *   transcode; a stream asks the server first ([Action.CheckServer]); a
  *   stream that keeps stopping gets one new session, a starving one up to 3.
+ * - A file without an index, which the player can't seek in ([onNotSeekable]):
+ *   a remux from where it was to play, which the server makes seekable.
  * - Media that ends where it started, long before its end ([onEndedShort]):
  *   a direct play becomes a transcode, a stream gets one new session, then
  *   it fails. It never counts as the end.
@@ -161,7 +169,11 @@ class Recovery {
     fun decide(error: EngineError, method: PlaybackMethod, videoCodec: String?, audioCodec: String? = null): Action = when (error) {
         is EngineError.Unsupported -> refusedBefore(error) ?: refuseAudio(error, audioCodec?.lowercase())
             ?: fallback(method, videoCodec, partial = error.audio || error.container, detail = error.detail)
-        is EngineError.Http -> if (error.status == 404 || error.status == 410) expired(error.detail) else networkError(error.detail)
+        is EngineError.Http -> when {
+            error.status == 404 || error.status == 410 -> expired(error.detail)
+            error.status == 416 && method == PlaybackMethod.Direct -> fallback(method, videoCodec, partial = true, detail = error.detail)
+            else -> networkError(error.detail)
+        }
         is EngineError.Playlist -> expired(error.detail)
         is EngineError.Network -> networkError(error.detail)
         is EngineError.Other -> Action.Fail(Failure.Engine, error.detail)
@@ -299,6 +311,24 @@ class Recovery {
     fun playOriginal() {
         fallbackMode = null
         fallbackReason = null
+    }
+
+    /**
+     * The file playing as it is can't be sought in, and is to play from
+     * elsewhere: a remux, whose video the server copies where it can. Kept
+     * for the item: the file is no different the next time.
+     */
+    fun onNotSeekable() {
+        remuxTried = true
+        switchTo(PlaybackMode.Remux, FallbackReason.NotSeekable)
+    }
+
+    /** The server can't make the stream [onNotSeekable] asks for: the original plays on. Whether that is what was asked. */
+    fun notSeekableRefused(): Boolean {
+        if (fallbackReason != FallbackReason.NotSeekable) return false
+        remuxTried = false
+        playOriginal()
+        return true
     }
 
     /** Another quality chosen: its own mode, as on the web. */
