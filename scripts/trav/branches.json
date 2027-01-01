@@ -1,0 +1,201 @@
+{
+  "branches": {
+    "audiobooks": {
+      "how": "upstream",
+      "at": "619f268cc",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/audiobooks": {
+      "how": "upstream",
+      "at": "054657c30",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/audiobook_metadata": {
+      "how": "upstream",
+      "at": "12e7aae40",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/channel_guide_address": {
+      "how": "upstream",
+      "at": "22fdd9018",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/dashboard_network": {
+      "how": "upstream",
+      "at": "0b7faa79e",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/live_tv_overhaul": {
+      "how": "upstream",
+      "at": "50e018b4b",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/web_sidebar_collapse": {
+      "how": "upstream",
+      "at": "ce7dc3b58",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "fix/aac_copy_into_mp4": {
+      "how": "upstream",
+      "at": "26c0a079d",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "fix/live_tv_browser_4k": {
+      "how": "upstream",
+      "at": "892bb2717",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "fix/live_tv_direct_stutter": {
+      "how": "upstream",
+      "at": "51a041b1b",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "fix/live_tv_mobile_fullscreen": {
+      "how": "upstream",
+      "at": "cd4d73df0",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "fix/movies_same_tmdb_id": {
+      "how": "upstream",
+      "at": "5983e74e5",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/apple_home_look": {
+      "how": "upstream",
+      "at": "095c71376",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/apple_library_picker": {
+      "how": "upstream",
+      "at": "851681fae",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/apple_listen_tab": {
+      "how": "upstream",
+      "at": "f49983935",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/apple_search_and_library_look": {
+      "how": "upstream",
+      "at": "34f6a4da3",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/apple_tv_layout": {
+      "how": "upstream",
+      "at": "72423da65",
+      "why": "merged into the main repository, as one commit or reworked"
+    },
+    "feature/browser_dts_truehd": {
+      "how": "copied",
+      "at": "e3ac6e89e",
+      "why": "its commits are in as copies"
+    },
+    "feature/tv_shuffle": {
+      "how": "left out",
+      "at": "5174e3548",
+      "why": "Trav's web and server Shuffle is in, and the Up Next fix; the maintainer's later commits for the TV apps and the web player's layout aren't"
+    }
+  },
+  "features": {
+    "Watch Together": {
+      "file": "apps/server/src/rooms.rs",
+      "has": "pub "
+    },
+    "AI music mixes": {
+      "file": "apps/server/src/mixes.rs",
+      "has": "pub async fn"
+    },
+    "AI playlists and collections": {
+      "file": "apps/web/src/pages/LibraryPage.tsx",
+      "has": "<MakeThemedListModal"
+    },
+    "Shuffle for shows": {
+      "file": "apps/web/src/pages/item/ShowView.tsx",
+      "has": "useShuffleEpisodes"
+    },
+    "Shuffle over Up Next": {
+      "file": "apps/web/src/player/VideoPlayer.tsx",
+      "has": "shuffleTurn"
+    },
+    "The player's Episodes list and Previous": {
+      "file": "apps/web/src/player/VideoPlayer.tsx",
+      "has": "<EpisodesMenu"
+    },
+    "Albums in a music library": {
+      "file": "apps/web/src/pages/LibraryPage.tsx",
+      "has": "albums"
+    },
+    "Continue Watching, one per show": {
+      "file": "apps/server/src/settings.rs",
+      "has": "continue_watching_one_per_show"
+    },
+    "The next library scans while the last one's details come": {
+      "file": "apps/server/src/library/scanner.rs",
+      "has": "waited"
+    },
+    "DTS and TrueHD as they are": {
+      "file": "apps/web/src/lib/caps.ts",
+      "has": "codecs.push(\"truehd\")"
+    },
+    "DTS and TrueHD that play in silence are converted": {
+      "file": "apps/web/src/player/VideoPlayer.tsx",
+      "has": "onSilence"
+    },
+    "Converted video stays at its size after a seek": {
+      "file": "apps/web/src/player/VideoPlayer.tsx",
+      "has": "coldStartConfig(Hls)"
+    },
+    "Live TV's sound gaps are filled": {
+      "file": "apps/transcoder/src/live.rs",
+      "has": "always encoded again, never copied"
+    },
+    "The Automatic tone mapping hint": {
+      "file": "apps/web/src/pages/settings/TranscoderSettings.tsx",
+      "has": "autoHandsOff"
+    },
+    "Migration safety": {
+      "file": "apps/server/src/db.rs",
+      "has": "explain_migration"
+    },
+    "The old test build's migration 70 is forgotten": {
+      "file": "apps/server/src/db.rs",
+      "has": "forget_test_build_migration(&write)"
+    },
+    "Artists' pictures": {
+      "file": "apps/server/src/providers/fanart.rs",
+      "has": "fn "
+    },
+    "Network on the dashboard": {
+      "file": "apps/server/src/traffic.rs",
+      "has": "fn "
+    },
+    "Live TV failover": {
+      "file": "apps/server/src/livetv/mod.rs",
+      "has": "pub failover"
+    },
+    "Audiobooks": {
+      "file": "apps/server/src/providers/books.rs",
+      "has": "Audnexus"
+    },
+    "Copies of a movie are one": {
+      "file": "apps/server/src/library/merge.rs",
+      "has": "pub async fn same_movies"
+    },
+    "The sidebar narrows": {
+      "file": "apps/web/src/components/Sidebar.tsx",
+      "has": "collapsed"
+    },
+    "Apple: Manage server": {
+      "file": "apps/apple/Pley/Screens/DashboardViews.swift",
+      "has": "View"
+    },
+    "Apple: Make a Mix": {
+      "file": "apps/apple/Pley/Screens/MixViews.swift",
+      "has": "View"
+    },
+    "Apple: Listen": {
+      "file": "apps/apple/Pley/Screens/ListenView.swift",
+      "has": "View"
+    }
+  }
+}
