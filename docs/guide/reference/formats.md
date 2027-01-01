@@ -63,7 +63,7 @@ sound, find your app:
 
 | App | Dolby Digital and Digital Plus | Dolby TrueHD | DTS |
 |---|---|---|---|
-| Web and desktop | If the browser does | No | No |
+| Web and desktop | If the browser does | If the browser does | If the browser does |
 | Android | If the device or receiver does | If the device or receiver does | If the device or receiver does |
 | Samsung TV | Yes | No | No |
 | LG TV | Yes | On some TVs, with [an experiment](../apps/lg.md#try-dolby-vision-fel-and-truehd) | On webOS 4. On some newer TVs, if the receiver does |

@@ -52,6 +52,8 @@ function audioCodecs(el: HTMLMediaElement): string[] {
   if (probe(el, 'audio/ogg; codecs="vorbis"') || probe(el, 'audio/webm; codecs="vorbis"')) codecs.push("vorbis");
   if (probe(el, 'audio/mp4; codecs="ac-3"')) codecs.push("ac3");
   if (probe(el, 'audio/mp4; codecs="ec-3"')) codecs.push("eac3");
+  if (probe(el, 'audio/mp4; codecs="dtsc"')) codecs.push("dts");
+  if (probe(el, 'audio/mp4; codecs="mlpa"')) codecs.push("truehd");
   if (probe(el, 'audio/mp4; codecs="alac"')) codecs.push("alac");
   if (probe(el, 'audio/wav; codecs="1"') || probe(el, "audio/wav")) codecs.push("pcm_s16le", "pcm_s24le");
   return codecs;

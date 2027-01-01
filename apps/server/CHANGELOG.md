@@ -9,6 +9,11 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- DTS and Dolby TrueHD sound plays without being converted in browsers that can
+  play it.
+
 ## [0.2.2] - 2027-01-01
 
 ### Added
