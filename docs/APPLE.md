@@ -2053,8 +2053,8 @@ fixtures. On iPhone, iPad and Mac:
   list again; it reads on 30 at a time as it scrolls. Once it shows, the
   person's news is seen and the number goes.
 - **A library title** from a request shows its stage under its buttons,
-  with the download's bar, and a show with seasons left to ask for
-  offers Request more seasons, which opens its page with Which seasons?.
+  with the download's bar, and a show with seasons left to ask for has
+  Request more seasons in More, which opens its page with Which seasons?.
 - **News** (ready to watch, approved, declined; for administrators, new
   requests and ones that couldn't be sent) shows as a toast with Open:
   ready to watch opens the title, the rest the list. It never shows over
@@ -2127,8 +2127,8 @@ On Apple TV, as on Android TV:
   help. Before anything is typed there is no Discover card: the rail is
   the way in.
 - **A library title** from a request shows its stage under its facts,
-  with the download's bar, and a show with seasons left to ask for offers
-  Request more seasons beside Play.
+  with the download's bar, and a show with seasons left to ask for has
+  Request more seasons in More.
 - **News**: only what became ready to watch pops up, at the bottom right
   with the title's poster (a green tick without one), Open and Close,
   once the remote has rested for 1.5 s and nothing holds it (a panel, a
@@ -2151,11 +2151,11 @@ On iPhone and iPad, an administrator manages the server's libraries,
 accounts and invitations, and sees its dashboard, as Settings in the web
 app and Manage server on Android's phones do: Me → **Manage server**
 lists those parts, in the web's order, and each does what its web page
-does. The server's settings, its network, the transcoder and Live TV's
-sources hold its keys and passwords, and stay in the web app: the server
-doesn't let apps read or change them. Requests' settings and Live TV's
-channels and tuners are managed there too, and the page says so;
-troubleshooting, whose log can name anything, is there as well.
+does. The server's settings, its network, the transcoder, Live TV's
+sources and webhooks hold its keys and passwords, and stay in the web
+app: the server doesn't let apps read or change them. Requests' settings
+and Live TV's channels and tuners are managed there too, and the page says
+so; troubleshooting, whose log can name anything, is there as well.
 
 The app asks for the `server` scope as it signs in in the browser
 ([Signing in](#signing-in)), and the administrator gives it by ticking

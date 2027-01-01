@@ -1227,7 +1227,7 @@ On Android TV and Fire TV, as on the Samsung, LG and Xbox apps:
   the row says why, with Retry where trying again may help.
 - **A library title** from a request shows its stage under its facts,
   with the download's progress, and a show with seasons left to ask for
-  offers Request more seasons beside its play button.
+  offers Request more seasons in its … menu.
 - **News**: only what became ready to watch pops up, at the bottom right
   with the title's poster, Open and Close, once the remote has rested for
   1.5 s and nothing else holds focus (the open rail, a panel, a dialog,
@@ -1251,8 +1251,9 @@ On phones and tablets, an administrator manages the server's libraries,
 accounts and invitations, and sees its dashboard, as Settings in the web
 app does: Me → **Manage server** lists those parts, in the web's order,
 and each does what its web page does. The server's settings, its network,
-the transcoder and Live TV's sources hold its keys and passwords, and stay
-in the web app: the server doesn't let apps read or change them. Requests'
+the transcoder, Live TV's sources and webhooks hold its keys and
+passwords, and stay in the web app: the server doesn't let apps read or
+change them. Requests'
 settings and Live TV's channels and tuners are managed there too, and the
 page says where they are. Moving from Plex, which signs in to Plex,
 forgetting AirPlay pairings and troubleshooting, whose log can name
@@ -2141,8 +2142,8 @@ base64 -w0 pley-release.keystore   # the ANDROID_KEYSTORE_BASE64 secret
 
 - Downloads are on phones and tablets only; TVs stream everything.
 - Managing the server is on phones and tablets only, and leaves the
-  server's settings, network, transcoder, requests and Live TV to the web
-  app.
+  server's settings, network, transcoder, requests, Live TV and webhooks
+  to the web app.
 - No Watch Next row on phones or Fire TV.
 - Android Auto's videos are in the sideloaded build only. Its Artists tab
   lists the first 500 artists of a library by name and its Books tab the
