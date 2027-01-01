@@ -2,8 +2,6 @@
 //! that fit a few words, found by Pley or chosen by a stand-in for an
 //! OpenAI-compatible AI service, kept as playlists or collections.
 
-mod common;
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -13,7 +11,7 @@ use axum::routing::post;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 
-use common::TestApp;
+use crate::common::TestApp;
 
 /// What the stand-in AI service was asked: the Authorization it got, and the body.
 type Asked = Arc<Mutex<Vec<(Option<String>, Value)>>>;

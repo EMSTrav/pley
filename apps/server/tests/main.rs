@@ -71,6 +71,7 @@ mod shared_folders;
 mod smart_collections;
 mod stop_session;
 mod strm;
+mod themed;
 mod tmdb;
 mod transcoding;
 mod troubleshooting;
