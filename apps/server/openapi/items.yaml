@@ -1,5 +1,30 @@
 # Movies, shows, music and audiobooks: details, editing, pictures, subtitles and people.
 paths:
+  /api/items:
+    get:
+      operationId: listItemsById
+      tags: [Items]
+      summary: List titles by their ids
+      description: |
+        The titles in the order asked, for a player that shows its queue a page at a time. Those the
+        profile may not see, or that don't exist, are left out.
+      security: [{session: []}, {app: [library]}]
+      parameters:
+        - name: ids
+          in: query
+          description: >-
+            The ids, with commas between, 200 at most, else `400`. Without any, the list is empty.
+          explode: false
+          schema:
+            type: array
+            items: {type: integer, format: int64}
+      responses:
+        '200':
+          description: The titles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ItemList'}
+        default: {$ref: '#/components/responses/Error'}
   /api/items/{id}:
     get:
       operationId: getItem
@@ -351,6 +376,28 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MaybeItem'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/items/{id}/episodes:
+    get:
+      operationId: listEpisodeIds
+      tags: [Items]
+      summary: List the episodes a show or season plays
+      description: |
+        The ids of its episodes, to fill a player's queue. Any other kind answers `400`.
+      security: [{session: []}, {app: [library]}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: shuffle
+          in: query
+          description: >-
+            Gives them in a random order, each once. Without it, they are in the order they play.
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: The episodes' ids.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EpisodeIds'}
         default: {$ref: '#/components/responses/Error'}
   /api/items/{id}/related:
     get:
@@ -934,6 +981,18 @@ paths:
         default: {$ref: '#/components/responses/Error'}
 components:
   schemas:
+    EpisodeIds:
+      type: object
+      description: The episodes a show or season plays.
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          description: Their ids, in the order to play them.
+          items: {type: integer, format: int64}
+      examples:
+        - ids: [412, 413, 414]
+
     ItemDetail:
       description: |
         A title with everything about it.

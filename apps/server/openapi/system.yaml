@@ -1759,6 +1759,11 @@ components:
           description: >-
             The country whose age ratings are used, by its two letters, such as `NZ`. `""` (default)
             for the country in `metadata_language`.
+        continue_watching_one_per_show:
+          type: boolean
+          description: >-
+            Whether Continue Watching has each show once, with the episode played last: the one left
+            part way or the one next up. Off by default.
         tv_metadata:
           type: string
           description: >-
@@ -1784,6 +1789,22 @@ components:
           type: boolean
           description: >-
             Whether Open Library and Audnexus are asked about audiobooks. On by default.
+        ai_mixes:
+          type: boolean
+          description: >-
+            Whether an AI service chooses, orders and names the tracks of mixes. It needs
+            `ai_endpoint` and `ai_model`, else `400`. Off by default.
+        ai_endpoint:
+          type: string
+          description: >-
+            The address of a service with OpenAI's chat API, such as `https://api.openai.com/v1`,
+            500 characters at most. `""` by default.
+        ai_model:
+          type: string
+          description: The model to ask, 200 characters at most. `""` by default.
+        ai_api_key:
+          type: string
+          description: The service's key, or `""` (default) for one that needs none.
         read_nfo:
           type: boolean
           description: >-
@@ -2036,12 +2057,17 @@ components:
             - metadata_language
             - original_languages
             - country
+            - continue_watching_one_per_show
             - tv_metadata
             - tvdb_api_key
             - tvdb_pin
             - music_metadata
             - fanart_api_key
             - book_metadata
+            - ai_mixes
+            - ai_endpoint
+            - ai_model
+            - ai_api_key
             - read_nfo
             - strm_files
             - strm_probe
@@ -2123,12 +2149,17 @@ components:
           metadata_language: en-US
           original_languages: [sv-SE]
           country: ""
+          continue_watching_one_per_show: false
           tv_metadata: auto
           tvdb_api_key: ""
           tvdb_pin: ""
           music_metadata: true
           fanart_api_key: ""
           book_metadata: true
+          ai_mixes: false
+          ai_endpoint: ""
+          ai_model: ""
+          ai_api_key: ""
           read_nfo: true
           strm_files: false
           strm_probe: false
@@ -2219,7 +2250,7 @@ components:
       properties:
         service:
           type: string
-          description: Which one. `audiobooks` is Open Library and Audnexus.
+          description: Which one. `audiobooks` is Open Library and Audnexus, and `ai` the service for mixes.
           enum:
             - tmdb
             - tvdb
@@ -2229,11 +2260,13 @@ components:
             - audiobooks
             - transcoder
             - opensubtitles
+            - ai
         api_key:
           type: [string, "null"]
           description: >-
-            The key, for `tmdb`, `tvdb`, `fanart` and `opensubtitles`. TheTVDB is tested with Pley's
-            own key when this is `""`, or when it is left out and none is saved.
+            The key, for `tmdb`, `tvdb`, `fanart`, `opensubtitles` and `ai`. TheTVDB is tested with
+            Pley's own key when this is `""`, or when it is left out and none is saved. The saved
+            one for `ai` is used only for the saved address.
         pin:
           type: [string, "null"]
           description: The subscriber's PIN, for `tvdb`.
@@ -2245,6 +2278,12 @@ components:
           description: >-
             The account's password, for `opensubtitles`. The saved one is used only for the saved
             `username`.
+        endpoint:
+          type: [string, "null"]
+          description: The service's address, for `ai`.
+        model:
+          type: [string, "null"]
+          description: The model to ask, for `ai`.
 
     ServiceTest:
       type: object
