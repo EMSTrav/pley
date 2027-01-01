@@ -27,6 +27,10 @@ describes how they are made.
 - Continue Watching can show one episode per show, the one played last,
   instead of also the one left part way through before its next one: Settings → Server →
   General. It applies to every account and app, and is off by default.
+- Watch Together, in the web player: start a room for a movie or an episode
+  and share its link or code, and others on the server watch along on their
+  own screens. You play, pause and seek for everyone, and the room waits for
+  whoever is still loading. The account menu has Watch together, for a code.
 
 ### Changed
 

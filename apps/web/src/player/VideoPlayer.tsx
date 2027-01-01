@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type HlsType from "hls.js";
 import type { ErrorData, FragLoadedData, FragParsedData, InitPTSFoundData, LevelSwitchedData, ManifestParsedData } from "hls.js";
@@ -34,6 +34,7 @@ import type {
   PlaybackInfo,
   PlaybackMode,
   PlaybackState,
+  Room,
   ServerEvent,
   SubtitleTrack,
 } from "@/api/types";
@@ -93,6 +94,8 @@ import {
 } from "./subtitles";
 import { QualityNotice, type QualityNoticeText } from "./QualityNotice";
 import { UpNext } from "./UpNext";
+import { useWatchTogether, type RoomNews } from "./watchTogether";
+import { RoomStatus, WatchTogetherMenu } from "./WatchTogetherMenu";
 import { itemUrl, recordingsUrl } from "@/lib/urls";
 import { startingFile } from "@/lib/versions";
 
@@ -163,6 +166,8 @@ export interface VideoPlayerProps {
   sub: number | null;
   /** Playing through a playlist, a collection or a shuffle: "next" is its next entry. */
   queue?: QueuePosition | null;
+  /** Watched with others: the Watch Together room the page joined as it opened. */
+  room?: Room | null;
 }
 
 /**
@@ -298,6 +303,7 @@ export function VideoPlayer({
   audio: initialAudio,
   sub: initialSub,
   queue: openedWith,
+  room = null,
 }: VideoPlayerProps) {
   const { t } = useTranslation(["player", "common"]);
   const navigate = useNavigate();
@@ -506,6 +512,7 @@ export function VideoPlayer({
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [chaptersOpen, setChaptersOpen] = useState(false);
   const [episodesOpen, setEpisodesOpen] = useState(false);
+  const [togetherOpen, setTogetherOpen] = useState(false);
   const [active, setActive] = useState(true);
   const [hoveringControls, setHoveringControls] = useState(false);
   /**
@@ -538,6 +545,56 @@ export function VideoPlayer({
   // An episode can be shuffled with its show, unless it plays in a playlist or collection.
   const canShuffle = isEpisode && item.grandparent_id != null && (!queue || queue.queue.shuffled != null);
   const shuffling = !!queue?.queue.shuffled;
+  /** Moves this player alone (s), no further than the end; null without a video. */
+  const goTo = (seconds: number): number | null => {
+    const v = videoRef.current;
+    if (!v) return null;
+    const max = duration > 0 ? Math.max(0, duration - 0.25) : Number.POSITIVE_INFINITY;
+    const t = Math.max(0, Math.min(seconds, max));
+    v.currentTime = t;
+    positionRef.current = t;
+    setCurrent(t);
+    if (ended) setEnded(false);
+    if (upNext) setUpNext(null);
+    return t;
+  };
+
+  // Watch Together: this player keeps to its room's place.
+  const roomNews = (news: RoomNews) => {
+    if (news.kind === "joined") toast.info(t("together.joined", { name: news.name }));
+    else if (news.kind === "left") toast.info(t("together.left", { name: news.name }));
+    else if (news.kind === "host") toast.info(t("together.nowHost"));
+    else toast.info(t("together.over"));
+  };
+  const [search, setSearch] = useSearchParams();
+  const together = useWatchTogether({
+    videoRef,
+    itemId: item.id,
+    shown: () => sessionRef.current !== null && mediaShown.current,
+    position: () => livePosition(),
+    goTo,
+    needsGesture,
+    onNeedsGesture: () => setNeedsGesture(true),
+    halted: !!error || !!stopped,
+    onNews: roomNews,
+    // In the address, a reload comes back to the room.
+    onRoom: (code) => {
+      // Shuffled here, the address has a queue the router doesn't know of:
+      // going through it would drop that queue, or start the player again.
+      if (shuffledHere !== undefined) {
+        const url = new URL(window.location.href);
+        if (code) url.searchParams.set("room", code);
+        else url.searchParams.delete("room");
+        window.history.replaceState(window.history.state, "", url);
+        return;
+      }
+      const next = new URLSearchParams(search);
+      if (code) next.set("room", code);
+      else next.delete("room");
+      setSearch(next, { replace: true });
+    },
+  }, room);
+  const roomHost = together.room?.members.find((m) => m.id === together.room?.host_id)?.name ?? "";
   // The next episode, or the queue's next entry.
   const hasNext = isEpisode || !!queue;
   const findNext = () => (queue ? nextInQueue(qc, queue) : fetchNext(qc, item.id));
@@ -1417,9 +1474,18 @@ export function VideoPlayer({
     v.defaultPlaybackRate = speed;
     v.playbackRate = speed;
   }, [speed]);
+  /** Whether it took: a room plays at one speed, everyone's. */
+  const changeSpeed = (next: number): boolean => {
+    if (together.room) {
+      if (next !== 1) toast.info(t("together.speed"));
+      return false;
+    }
+    setSpeed(next);
+    return true;
+  };
   const stepPlaybackSpeed = (by: 1 | -1) => {
     const next = stepSpeed(speed, by);
-    setSpeed(next);
+    if (!changeSpeed(next)) return;
     toast.info(t("video.speed", { speed: speedLabel(next) }));
   };
 
@@ -1588,8 +1654,9 @@ export function VideoPlayer({
   const showControls =
     active ||
     hoveringControls ||
-    (!playing && !remotePaused) ||
+    (!playing && !remotePaused && !together.held && !together.room?.waiting) ||
     settingsOpen ||
+    togetherOpen ||
     chaptersOpen ||
     episodesOpen ||
     loading ||
@@ -1602,22 +1669,24 @@ export function VideoPlayer({
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v || error || stopped) return;
+    if (together.held) {
+      if (!together.room?.waiting) toast.info(t("together.hostPaused", { name: roomHost }));
+      return;
+    }
+    if (together.follower.toggleWaiting()) return;
     if (v.paused || v.ended) void v.play().catch(() => setNeedsGesture(true));
     else v.pause();
   };
 
-  /** Where it seeks to (s), no further than the end; null without a video. */
+  /** Where it seeks to (s), with everyone in its room when it has one; null where that is the host's to do. */
   const seekTo = (seconds: number): number | null => {
-    const v = videoRef.current;
-    if (!v) return null;
-    const max = duration > 0 ? Math.max(0, duration - 0.25) : Number.POSITIVE_INFINITY;
-    const t = Math.max(0, Math.min(seconds, max));
-    v.currentTime = t;
-    positionRef.current = t;
-    setCurrent(t);
-    if (ended) setEnded(false);
-    if (upNext) setUpNext(null);
-    return t;
+    if (!together.follower.maySeek()) {
+      toast.info(t("together.hostOnly", { name: roomHost }));
+      return null;
+    }
+    const at = goTo(seconds);
+    if (at !== null) together.follower.sought();
+    return at;
   };
   const seekBy = (delta: number) => seekTo((videoRef.current?.currentTime ?? current) + delta);
 
@@ -1822,6 +1891,8 @@ export function VideoPlayer({
         const ms = ev.command === "seek" ? ev.position_ms : ev.offset_ms;
         if (ms === null) break;
         const at = seekTo(ev.command === "seek" ? ms / 1000 : livePosition() + ms / 1000);
+        // In a room, seeking is its host's.
+        if (at === null) break;
         // Not when the seek lands, which a conversion starting there can take a while to.
         report(v.paused ? "paused" : "playing");
         if (ev.command === "seek") toast.info(t("video.jumpedTo", { time: formatClock(at) }));
@@ -1925,7 +1996,8 @@ export function VideoPlayer({
     durationMs: item.files.find((f) => f.id === markersFileId)?.duration_ms || duration * 1000,
     enabled: !!info && !loading && !error && !ended,
     onCredits: () => {
-      if (!hasNext || upNext) return;
+      // In a room, the title plays to its end for everyone.
+      if (!hasNext || upNext || together.room) return;
       findNext()
         .then((next) => {
           if (next) setUpNext(next);
@@ -2010,7 +2082,7 @@ export function VideoPlayer({
           skipMarker();
           break;
         case "Escape":
-          if (settingsOpen) return;
+          if (settingsOpen || togetherOpen) return;
           if (!document.fullscreenElement) goBack();
           break;
         default:
@@ -2040,6 +2112,8 @@ export function VideoPlayer({
     toggleFullscreen();
   };
 
+  // While the room waits for someone, the host's button shows what comes after.
+  const playShown = together.isHost && together.room?.waiting ? together.room.playing : playing;
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
   // After a failed direct play the server only knows that a transcode was requested.
   const fallbackNote = fellBack ? (stalled ? t("video.originalNotSmooth") : t("video.originalFailed")) : null;
@@ -2204,11 +2278,11 @@ export function VideoPlayer({
         <div className="mt-1 flex items-center gap-0.5 sm:gap-1.5">
           <button
             type="button"
-            aria-label={playing ? t("controls.pause") : t("common:actions.play")}
+            aria-label={playShown ? t("controls.pause") : t("common:actions.play")}
             onClick={togglePlay}
             className="flex size-11 items-center justify-center rounded-full transition hover:bg-white/15"
           >
-            {playing ? <Pause className="size-6 fill-current" /> : <Play className="ml-0.5 size-6 fill-current" />}
+            {playShown ? <Pause className="size-6 fill-current" /> : <Play className="ml-0.5 size-6 fill-current" />}
           </button>
           {/* A phone's own buttons set the volume: the row keeps its room for the rest. */}
           <div className="group/vol hidden items-center sm:flex">
@@ -2324,6 +2398,13 @@ export function VideoPlayer({
               onSeek={seekTo}
             />
           ) : null}
+          <WatchTogetherMenu
+            together={together}
+            open={togetherOpen}
+            setOpen={setTogetherOpen}
+            // Nobody has to follow a speed picked before.
+            onStart={() => together.follower.start().then(() => setSpeed(1))}
+          />
           <SettingsPopover
             open={settingsOpen}
             setOpen={setSettingsOpen}
@@ -2362,7 +2443,7 @@ export function VideoPlayer({
             onDeleteSubtitle={removeSubtitle}
             onSubtitleFileRefused={(message) => toast.error(message)}
             speed={speed}
-            onSpeed={setSpeed}
+            onSpeed={changeSpeed}
           />
           {fullscreenOffered || fullscreen ? (
             <button
@@ -2384,6 +2465,8 @@ export function VideoPlayer({
       ) : null}
 
       {!stopped && !error ? <QualityNotice notice={qualityNotice} /> : null}
+
+      {!stopped && !error ? <RoomStatus together={together} /> : null}
 
       {upNext ? (
         <UpNext

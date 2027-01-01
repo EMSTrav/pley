@@ -666,5 +666,12 @@
     "making": "Mix wird erstellt…",
     "made_one": "{{title}}: {{count, number}} Song",
     "made_other": "{{title}}: {{count, number}} Songs"
+  },
+  "watchTogether": {
+    "title": "Gemeinsam ansehen",
+    "enterCode": "Gib den Code eines Raums ein oder füge seinen Link ein.",
+    "code": "Raumcode",
+    "join": "Beitreten",
+    "home": "Zur Startseite"
   }
 }

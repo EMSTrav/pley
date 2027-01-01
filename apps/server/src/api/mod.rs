@@ -22,6 +22,7 @@ pub(crate) mod playback;
 mod playlists;
 pub(crate) mod remote;
 mod requests;
+mod rooms;
 pub(crate) mod subtitles;
 mod two_step;
 mod watchlist;
@@ -244,6 +245,11 @@ pub fn router(state: AppState) -> Router {
         .route("/sessions", get(remote::list))
         .route("/sessions/{id}", delete(playback::stop_session))
         .route("/sessions/{id}/command", post(remote::command))
+        .route("/rooms", post(rooms::create))
+        .route("/rooms/{code}/join", post(rooms::join))
+        .route("/rooms/{code}/members/{member}", delete(rooms::leave))
+        .route("/rooms/{code}/members/{member}/report", post(rooms::report))
+        .route("/rooms/{code}/members/{member}/command", post(rooms::command))
         .route("/remote/devices", get(remote::devices))
         .route("/remote/devices/{id}/cast", post(remote::cast))
         .route("/remote/devices/{id}/pairing", post(remote::pair))
@@ -514,7 +520,8 @@ pub(crate) fn wants_summaries(query: &HashMap<String, String>) -> bool {
 pub(crate) fn loggable_uri(uri: &axum::http::Uri) -> String {
     // A keyed media address carries its session's key in the path, and a
     // remote's command its session's id, which on the compatibility APIs
-    // opens the stream. An invitation's code makes an account.
+    // opens the stream. An invitation's code makes an account, and a Watch
+    // Together room's lets people join it.
     let keyed = [
         "/api/media/",
         "/api/live/media/",
@@ -524,6 +531,8 @@ pub(crate) fn loggable_uri(uri: &axum::http::Uri) -> String {
         "/api/playback/",
         "/api/invites/",
         "/invite/",
+        "/api/rooms/",
+        "/watch-together/",
         "/api/oauth/requests/",
     ]
     .into_iter()
@@ -570,6 +579,7 @@ pub(crate) fn loggable_uri(uri: &axum::http::Uri) -> String {
                         | "user_code"
                         | "playsessionid"
                         | "session"
+                        | "room"
                         | "q"
                         | "query"
                         | "searchterm"
@@ -651,6 +661,8 @@ mod tests {
         assert_eq!(loggable_uri(&"/api/sessions/abc123/command".parse().unwrap()), "/api/sessions/…/command");
         assert_eq!(loggable_uri(&"/api/sessions/abc123".parse().unwrap()), "/api/sessions/…");
         assert_eq!(loggable_uri(&"/api/sessions".parse().unwrap()), "/api/sessions");
+        assert_eq!(loggable_uri(&"/api/rooms/K7QWX2MP/join".parse().unwrap()), "/api/rooms/…/join");
+        assert_eq!(loggable_uri(&"/watch-together/K7QWX2MP".parse().unwrap()), "/watch-together/…");
         for (uri, logged) in [
             ("/api/playback/abc123/00001.ts", "/api/playback/…/00001.ts"),
             ("/api/playback/network", "/api/playback/network"),

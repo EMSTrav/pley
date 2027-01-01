@@ -648,5 +648,12 @@
     "make": "믹스 만들기",
     "making": "믹스 만드는 중…",
     "made_other": "{{title}}: {{count, number}}곡"
+  },
+  "watchTogether": {
+    "title": "함께 보기",
+    "enterCode": "방 코드를 입력하거나 링크를 붙여넣으세요.",
+    "code": "방 코드",
+    "join": "참여",
+    "home": "홈으로 이동"
   }
 }

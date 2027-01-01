@@ -702,5 +702,12 @@
     "made_few": "{{title}}: {{count, number}} utwory",
     "made_many": "{{title}}: {{count, number}} utworów",
     "made_other": "{{title}}: {{count, number}} utworu"
+  },
+  "watchTogether": {
+    "title": "Oglądaj razem",
+    "enterCode": "Wpisz kod pokoju lub wklej link do niego.",
+    "code": "Kod pokoju",
+    "join": "Dołącz",
+    "home": "Przejdź do strony głównej"
   }
 }
