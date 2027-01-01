@@ -31,6 +31,8 @@ describes how they are made.
   and share its link or code, and others on the server watch along on their
   own screens. You play, pause and seek for everyone, and the room waits for
   whoever is still loading. The account menu has Watch together, for a code.
+- DTS and Dolby TrueHD sound plays without being converted in browsers that can
+  play it.
 
 ### Changed
 

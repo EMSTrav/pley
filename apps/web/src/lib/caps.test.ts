@@ -66,6 +66,14 @@ describe("videoCaps", () => {
     expect(found).toMatchObject({ hdr: true, dolby_vision: true });
   });
 
+  it("reports DTS and TrueHD only where the browser plays them", async () => {
+    browser({ types: ["video/mp4", 'audio/mp4; codecs="dtsc"', 'audio/mp4; codecs="mlpa"'] });
+    expect((await caps()).videoCaps().audio_codecs).toEqual(["dts", "truehd"]);
+
+    browser({ types: ["video/mp4"] });
+    expect((await caps()).videoCaps().audio_codecs).toEqual([]);
+  });
+
   it("needs an HDR screen as well as a 10-bit decoder for HDR", async () => {
     browser({ types: ['video/mp4; codecs="hvc1.2.4.L153.B0"'], hdrDisplay: false });
     const { videoCaps } = await caps();
