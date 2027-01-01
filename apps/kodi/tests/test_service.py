@@ -119,6 +119,9 @@ class KodiPlayer(Player):
         return self.file
 
     def getTime(self):
+        # Kodi's own words once it is stopping.
+        if self.seconds is None:
+            raise RuntimeError("Kodi is not playing any media file")
         return self.seconds
 
     def send(self, playing, path, body):
@@ -160,6 +163,129 @@ class PlayerTest(unittest.TestCase):
         self.player.file = ""
         self.player.onPlayBackStopped()
         self.assertEqual(self.player.sent, [("playing", 0), ("stopped", 20_000), ("ended", "/api/playback/s")])
+
+    def test_a_place_kodi_no_longer_says_is_the_last_one_known(self):
+        # The loop, a pause or the remote's command as Kodi stops: it still
+        # names the file, and has no time for it.
+        def paused():
+            self.player.onPlayBackPaused()
+
+        def commanded():
+            self.player.obey({"session_id": "s", "command": "next"})
+
+        for asked in (self.player.tick, paused, commanded):
+            kodi.set_property(kodi.PLAYING, json.dumps(self.playing))
+            self.player.file, self.player.seconds, self.player.sent = "http://proxy/7", 20.0, []
+            self.player.onAVStarted()
+            self.player.seconds = 42.0
+            self.player.tick()
+            self.player.seconds = None
+            asked()
+            self.player.file = ""
+            self.player.onPlayBackStopped()
+            self.assertEqual(self.player.sent[-2:], [("stopped", 42_000), ("ended", "/api/playback/s")])
+            self.assertNotIn(0, [said for _, said in self.player.sent])
+
+    def test_the_start_is_a_place_too(self):
+        # Sought back to the start, and stopped there.
+        self.player.seconds = 20.0
+        self.player.onAVStarted()
+        self.player.seconds = 0.0
+        self.player.tick()
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        self.assertEqual(self.player.sent[1], ("stopped", 0))
+
+    def test_a_title_kodi_says_nothing_of_is_where_it_was_asked_to_start(self):
+        # A video starts there by itself, and isn't sought to it.
+        kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, kind="movie", start_ms=30_000)))
+        self.player.seconds = None
+        self.player.seekTime = lambda seconds: self.fail("sought")
+        self.player.onAVStarted()
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        self.assertEqual(self.player.sent[:2], [("playing", 30_000), ("stopped", 30_000)])
+        # Kodi's word goes once it has one.
+        kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, kind="movie", start_ms=30_000)))
+        self.player.file, self.player.seconds, self.player.sent = "http://proxy/7", 12.0, []
+        self.player.onAVStarted()
+        self.assertEqual(self.player.sent, [("playing", 12_000)])
+
+    def test_a_title_another_takes_the_place_of_keeps_its_place(self):
+        # Kodi opens the other, or the same file again at its one address: its
+        # time is 0 while it still names the one before.
+        for path, kind in (("http://proxy/8", "movie"), ("http://proxy/7", "movie"), ("http://proxy/7", "part")):
+            kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, kind=kind)))
+            self.player.file, self.player.seconds, self.player.sent = "http://proxy/7", 0.0, []
+            self.player.onAVStarted()
+            self.player.seconds = 50.0
+            self.player.tick()
+            kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, session_id="t", path=path)))
+            self.player.seconds = 0.0
+            self.player.tick()
+            self.player.file = path
+            self.player.onPlayBackStarted()
+            self.player.tick()
+            if kind == "movie":
+                # Opened further on, before Kodi says it started.
+                self.player.seconds = 70.0
+                if path == "http://proxy/7":
+                    self.player.tick()
+            self.player.seconds = 5.0
+            self.player.onAVStarted()
+            ends = [("playing", 0), ("stopped", 50_000), ("ended", "/api/playback/s"), ("playing", 5000)]
+            self.assertEqual(self.player.sent, ends)
+            self.player.file = ""
+            self.player.onPlayBackStopped()
+
+    def test_music_kodi_goes_on_to_by_itself_is_reported(self):
+        # Kodi asks some seconds ahead, then names each by its entry in the
+        # queue; the same track may be in it twice.
+        queue = [("s", 7), ("t", 8), ("u", 8)]
+        for at, (session, item) in enumerate(queue):
+            entry = "plugin://plugin.video.pley/?route=play&id=%d" % item
+            playing = dict(self.playing, kind="track", session_id=session, item_id=item, path="http://proxy/%d" % item, entry=entry)
+            kodi.set_property(kodi.PLAYING, json.dumps(playing))
+            if at:
+                self.player.seconds = 98.0
+                self.player.tick()
+                # Its time comes before its name.
+                self.player.seconds = 0.2
+                self.player.tick()
+            self.player.file, self.player.seconds = entry if at else playing["path"], 0.0
+            self.player.onPlayBackStarted()
+            self.player.onAVStarted()
+            self.assertEqual(kodi.get_property(kodi.PLAYING), "")
+        self.player.seconds = 20.0
+        self.player.tick()
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        ends = [[("playing", 0), ("stopped", at), ("ended", "/api/playback/%s" % s)] for s, at in (("s", 98_000), ("t", 98_000), ("u", 20_000))]
+        self.assertEqual(self.player.sent, sum(ends, []))
+
+    def test_a_stop_as_music_goes_on_to_the_next_ends_it_at_once(self):
+        entry = "plugin://plugin.video.pley/?route=play&id=8"
+        kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, kind="track", entry=entry)))
+        self.player.file = entry
+        self.player.onPlayBackStarted()
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        self.assertEqual(self.player.sent, [("ended", "/api/playback/s")])
+
+    def test_a_stop_as_the_next_track_is_ready_ends_both(self):
+        now = [0.0]
+        self.player.clock = lambda: now[0]
+        kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, kind="track")))
+        self.player.onAVStarted()
+        self.player.seconds = 97.0
+        self.player.tick()
+        kodi.set_property(kodi.PLAYING, json.dumps(dict(self.playing, kind="track", session_id="t", path="http://proxy/8", entry="plugin://8")))
+        self.player.file = ""
+        self.player.onPlayBackStopped()
+        for _ in range(3):
+            self.player.tick()
+            now[0] += 2
+        self.assertEqual(self.player.sent, [("playing", 0), ("stopped", 97_000), ("ended", "/api/playback/s"), ("ended", "/api/playback/t")])
 
     def test_a_stream_that_breaks_off_before_the_credits_keeps_its_place(self):
         # The credits of the file that plays, as playback.prepare found them.

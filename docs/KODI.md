@@ -722,7 +722,14 @@ window.
   5, which has none, is converted instead.
 - **Progress** goes to the server every 10 seconds while playing, every 30
   while paused, and on stop. A title stopped before it has a picture or
-  sound reports nothing, so it keeps its place, and its session ends.
+  sound reports nothing, so it keeps its place, and its session ends. When
+  Kodi has no time for a title, as it stops or as another opens over it,
+  the last place known is reported.
+- **Music's next title** is asked for by Kodi about 5 seconds before the
+  one playing ends. The add-on asks the server for it beside that one
+  (`keep_previous`, `ahead`), so remotes show it once it plays. Kodi then
+  names it by its entry in the queue, not by the address it plays, and the
+  service knows it by both.
 - **Events:** the service keeps `GET /api/events` open, as a receiver of
   casts ([Casting](#casting)), and refreshes what is on screen, never
   behind a playing video.

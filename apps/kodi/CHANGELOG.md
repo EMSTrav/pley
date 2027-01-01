@@ -16,6 +16,9 @@ describes how they are made.
   of starting over. A shorter version, which ends before that, starts over.
 - Stop pressed just as a title opens no longer leaves it shown as playing on
   your other devices.
+- Stop no longer sends a title back to its start now and then.
+- Each track of an album, and each part of an audiobook, counts and keeps its
+  place when the one before it runs into it.
 
 ## [0.1.24] - 2026-12-29
 

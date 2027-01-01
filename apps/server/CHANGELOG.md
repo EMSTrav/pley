@@ -29,11 +29,15 @@ describes how they are made.
   General. It applies to every account and app, and is off by default.
 - Movies and shows made in the languages you choose keep their titles and
   summaries in them (Settings → Metadata → Keep original language).
+- Webhooks tell Discord, Slack, Telegram, ntfy, Gotify, Home Assistant or your
+  own service when something plays, titles are added and requests are made or
+  ready (Settings → Webhooks, in beta).
 
 ### Changed
 
 - When several libraries are scanned, the files of the next are read while the
   details of the one before are still being fetched.
+- Scanning new movies and episodes takes less time.
 - A movie or an episode counts as watched 20 seconds before its credits instead
   of at 90%. When Pley doesn't know where they begin, a movie does at 92.5% and
   an episode still at 90%.
@@ -46,6 +50,11 @@ describes how they are made.
 - On the web and on a Chromecast or an AirPlay device, a shorter version of a
   movie or an episode left late in a longer one starts over instead of ending
   at once.
+- An episode whose file has a short name, such as `show.102.mkv`, takes its
+  season and number from its own folder, such as `Show.S01E02.720p-GROUP`. The
+  next scan corrects those already in the library.
+- An episode's title keeps the number it starts with, as in `S01E02 - 31st
+  Street`, when it comes from the file's name.
 
 ## [0.2.1] - 2026-12-30
 

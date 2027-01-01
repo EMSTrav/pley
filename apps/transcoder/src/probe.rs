@@ -55,6 +55,11 @@ const FRAME_ENTRIES: &str = "frame=key_frame:frame_side_data=side_data_type,max_
     coef_data_type,coef_log2_denom:\
     frame_side_data_component=nlq_offset,vdr_in_max,linear_deadzone_slope,linear_deadzone_threshold";
 
+/// How many packets ffprobe decodes for a video's first frames (`%+#12`),
+/// and how much of them is read here at most.
+const FIRST_PACKETS: usize = 12;
+const MOST_FIRST_BYTES: u64 = 16 * 1024 * 1024;
+
 pub struct Prober {
     ff: Arc<Ffmpeg>,
     metrics: Arc<Metrics>,
@@ -263,6 +268,13 @@ impl Prober {
         }
         let start = info.start_ms.unwrap_or(0);
         let tail = (duration - TAIL_MS).max(0);
+        // Started again for it, ffprobe takes most of a probe's time.
+        if let Some(ends) = own_ends(path, info, tail + start).await {
+            for stream in info.streams.iter_mut() {
+                stream.ends_ms = ends.get(&stream.index).map(|end| end - start);
+            }
+            return;
+        }
         let Some(last) = self.last_packets(path, start, tail, false).await else { return };
         let latest = last.values().copied().max().unwrap_or(0);
         for (stream, said) in info.streams.iter_mut().zip(said).filter(|(s, _)| s.kind != StreamKind::Subtitle) {
@@ -413,13 +425,23 @@ impl Prober {
     /// of them, nor where the read failed or found none (a share that
     /// didn't answer in time), and `info` is then as it was.
     pub async fn read_first_frames_of(&self, path: &Path, info: &mut MediaInfo, index: i64) -> bool {
-        let Some(video) = info.streams.iter_mut().find(|s| s.kind == StreamKind::Video && s.index == index) else {
+        let Some(video) = info.streams.iter().find(|s| s.kind == StreamKind::Video && s.index == index) else {
             return false;
         };
         // An ffprobe before 7.1 says whether there are captions itself.
         if !hdr_wanted(video) && video.closed_captions.is_some() {
             return false;
         }
+        if !hdr_wanted(video) {
+            let codec = video.codec.clone();
+            if no_captions(path, info, index, &codec).await {
+                if let Some(video) = info.streams.iter_mut().find(|s| s.index == index) {
+                    video.closed_captions = Some(false);
+                }
+                return true;
+            }
+        }
+        let Some(video) = info.streams.iter_mut().find(|s| s.index == index) else { return false };
         let mut cmd = self.ff.probe_command();
         cmd.args(["-v", "error", "-select_streams"])
             .arg(video.index.to_string())
@@ -482,6 +504,64 @@ impl Prober {
 /// How many times are earlier than the one before them.
 fn steps_back(times: &[i64]) -> usize {
     times.windows(2).filter(|w| w[1] < w[0]).count()
+}
+
+/// Where every picture and sound of `info` ends (ms, in the container's own
+/// times), as the file's blocks or sample tables say, from `tail` on. `None`
+/// when they don't for each of them, or the file is of another kind: ffprobe
+/// tells then.
+async fn own_ends(path: &Path, info: &MediaInfo, tail: i64) -> Option<HashMap<i64, i64>> {
+    let mp4 = crate::mp4::sniff(&head(path).await);
+    let (file, media) = (path.to_owned(), info.clone());
+    let read = move || match mp4 {
+        true => crate::mp4::packets::ends(&file, &media).map_err(String::from),
+        false => crate::matroska::packets::ends(&file, &media, tail),
+    };
+    match tokio::task::spawn_blocking(read).await.ok()? {
+        Ok(ends) => {
+            let all = info.streams.iter().filter(|s| s.kind != StreamKind::Subtitle);
+            let all = all.map(|s| s.index).all(|index| ends.contains_key(&index));
+            all.then_some(ends)
+        }
+        Err(why) => {
+            tracing::debug!("{}: where its tracks end is left to ffprobe: {why}", path.display());
+            None
+        }
+    }
+}
+
+/// Whether the first frames of the SDR video `index` carry no closed
+/// captions for certain, its packets read without decoding them. Otherwise
+/// ffprobe tells: captions come in a message that starts with "GA94" (ATSC
+/// A/53), bytes that no encoding of these codecs changes.
+async fn no_captions(path: &Path, info: &MediaInfo, index: i64, codec: &str) -> bool {
+    match codec {
+        // FFmpeg reads none from these.
+        "vp8" | "vp9" | "mpeg4" | "msmpeg4v3" => return true,
+        "h264" | "hevc" | "av1" => {}
+        _ => return false,
+    }
+    if crate::source::is_remote(path) {
+        return false;
+    }
+    let mp4 = crate::mp4::sniff(&head(path).await);
+    let (file, media) = (path.to_owned(), info.clone());
+    let read = move || {
+        let packets = match mp4 {
+            true => crate::mp4::packets::first_packets(&file, index, FIRST_PACKETS, MOST_FIRST_BYTES)?,
+            false => crate::matroska::packets::first_packets(&file, &media, index, FIRST_PACKETS, MOST_FIRST_BYTES)?,
+        };
+        let marked = packets.iter().any(|packet| packet.windows(4).any(|four| four == b"GA94"));
+        Ok::<_, String>(!packets.is_empty() && !marked)
+    };
+    match tokio::time::timeout(Duration::from_secs(30), tokio::task::spawn_blocking(read)).await {
+        Ok(Ok(Ok(none))) => none,
+        Ok(Ok(Err(why))) => {
+            tracing::debug!("{}: its captions are left to ffprobe: {why}", path.display());
+            false
+        }
+        _ => false,
+    }
 }
 
 /// The first bytes of `path`, to tell its format by (none when unreadable).
@@ -1253,6 +1333,107 @@ mod tests {
         let mut none = prober("x");
         Arc::get_mut(&mut none.ff).unwrap().ffprobe = dir.path().join("no-ffprobe");
         assert!(matches!(answer(&none, &movie).await, ApiError::Internal(_)));
+    }
+
+    /// What is read from a file's own blocks and sample tables is what ffprobe
+    /// says of it, and what they don't tell for certain is left to ffprobe.
+    /// Damaged files are refused, not stumbled over. Needs FFmpeg (skipped
+    /// otherwise).
+    #[tokio::test]
+    async fn packets_are_read_as_ffprobe_reads_them() {
+        if !crate::testing::has_encoder("libx264") {
+            return;
+        }
+        let dir = crate::testing::tempdir();
+        let make = |name: &str, args: &str| {
+            let file = dir.path().join(name);
+            let args = args.replace("DIR", &dir.path().display().to_string().replace('\\', "/"));
+            let mut ffmpeg = std::process::Command::new("ffmpeg");
+            ffmpeg.args(["-hide_banner", "-loglevel", "error", "-y"]).args(args.split(' ')).arg(&file);
+            assert!(ffmpeg.status().unwrap().success(), "{name}");
+            file
+        };
+        make(
+            "film.mkv",
+            "-f lavfi -i testsrc2=s=128x72:r=24000/1001:d=12 -f lavfi -i sine=r=48000:d=12 \
+             -c:v libx264 -bf 3 -g 48 -c:a aac",
+        );
+        let film = "-i DIR/film.mkv";
+        let files = [
+            make("film.mp4", &format!("{film} -c copy")),
+            make("ac3.mkv", &format!("{film} -c:v copy -c:a ac3")),
+            make("ac3.mp4", &format!("{film} -c:v copy -c:a ac3")),
+            make("late.mkv", &format!("{film} -itsoffset 1.5 {film} -map 0:v -map 1:a -c copy")),
+            make("late.mp4", &format!("{film} -itsoffset 1.5 {film} -map 0:v -map 1:a -c copy")),
+            make("short.mp4", &format!("{film} -t 5 {film} -map 0:v -map 1:a -c copy")),
+            make("short_picture.mkv", &format!("-t 7 {film} {film} -map 0:v -map 1:a -c copy")),
+            make("cut.mkv", &format!("-ss 3.3 {film} -c copy")),
+            make("cut.mp4", &format!("-ss 3.3 -t 6 {film} -c copy")),
+            dir.path().join("film.mkv"),
+        ];
+        let ff = Ffmpeg {
+            ffmpeg: "ffmpeg".into(),
+            ffprobe: "ffprobe".into(),
+            caps: pley_transcoder_api::Capabilities { ffprobe_available: true, ..Default::default() },
+            segment_times_relative: true,
+        };
+        let prober = Prober::new(Arc::new(ff), Arc::new(Metrics::default()), 1);
+        for path in &files {
+            let info = prober.probe(path).await.unwrap();
+            let start = info.start_ms.unwrap_or(0);
+            let tail = info.duration_ms.unwrap() - TAIL_MS;
+            let own = own_ends(path, &info, tail + start).await.unwrap_or_else(|| panic!("{}", path.display()));
+            // (From the start: a short track has nothing in the tail.)
+            let ffprobe = prober.last_packets(path, start, 0, false).await.unwrap();
+            for stream in &info.streams {
+                let (own, ffprobe) = (own[&stream.index] - start, ffprobe[&stream.index]);
+                assert!((own - ffprobe).abs() <= 1, "{}: {own} and {ffprobe}", path.display());
+            }
+            assert!(no_captions(path, &info, 0, "h264").await, "{}", path.display());
+        }
+
+        // A sound over long before the film in Matroska, and movie fragments.
+        let short = make("short.mkv", &format!("{film} -t 5 {film} -map 0:v -map 1:a -c copy"));
+        let fragments = make("fragments.mp4", &format!("{film} -c copy -movflags frag_keyframe+empty_moov"));
+        for path in [&short, &fragments] {
+            let info = prober.probe(path).await.unwrap();
+            assert!(own_ends(path, &info, 11_000).await.is_none(), "{}", path.display());
+            assert!(info.streams.iter().all(|s| s.ends_ms.is_some()), "{}", path.display());
+        }
+
+        // What may be captions is ffprobe's to tell.
+        let marked = "-bsf:v h264_metadata=sei_user_data=086f3c1b2d3e4f50a1b2c3d4e5f60718+GA94";
+        for name in ["marked.mkv", "marked.mp4"] {
+            let path = make(name, &format!("{film} -c copy {marked}"));
+            let info = prober.probe(&path).await.unwrap();
+            assert!(!no_captions(&path, &info, 0, "h264").await, "{name}");
+            assert_eq!(info.streams[0].closed_captions, Some(false), "{name}");
+        }
+
+        let mut seed = 7u64;
+        for path in [&files[0], files.last().unwrap()] {
+            let info = prober.probe(path).await.unwrap();
+            let whole = std::fs::read(path).unwrap();
+            let damaged = dir.path().join("damaged");
+            for round in 0..300 {
+                let mut bytes = whole.clone();
+                // At the ends, where the heads and the tables are.
+                for _ in 0..8 {
+                    seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+                    let at = (seed >> 33) as usize % 6_000.min(bytes.len());
+                    let at = if seed >> 63 == 0 { at } else { bytes.len() - 1 - at };
+                    bytes[at] = (seed >> 24) as u8;
+                }
+                if round % 3 == 0 {
+                    bytes.truncate((seed >> 20) as usize % whole.len());
+                }
+                std::fs::write(&damaged, &bytes).unwrap();
+                let _ = crate::mp4::packets::ends(&damaged, &info);
+                let _ = crate::mp4::packets::first_packets(&damaged, 0, FIRST_PACKETS, MOST_FIRST_BYTES);
+                let _ = crate::matroska::packets::ends(&damaged, &info, 11_000);
+                let _ = crate::matroska::packets::first_packets(&damaged, &info, 0, FIRST_PACKETS, MOST_FIRST_BYTES);
+            }
+        }
     }
 
     /// Where the picture and the sound end is read from the file: from what
