@@ -643,6 +643,9 @@ impl Scanner {
                 && let Some(scanned) = found.pop_front()
             {
                 let (library, first) = (scanned.lib.id, scanned.first);
+                if first {
+                    hold.get_or_insert_with(|| self.hold.take());
+                }
                 let scanner = self.clone();
                 let task = tokio::spawn(async move { scanner.finish(scanned).await });
                 fetching = Some(Running { library, first, task });
@@ -664,12 +667,13 @@ impl Scanner {
                 }
             }
             // Only a library's first scan holds library work back: with none
-            // under way or to come, it goes on.
+            // under way or to come, it goes on. So it does while first scans
+            // wait behind the details of a library that isn't new: a refresh
+            // of all its titles takes hours.
             if hold.is_some()
                 && !reading.as_ref().is_some_and(|r| r.first)
                 && !fetching.as_ref().is_some_and(|f| f.first)
-                && !found.iter().any(|s| s.first)
-                && !self.first_pending(&pending).await
+                && (fetching.is_some() || !self.first_pending(&pending).await)
             {
                 hold = None;
             }

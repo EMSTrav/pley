@@ -60,7 +60,8 @@ again.
   directly in the library folder. More than 256 paths changing at once, or a
   file that may have moved in from elsewhere, have the whole library scanned,
   as the periodic scan does. Seek previews, and the search for intros and
-  credits, wait until the libraries' first scans are done.
+  credits, wait until the libraries' first scans are done, but not while a new
+  library waits for an older one's titles to be looked up.
 - **Files renamed or moved** (`relink` in `scanner.rs`). A file keeps its row,
   and its title what people did with it: progress, watched, ratings, history,
   My List, playlists, collections and added subtitles.

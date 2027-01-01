@@ -604,6 +604,43 @@ async fn only_a_scan_that_fetches_details_settles_them() {
     assert!(pending().await, "the server stopped before they were there");
 }
 
+/// Library work goes on while a new library waits behind an old one's
+/// details, and is held again while its own come.
+#[tokio::test]
+async fn a_first_scan_waiting_for_anothers_details_holds_nothing_back() {
+    use pley::events::ScanPhase;
+
+    let (app, mock, admin, movies) = world().await;
+    use_key(&app, &admin, KEY).await;
+    let scanner = &app.state.scanner;
+    let held = || app.state.schedule.turn(pley::schedule::Class::Later) == Err(pley::schedule::Wait::Scanning);
+    mock.held.store(true, Ordering::SeqCst);
+    mock.requests.lock().clear();
+    scanner.enqueue_refresh(movies);
+    eventually("Movies asks TMDB", async || !mock.requests.lock().is_empty()).await;
+    assert!(!held(), "it isn't new");
+
+    app.media_file("more/Alien Nation (1988).mkv", 1024);
+    let body = json!({"name": "More", "kind": "movies", "paths": [app.media_path("more")]});
+    let r = app.post("/api/libraries", &admin, body).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let more = r.body["id"].as_i64().unwrap();
+    let phase = |id: i64| scanner.status_of(id).map(|s| s.phase);
+    eventually("More's files are read, and nothing is held", async || {
+        phase(more) == Some(ScanPhase::Metadata) && !held()
+    })
+    .await;
+    assert_eq!(phase(movies), Some(ScanPhase::Metadata), "still asking");
+
+    *mock.held_for.lock() = "Nation";
+    mock.held.store(false, Ordering::SeqCst);
+    eventually("More asks TMDB", async || mock.requests.lock().iter().any(|r| r.contains("Nation"))).await;
+    assert!(held(), "its first scan isn't over");
+    *mock.held_for.lock() = "";
+    app.wait_for_scans().await;
+    eventually("library work goes on", async || !held()).await;
+}
+
 #[tokio::test]
 async fn settings_test_a_tmdb_key_before_saving_it() {
     let (app, mock, admin, _) = world().await;
