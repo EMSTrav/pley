@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.pley" name="Pley" version="0.1.24" provider-name="the Pley authors">
+<addon id="plugin.video.pley" name="Pley" version="0.1.25" provider-name="the Pley authors">
   <requires>
     <import addon="xbmc.python" version="3.0.1"/>
   </requires>
@@ -51,23 +51,12 @@
       <fanart>resources/fanart.jpg</fanart>
     </assets>
     <!-- The version's CHANGELOG entries (scripts/release.mjs writes them). -->
-    <news>0.1.24 (2026-12-29)
-Added:
-
-- A mixed library has an icon of its own, counts titles, and calls its Library tab Titles.
-
-Changed:
-
-- A movie plays the version that plays best on Kodi, of the cut you picked last in another app, else of its default version.
-
+    <news>0.1.25 (2027-01-01)
 Fixed:
 
-- A library no longer jumps back to its first title as more of them load.
-- When a library's tab doesn't load, you can try it again, and the titles still shown open.
-- Kodi freezes far less often when Stop comes right after Back from a video.
-- On a title's page, focus goes to the button that takes the place of Mark watched or Add to My List once you press it.
-- A focused button with an icon, such as Play or Filter, is the accent color all the way across.
-- A damaged file that Kodi finds nothing to play in says so.
-- Playlists and Collections stay lit in the sidebar when they have nothing to show yet.</news>
+- Stop keeps your place, and a title stopped as it opens no longer shows as playing on your other devices.
+- A title cut off by a lost connection keeps its place instead of counting as watched.
+- A title left late in a longer version resumes there, and a shorter version starts over.
+- Every track of an album and part of an audiobook counts as played and keeps its place.</news>
   </extension>
 </addon>
