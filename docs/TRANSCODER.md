@@ -686,8 +686,7 @@ segment without a track it had before stops there, waits, or asks for it again
 without end.
 
 - **Where they end** is read by the probe from the file's last packets
-  (`MediaStream.ends_ms`: from Matroska's blocks and MP4's sample tables, or
-  by ffprobe where those don't tell for every track), or looked for in the file where a track has none
+  (`MediaStream.ends_ms`), or looked for in the file where a track has none
   there, for 20 s at most, or 5 s while a playback waits. What the file says
   of a track that has none there counts only if its packets go up to there and
   no further: for one that starts late, it may be how long the track or the
@@ -2273,10 +2272,7 @@ The probe of every video reads the same first frames' side data for closed
 captions (CEA-608/708, "ATSC A53 Part 4 Closed Captions") and records
 `MediaStream.closed_captions`, which master playlists turn into
 `CLOSED-CAPTIONS=NONE` when it is false. An ffprobe before 7.1 says it in
-the stream itself, and then the frames aren't read for it. Nor are they
-where the first packets of an SDR video in Matroska or MP4, read from the
-file without decoding them, hold nothing that starts as captions do ("GA94"):
-starting ffprobe takes longer than that, and few files have any. It is absent
+the stream itself, and then the frames aren't read for it. It is absent
 when the frames can't be read.
 
 ### Subtitle extraction

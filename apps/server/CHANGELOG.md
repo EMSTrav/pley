@@ -37,7 +37,6 @@ describes how they are made.
 
 - When several libraries are scanned, the files of the next are read while the
   details of the one before are still being fetched.
-- Scanning new movies and episodes takes less time.
 - A movie or an episode counts as watched 20 seconds before its credits instead
   of at 90%. When Pley doesn't know where they begin, a movie does at 92.5% and
   an episode still at 90%.

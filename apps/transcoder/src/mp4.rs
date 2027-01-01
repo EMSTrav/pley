@@ -21,8 +21,6 @@ use std::time::{Duration, Instant};
 
 use crate::prefetch::ContainerIndex;
 
-pub mod packets;
-
 /// Why a file's own index was not used.
 pub type Result<T> = std::result::Result<T, &'static str>;
 
@@ -561,22 +559,17 @@ fn find(boxes: &[BoxHead], kind: &[u8; 4]) -> Option<BoxHead> {
 
 /// The track, when it is video FFmpeg would play (not a still picture).
 fn read_track<R: Read + Seek>(r: &mut Reader<R>, trak: &BoxHead) -> Result<Option<Track>> {
-    read_track_of(r, trak, b"vide")
-}
-
-/// The track, when it is of this `handler`, and not a still picture.
-fn read_track_of<R: Read + Seek>(r: &mut Reader<R>, trak: &BoxHead, handler: &[u8; 4]) -> Result<Option<Track>> {
     let kids = r.children(trak)?;
     let Some(mdia) = find(&kids, b"mdia") else { return Ok(None) };
     let media = r.children(&mdia)?;
     let Some(hdlr) = find(&media, b"hdlr") else { return Ok(None) };
-    if r.prefix(&hdlr, 12)?[8..12] != *handler {
+    if r.prefix(&hdlr, 12)?[8..12] != *b"vide" {
         return Ok(None);
     }
-    let minf = find(&media, b"minf").ok_or("track without media information")?;
-    let stbl = find(&r.children(&minf)?, b"stbl").ok_or("track without sample tables")?;
+    let minf = find(&media, b"minf").ok_or("video track without media information")?;
+    let stbl = find(&r.children(&minf)?, b"stbl").ok_or("video track without sample tables")?;
     let tables = r.children(&stbl)?;
-    let stsd = find(&tables, b"stsd").ok_or("track without sample descriptions")?;
+    let stsd = find(&tables, b"stsd").ok_or("video track without sample descriptions")?;
     let format = r.prefix(&stsd, 16)?;
     if IMAGE_FORMATS.iter().any(|f| f.as_slice() == &format[12..16]) {
         return Ok(None);
@@ -907,17 +900,6 @@ fn edit_plan(edits: &[Edit], movie_scale: u32, media_scale: u32) -> Result<Optio
     }))
 }
 
-/// The sample decoding starts at: the last keyframe at or before the edit.
-fn first_sample(t: &Tables, edit: &EditPlan) -> usize {
-    let m = edit.media_time;
-    Samples::new(t)
-        .take_while(|s| s.dts <= m)
-        .enumerate()
-        .filter(|(_, s)| s.key && s.cts <= m)
-        .last()
-        .map_or(0, |(i, _)| i)
-}
-
 /// Keyframe presentation times of a movie box edited by `edit`, mirroring
 /// libavformat (`mov_fix_index`): decoding starts at the last keyframe at or
 /// before the edit; the first sample presented in the edit, or the earliest
@@ -926,7 +908,12 @@ fn edited_keyframes(t: &Tables, edit: &EditPlan) -> Result<Vec<i64>> {
     let m = edit.media_time;
     let duration = edit.duration.ok_or("edit list without a duration")?;
     let in_edit = |s: &Sample| s.cts >= m && s.cts < m + duration;
-    let start = first_sample(t, edit);
+    let start = Samples::new(t)
+        .take_while(|s| s.dts <= m)
+        .enumerate()
+        .filter(|(_, s)| s.key && s.cts <= m)
+        .last()
+        .map_or(0, |(i, _)| i);
     let mut first_dts = None;
     let mut min_cts: Option<i128> = None;
     let mut keys = Vec::new();
