@@ -46,7 +46,11 @@ SQL, answers are compressed, and pictures are resized once and cached
 
 ### Scans
 
-One worker scans a library at a time (`apps/server/src/library/scanner.rs`).
+One worker runs the scans (`apps/server/src/library/scanner.rs`). It reads the
+files of one library at a time and, beside that, looks up the titles of one
+whose files it has read: the next library's files don't wait for the metadata
+sources. A library is never in both at once, and one that looks nothing up
+waits for no other's.
 
 - **What a scan looks at** (`scope.rs`). A change has only the folder it is in
   scanned again, a movie's, a show's, an artist's or an author's, or the files

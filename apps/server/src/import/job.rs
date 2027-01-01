@@ -1723,8 +1723,8 @@ impl Run {
             if scans.is_empty() {
                 break;
             }
-            // One library is scanned at a time: the one under way, else the
-            // next in line.
+            // One library's files are read at a time: the one under way,
+            // else the next in line.
             let now = scans.iter().find(|s| s.phase != ScanPhase::Queued).or(scans.first()).map(|s| ScanNow {
                 library: names.get(&s.library_id).cloned().unwrap_or_else(|| s.library_name.clone()),
                 phase: s.phase,
