@@ -1807,7 +1807,8 @@ impl Run {
                 match scanner.status_of(library.library_id) {
                     Some(status) => {
                         busy = true;
-                        if status.phase == ScanPhase::Metadata {
+                        // One waiting for another's fetch has counted nothing.
+                        if status.phase == ScanPhase::Metadata && status.total > 0 {
                             counts.insert(library.library_id, (status.processed, status.total));
                         } else {
                             uncounted = true;
