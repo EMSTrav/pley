@@ -11,8 +11,8 @@ describes how they are made.
 
 ### Added
 
-- DTS and Dolby TrueHD sound plays without being converted in browsers that can
-  play it.
+- DTS and Dolby TrueHD sound in movies and episodes plays without being
+  converted in browsers that can play it.
 
 ## [0.2.2] - 2027-01-01
 

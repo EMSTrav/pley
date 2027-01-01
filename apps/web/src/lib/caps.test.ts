@@ -79,7 +79,6 @@ describe("videoCaps", () => {
     const found = await caps();
     found.playsSilently("dts");
     expect(found.videoCaps().audio_codecs).toEqual(["ac3", "truehd"]);
-    expect(found.audioCaps().audio_codecs).toEqual(["ac3", "truehd"]);
     expect((await caps()).videoCaps().audio_codecs).toEqual(["ac3", "dts", "truehd"]);
   });
 
@@ -119,6 +118,13 @@ describe("audioCaps", () => {
       video_codecs: [],
       audio_codecs: ["aac", "mp3", "flac", "pcm_s16le", "pcm_s24le"],
     });
+  });
+
+  it("leaves DTS and TrueHD to films, even where the browser says it plays them", async () => {
+    browser({ types: ["audio/mp4", "audio/wav", 'audio/mp4; codecs="ac-3"', 'audio/mp4; codecs="dtsc"', 'audio/mp4; codecs="mlpa"'] });
+    const { audioCaps, videoCaps } = await caps();
+    expect(audioCaps().audio_codecs).toEqual(["ac3", "pcm_s16le", "pcm_s24le"]);
+    expect(videoCaps().audio_codecs).toEqual(["ac3", "pcm_s16le", "pcm_s24le", "dts", "truehd"]);
   });
 });
 
