@@ -14,7 +14,7 @@
 <a href="https://github.com/pley-media-server/pley/releases/tag/release-2027-01-01"><img src="https://img.shields.io/badge/Media%20Server-0.2.2-0284C7" alt="Media Server 0.2.2"></a>
 <a href="https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29"><img src="https://img.shields.io/badge/Desktop-0.1.19-0284C7" alt="Desktop 0.1.19"></a>
 <a href="https://github.com/pley-media-server/pley/releases/tag/release-2027-01-01"><img src="https://img.shields.io/badge/Android-0.1.36-0284C7" alt="Android 0.1.36"></a>
-<a href="https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29"><img src="https://img.shields.io/badge/Samsung%20(web)-0.1.29-0284C7" alt="Samsung (web) 0.1.29"></a>
+<a href="https://github.com/pley-media-server/pley/releases/tag/release-2027-01-01"><img src="https://img.shields.io/badge/Samsung%20(web)-0.1.30-0284C7" alt="Samsung (web) 0.1.30"></a>
 <a href="https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29"><img src="https://img.shields.io/badge/Samsung-0.1.27-0284C7" alt="Samsung 0.1.27"></a>
 <a href="https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29"><img src="https://img.shields.io/badge/LG-0.2.0-0284C7" alt="LG 0.2.0"></a>
 <a href="https://github.com/pley-media-server/pley/releases/tag/release-2026-12-29"><img src="https://img.shields.io/badge/Kodi-0.1.24-0284C7" alt="Kodi 0.1.24"></a>
