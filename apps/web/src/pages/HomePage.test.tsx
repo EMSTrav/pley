@@ -224,6 +224,22 @@ describe("HomePage", () => {
     expect(localStorage.getItem("pley.home.firstScansHidden")).toBe("true");
   });
 
+  it("shows one library's files read while another's details are fetched", async () => {
+    const libraries: Library[] = [movies, { ...movies, id: 2, name: "TV Shows", kind: "shows" }];
+    const details: ScanStatus = { ...firstScan, library_id: 1, library_name: "Movies", phase: "metadata", processed: 200, total: 812, left_secs: null };
+    mockApi({
+      "GET /api/libraries": () => libraries,
+      "GET /api/hubs/home": () => ({ hubs }),
+      "GET /api/activity": (): Activity => ({ scans: [details, { ...firstScan, started_at: 5 }], sessions: [] }),
+      "GET /api/import/plex": () => ({ ...importing, state: "idle", step: null }),
+    });
+    renderWithProviders(<HomePage />);
+    expect(await screen.findByText("Scanning your libraries, 1 of 2: Movies")).toBeInTheDocument();
+    const lines = within(screen.getByRole("list")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(lines[0]).toMatch(/^Movies200 \/ 812/);
+    expect(lines[1]).toBe("TV Shows2,140 / 6,509Reading files · about 25 minutes left");
+  });
+
   it("says nothing more once a new server's libraries are all scanned", async () => {
     const done: ScanStatus = { ...firstScan, library_id: 1, library_name: "Movies", phase: "done" };
     const requests = mockApi({

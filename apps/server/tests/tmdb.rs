@@ -32,6 +32,8 @@ struct Tmdb {
     added: Arc<AtomicBool>,
     /// Every request fails, as when TMDB is down.
     down: Arc<AtomicBool>,
+    /// Requests wait, as for a slow TMDB, until this is let go.
+    held: Arc<AtomicBool>,
     /// Requests for a show's seasons fail, the others don't.
     seasons_down: Arc<AtomicBool>,
 }
@@ -326,6 +328,9 @@ async fn tmdb(State(mock): State<Tmdb>, uri: Uri, Query(query): Query<Vec<(Strin
     if !query.iter().any(|(k, v)| k == "api_key" && v == KEY) {
         return (StatusCode::UNAUTHORIZED, axum::Json(json!({"status_code": 7}))).into_response();
     }
+    while mock.held.load(Ordering::SeqCst) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     if mock.down.load(Ordering::SeqCst) || (mock.seasons_down.load(Ordering::SeqCst) && path.contains("/season/")) {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
@@ -402,6 +407,85 @@ async fn refreshed(app: &TestApp, admin: &str, id: i64, done: impl Fn(&Value) ->
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("item {id} was not refreshed");
+}
+
+/// Waits until `check` holds.
+async fn eventually(what: &str, check: impl AsyncFn() -> bool) {
+    for _ in 0..500 {
+        if check().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("not reached: {what}");
+}
+
+/// The next libraries' files are read while TMDB is still asked about the
+/// first one's titles.
+#[tokio::test]
+async fn a_librarys_files_are_read_while_anothers_details_are_fetched() {
+    use pley::events::ScanPhase;
+
+    let (app, mock, admin, movies) = world().await;
+    use_key(&app, &admin, KEY).await;
+    let scanner = &app.state.scanner;
+    let phase = |id: i64| scanner.status_of(id).map(|s| s.phase);
+    let titles_in = async |id: i64| app.ids(id, &admin).await.len();
+    let add = async |name: &str, rel: &str| {
+        let body = json!({"name": name, "kind": "movies", "paths": [app.media_path(rel)]});
+        let r = app.post("/api/libraries", &admin, body).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+        r.body["id"].as_i64().unwrap()
+    };
+
+    mock.held.store(true, Ordering::SeqCst);
+    mock.requests.lock().clear();
+    app.media_file("more/Alien Nation (1988).mkv", 1024);
+    app.media_file("next/Aliens (1986).mkv", 2048);
+    scanner.enqueue_refresh(movies);
+    eventually("Movies asks TMDB", async || !mock.requests.lock().is_empty()).await;
+    let more = add("More", "more").await;
+    let next = add("Next", "next").await;
+    eventually("the others' files are read", async || {
+        phase(more) == Some(ScanPhase::Metadata) && phase(next) == Some(ScanPhase::Metadata)
+    })
+    .await;
+    assert_eq!(phase(movies), Some(ScanPhase::Metadata));
+    assert_eq!((titles_in(more).await, titles_in(next).await), (1, 1), "listed before their details came");
+    assert!(mock.requested("/search/movie").iter().all(|r| !r.contains("Nation")), "one library's details at a time");
+
+    // Its own are another matter: it is scanned again once they came.
+    app.media_file("more/Another (1999).mkv", 4096);
+    scanner.enqueue_files(more);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!((phase(more), titles_in(more).await), (Some(ScanPhase::Metadata), 1), "still in its first scan");
+
+    mock.held.store(false, Ordering::SeqCst);
+    app.wait_for_scans().await;
+    assert_eq!(titles_in(more).await, 2, "what was asked for meanwhile was scanned after");
+    let described = app.ids(more, &admin).await["Alien Nation"];
+    let item = app.get(&format!("/api/items/{described}"), &admin).await.body;
+    assert_eq!(item["summary"], json!("The story of Alien Nation."));
+}
+
+/// A scan of files only is done while another library's details are fetched.
+#[tokio::test]
+async fn a_scan_that_looks_nothing_up_waits_for_no_details() {
+    let (app, mock, admin, movies) = world().await;
+    app.media_file("plain/Plain (2000).mkv", 1024);
+    let plain = app.library(&admin, "Plain", "movies", "plain").await;
+    use_key(&app, &admin, KEY).await;
+    mock.held.store(true, Ordering::SeqCst);
+    mock.requests.lock().clear();
+    app.state.scanner.enqueue_refresh(movies);
+    eventually("Movies asks TMDB", async || !mock.requests.lock().is_empty()).await;
+    app.media_file("plain/Second (2001).mkv", 2048);
+    app.state.scanner.enqueue_files(plain);
+    eventually("Plain is scanned", async || !app.state.scanner.is_scanning(plain)).await;
+    assert_eq!(app.ids(plain, &admin).await.len(), 2);
+    assert!(app.state.scanner.is_scanning(movies));
+    mock.held.store(false, Ordering::SeqCst);
+    app.wait_for_scans().await;
 }
 
 #[tokio::test]

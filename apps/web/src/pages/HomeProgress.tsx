@@ -48,7 +48,8 @@ function AdminProgress({ className }: { className?: string }) {
   const batch = activity.data && libraries ? newServerScans(activity.data, libraries) : null;
   if (batch) return <FirstScans scans={batch} className={className} />;
 
-  // One library is scanned at a time: the one under way, else the next.
+  // The one under way, else the next. The details of one may be fetched
+  // while another's files are read: the one scanned longer is told of.
   const scans = (activity.data?.scans ?? []).filter((s) => s.first && s.phase !== "done");
   const scan = scans.find((s) => s.phase !== "queued") ?? scans[0];
   return scan ? <FirstScan scan={scan} className={className} /> : null;
@@ -97,7 +98,8 @@ function FirstScans({ scans, className }: { scans: ScanStatus[]; className?: str
   const [hidden, setHidden] = useLocalStorage<boolean>(LIBRARIES_HIDDEN_KEY, false);
   const number = (n: number) => n.toLocaleString(currentLocale());
   const done = scans.filter((s) => s.phase === "done").length;
-  // One library is scanned at a time: the one under way, else the next.
+  // The first under way, else the next: a library's files are read while
+  // the details of the one before are fetched.
   const left = scans.filter((s) => s.phase !== "done");
   const scan = left.find((s) => s.phase !== "queued") ?? left[0]!;
   const text = t("home.firstScans.title", { at: number(done + 1), count: number(scans.length), library: scan.library_name });
@@ -135,7 +137,7 @@ function FirstScans({ scans, className }: { scans: ScanStatus[]; className?: str
         <ol className="space-y-3 border-t border-border pt-3">
           {scans.map((s) => (
             <li key={s.library_id}>
-              <LibraryLine scan={s} running={s === scan} />
+              <LibraryLine scan={s} running={s === scan || (s.phase !== "queued" && s.phase !== "done")} />
             </li>
           ))}
         </ol>
