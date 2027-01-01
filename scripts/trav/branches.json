@@ -94,6 +94,11 @@
       "how": "left out",
       "at": "5174e3548",
       "why": "Trav's web and server Shuffle is in, and the Up Next fix; the maintainer's later commits for the TV apps and the web player's layout aren't"
+    },
+    "feature/live_tv_guide_matching": {
+      "how": "left out",
+      "at": "78c3fdf95",
+      "why": "unfinished, and only on Trav's PC"
     }
   },
   "features": {

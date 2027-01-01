@@ -47,7 +47,8 @@ for (const line of git("for-each-ref", "--format=%(objectname) %(refname)", "ref
 const missing = [];
 const notes = [];
 for (const [branch, sha] of [...tips].sort()) {
-  if (ok("merge-base", "--is-ancestor", sha, ref)) continue;
+  // Merges apart, all its commits are in.
+  if (git("rev-list", "--no-merges", "--count", `${ref}..${sha}`) === "0") continue;
   const known = branches[branch];
   if (!known) missing.push(`${branch}: not in the build, and not listed`);
   else if (!sha.startsWith(known.at) && !ok("merge-base", "--is-ancestor", sha, known.at))
