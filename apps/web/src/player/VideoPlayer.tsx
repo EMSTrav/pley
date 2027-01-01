@@ -68,6 +68,7 @@ import { heardOriginalOnly, networkStart, reportCeiling, serverOriginalOnly } fr
 import { ChaptersMenu } from "./ChaptersMenu";
 import { EpisodesMenu } from "./EpisodesMenu";
 import { enterFullscreen, videoOnlyFullscreen } from "./fullscreen";
+import { coldStartConfig } from "./coldStarts";
 import type { SubtitleSources } from "./FindSubtitles";
 import { SeekBar } from "./SeekBar";
 import { methodLabel, PlaybackDetails } from "./PlaybackDetails";
@@ -980,6 +981,9 @@ export function VideoPlayer({
                 fragLoadingMaxRetry: 6,
                 manifestLoadingMaxRetry: 2,
                 levelLoadingMaxRetry: 2,
+                // A size the transcoder starts takes seconds: that wait isn't
+                // the network's, and a step down holds a while.
+                ...coldStartConfig(Hls),
               });
               hlsRef.current = hls;
               hls.on(Hls.Events.ERROR, (_evt, data: ErrorData) => {
