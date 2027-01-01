@@ -22,6 +22,8 @@ describes how they are made.
 - A movie or an episode counts as watched 20 seconds before its credits instead
   of at 90%. When Pley doesn't know where they begin, a movie does at 92.5% and
   an episode still at 90%.
+- First scans are faster: a large library on a network share takes about 30%
+  less time, and one on a local disk gains more.
 - On the web, a show's Request more seasons is in the … menu.
 
 ### Fixed
