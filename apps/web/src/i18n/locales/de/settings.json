@@ -105,17 +105,17 @@
       "thirdPartyHint": "Die eigenen Apps von Pley können sich immer anmelden. Schalte das ein, damit Leute Apps anderer Anbieter zulassen können; ausschalten meldet diese ab."
     },
     "ai": {
-      "title": "KI-Mixe",
-      "description": "Mixe können einen KI-Dienst bitten, ihre Songs auszuwählen, zu ordnen und zu benennen. Er bekommt die Namen von Songs, Alben und Künstlern aus den Mediatheken dessen, der den Mix erstellt, nie Dateien oder Konten. Ist das aus, erstellt Pley die Mixe selbst.",
-      "mixes": "KI-Mixe",
+      "title": "KI-Mixe und -Listen",
+      "description": "Mixe sowie Playlists und Sammlungen aus ein paar Wörtern können einen KI-Dienst bitten, ihren Inhalt auszuwählen, zu ordnen und zu benennen. Er bekommt die Namen von Songs, Alben und Künstlern oder von Filmen, Serien und Folgen mit Genres und Beschreibungen, aus den Mediatheken dessen, der etwas erstellt, nie Dateien oder Konten. Ist das aus, erstellt Pley sie selbst.",
+      "mixes": "KI-Mixe und -Listen",
       "mixesHint": "Braucht unten die Adresse des Dienstes und ein Modell.",
-      "mixesToggle": "Einen KI-Dienst nach Mixen fragen",
+      "mixesToggle": "Einen KI-Dienst nach Mixen und Listen fragen",
       "endpoint": "Adresse",
       "endpointHint": "Jeder Dienst mit der Chat-API von OpenAI: OpenAI, OpenRouter oder Ollama bzw. LM Studio in deinem eigenen Netzwerk (http://localhost:11434/v1).",
       "model": "Modell",
       "modelHint": "So, wie der Dienst es nennt, etwa gpt-4o-mini oder llama3.1.",
       "key": "API-Schlüssel",
-      "keyHint": "Leer lassen für einen lokalen Dienst ohne Schlüssel. Jeder Mix ist eine Anfrage, die der Dienst berechnen kann.",
+      "keyHint": "Leer lassen für einen lokalen Dienst ohne Schlüssel. Jeder Mix ist eine Anfrage, die der Dienst berechnen kann, jede Liste zwei.",
       "test": "KI-Dienst testen"
     }
   },
@@ -247,6 +247,11 @@
         "linux": "das aus dem Docker-Image von Pley oder <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "macos": "das aus der Pley-App für Apple Silicon oder ffmpeg-full von Homebrew",
         "any": "das aus dem Docker-Image, dem Windows-Installer oder der App für Apple Silicon von Pley, <gyan>der Full-Build von gyan.dev</gyan> unter Windows, <jellyfin>jellyfin-ffmpeg</jellyfin> unter Windows und Linux oder ffmpeg-full von Homebrew auf einem Mac"
+      },
+      "autoHandsOff": {
+        "both": "Automatisch nutzt libplacebo für das Tone-Mapping und gibt Dolby Vision an OpenCL und HDR10 an Quick Sync ab, solange die GPU damit nicht nachkommt. Wähle libplacebo, um es immer zu nutzen.",
+        "dolbyVision": "Automatisch nutzt libplacebo für das Tone-Mapping und gibt Dolby Vision an OpenCL ab, solange die GPU damit nicht nachkommt. Wähle libplacebo, um es immer zu nutzen.",
+        "hdr10": "Automatisch nutzt libplacebo für das Tone-Mapping und gibt HDR10 an Quick Sync ab, solange die GPU damit nicht nachkommt. Wähle libplacebo, um es immer zu nutzen."
       }
     },
     "load": {

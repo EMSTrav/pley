@@ -107,17 +107,17 @@
       "thirdPartyHint": "Aplikacje Pley mogą logować się zawsze. Włącz tę opcję, aby użytkownicy mogli zezwalać na aplikacje innych wydawców; wyłączenie jej wylogowuje te aplikacje."
     },
     "ai": {
-      "title": "Mixy AI",
-      "description": "Mixy mogą poprosić usługę AI o wybranie, ułożenie i nazwanie utworów. Usługa dostaje tytuły utworów, albumów i nazwy wykonawców z bibliotek osoby tworzącej mix, nigdy pliki ani konta. Gdy to jest wyłączone, Pley tworzy mixy sam.",
-      "mixes": "Mixy AI",
+      "title": "Mixy i listy AI",
+      "description": "Mixy oraz playlisty i kolekcje tworzone z kilku słów mogą poprosić usługę AI o wybranie, ułożenie i nazwanie zawartości. Usługa dostaje nazwy utworów, albumów i wykonawców albo filmów, seriali i odcinków z gatunkami i opisami, z bibliotek osoby, która je tworzy, nigdy pliki ani konta. Gdy to jest wyłączone, Pley tworzy je sam.",
+      "mixes": "Mixy i listy AI",
       "mixesHint": "Wymaga adresu usługi i modelu poniżej.",
-      "mixesToggle": "Proś usługę AI o mixy",
+      "mixesToggle": "Proś usługę AI o mixy i listy",
       "endpoint": "Adres",
       "endpointHint": "Dowolna usługa z API czatu OpenAI: OpenAI, OpenRouter albo Ollama lub LM Studio w Twojej sieci (http://localhost:11434/v1).",
       "model": "Model",
       "modelHint": "Tak, jak nazywa go usługa, np. gpt-4o-mini lub llama3.1.",
       "key": "Klucz API",
-      "keyHint": "Zostaw puste dla lokalnej usługi bez klucza. Każdy mix to żądanie, za które usługa może pobrać opłatę.",
+      "keyHint": "Zostaw puste dla lokalnej usługi bez klucza. Każdy mix to żądanie, za które usługa może pobrać opłatę, a każda lista to dwa.",
       "test": "Sprawdź usługę AI"
     }
   },
@@ -249,6 +249,11 @@
         "linux": "ten z obrazu Pley dla Dockera lub <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "macos": "ten z aplikacji Pley dla Apple silicon lub ffmpeg-full z Homebrew",
         "any": "ten z obrazu Pley dla Dockera, instalatora Pley dla Windows lub aplikacji Pley dla Apple silicon, <gyan>pełna kompilacja z gyan.dev</gyan> w systemie Windows, <jellyfin>jellyfin-ffmpeg</jellyfin> w systemach Windows i Linux lub ffmpeg-full z Homebrew na Macu"
+      },
+      "autoHandsOff": {
+        "both": "Tryb automatyczny mapuje tony przez libplacebo, a gdy GPU za nim nie nadąża, przekazuje Dolby Vision do OpenCL, a HDR10 do Quick Sync. Wybierz libplacebo, aby używać go zawsze.",
+        "dolbyVision": "Tryb automatyczny mapuje tony przez libplacebo, a gdy GPU za nim nie nadąża, przekazuje Dolby Vision do OpenCL. Wybierz libplacebo, aby używać go zawsze.",
+        "hdr10": "Tryb automatyczny mapuje tony przez libplacebo, a gdy GPU za nim nie nadąża, przekazuje HDR10 do Quick Sync. Wybierz libplacebo, aby używać go zawsze."
       }
     },
     "load": {

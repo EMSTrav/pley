@@ -655,5 +655,38 @@
     "code": "방 코드",
     "join": "참여",
     "home": "홈으로 이동"
+  },
+  "makeThemed": {
+    "open": "재생목록 만들기",
+    "openAdmin": "컬렉션 만들기",
+    "title": "재생목록 만들기",
+    "titleAdmin": "컬렉션 만들기",
+    "describe": "무엇을 담을지 적어 주세요. Pley가 이름, 태그라인, 장르, 줄거리에 그 단어가 있는 작품을 찾습니다.",
+    "describeAi": "무엇을 담을지 적어 주세요. AI 서비스가 이 라이브러리 안에서만 골라 순서를 정하고 이름을 붙입니다.",
+    "prompt": "무엇을 담을까요?",
+    "promptHint": "Pley가 이 단어를 찾습니다.",
+    "promptHintAi": "AI 서비스에는 이 단어와 이 라이브러리의 제목과 연도, 어울릴 만한 작품의 이름, 장르, 줄거리가 보내집니다.",
+    "example": {
+      "movies": "크리스마스 영화",
+      "shows": "크리스마스 에피소드"
+    },
+    "keep": "저장 방식",
+    "keeps": {
+      "collection": {
+        "label": "컬렉션",
+        "movies": "이 라이브러리의 영화로, 모두에게 표시",
+        "shows": "이 라이브러리의 시리즈로, 모두에게 표시"
+      },
+      "playlist": {
+        "label": "내 재생목록",
+        "movies": "이 라이브러리의 영화로, 나에게만 표시",
+        "shows": "이 라이브러리의 에피소드로, 나에게만 표시"
+      }
+    },
+    "length": "길이",
+    "upTo": "최대 {{length, number}}개",
+    "make": "만들기",
+    "making": "만드는 중…",
+    "made_other": "{{title}}: {{count, number}}개"
   }
 }

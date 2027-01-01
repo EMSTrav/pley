@@ -709,5 +709,41 @@
     "code": "Kod pokoju",
     "join": "Dołącz",
     "home": "Przejdź do strony głównej"
+  },
+  "makeThemed": {
+    "open": "Utwórz playlistę",
+    "openAdmin": "Utwórz kolekcję",
+    "title": "Utwórz playlistę",
+    "titleAdmin": "Utwórz kolekcję",
+    "describe": "Napisz, co ma się w niej znaleźć. Pley wyszuka pozycje, które mają te słowa w nazwie, haśle, gatunkach lub opisie.",
+    "describeAi": "Napisz, co ma się w niej znaleźć. Usługa AI wybierze, ułoży i nazwie całość, tylko z tej biblioteki.",
+    "prompt": "Co ma się w niej znaleźć?",
+    "promptHint": "Pley szuka tych słów.",
+    "promptHintAi": "Do usługi AI trafiają te słowa, tytuły i lata z tej biblioteki oraz nazwy, gatunki i opisy pozycji, które mogą pasować.",
+    "example": {
+      "movies": "Filmy świąteczne",
+      "shows": "Odcinki świąteczne"
+    },
+    "keep": "Zapisz jako",
+    "keeps": {
+      "collection": {
+        "label": "Kolekcja",
+        "movies": "Z filmów tej biblioteki, dla wszystkich",
+        "shows": "Z seriali tej biblioteki, dla wszystkich"
+      },
+      "playlist": {
+        "label": "Twoja playlista",
+        "movies": "Z filmów tej biblioteki, tylko dla Ciebie",
+        "shows": "Z odcinków tej biblioteki, tylko dla Ciebie"
+      }
+    },
+    "length": "Długość",
+    "upTo": "Do {{length, number}}",
+    "make": "Utwórz",
+    "making": "Tworzenie…",
+    "made_one": "{{title}}: {{count, number}} pozycja",
+    "made_few": "{{title}}: {{count, number}} pozycje",
+    "made_many": "{{title}}: {{count, number}} pozycji",
+    "made_other": "{{title}}: {{count, number}} pozycji"
   }
 }

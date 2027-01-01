@@ -82,6 +82,7 @@ pub mod strm;
 pub mod subtitles;
 #[cfg(test)]
 mod testing;
+pub mod themed;
 pub mod traffic;
 pub mod transcoder;
 pub mod trickplay;

@@ -687,6 +687,8 @@ components:
                 tonemappers: null
             tonemapping: [libplacebo, zscale]
             dolby_vision: true
+            dolby_vision_on_opencl: false
+            quick_sync_tonemap: false
             chromaprint: true
             throttling: true
             rockchip_chip_unknown: false
@@ -848,6 +850,14 @@ components:
         dolby_vision:
           type: boolean
           description: Whether Dolby Vision profile 5 is converted with the right colors.
+        dolby_vision_on_opencl:
+          type: boolean
+          description: >-
+            Whether Automatic tone mapping hands Dolby Vision to OpenCL while the GPU can't keep up
+            with libplacebo.
+        quick_sync_tonemap:
+          type: boolean
+          description: Whether Automatic tone mapping hands HDR10 to Quick Sync then.
         chromaprint:
           type: boolean
           description: >-

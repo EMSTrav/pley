@@ -104,17 +104,17 @@
       "thirdPartyHint": "Pley 공식 앱은 항상 로그인할 수 있습니다. 이 옵션을 켜면 사용자가 다른 개발사의 앱을 허용할 수 있으며, 끄면 그런 앱이 로그아웃됩니다."
     },
     "ai": {
-      "title": "AI 믹스",
-      "description": "믹스는 AI 서비스에 노래를 고르고 순서를 정하고 이름을 붙이도록 요청할 수 있습니다. 믹스를 만드는 사람의 라이브러리에 있는 노래, 앨범, 아티스트 이름만 보내며 파일이나 계정은 절대 보내지 않습니다. 끄면 Pley가 직접 믹스를 만듭니다.",
-      "mixes": "AI 믹스",
+      "title": "AI 믹스 및 목록",
+      "description": "믹스와, 몇 단어로 만드는 재생목록과 컬렉션은 AI 서비스에 내용을 고르고 순서를 정하고 이름을 붙이도록 요청할 수 있습니다. 만드는 사람의 라이브러리에 있는 노래, 앨범, 아티스트 이름이나 영화, 시리즈, 에피소드의 이름과 장르, 줄거리만 보내며 파일이나 계정은 절대 보내지 않습니다. 끄면 Pley가 직접 만듭니다.",
+      "mixes": "AI 믹스 및 목록",
       "mixesHint": "아래에 서비스 주소와 모델이 필요합니다.",
-      "mixesToggle": "AI 서비스에 믹스 요청",
+      "mixesToggle": "AI 서비스에 믹스와 목록 요청",
       "endpoint": "주소",
       "endpointHint": "OpenAI의 채팅 API를 지원하는 서비스라면 무엇이든 됩니다: OpenAI, OpenRouter, 또는 내 네트워크의 Ollama나 LM Studio(http://localhost:11434/v1).",
       "model": "모델",
       "modelHint": "서비스에서 부르는 이름 그대로 입력하세요. 예: gpt-4o-mini, llama3.1",
       "key": "API 키",
-      "keyHint": "키가 없는 로컬 서비스라면 비워 두세요. 믹스마다 서비스에 요청을 보내며 요금이 부과될 수 있습니다.",
+      "keyHint": "키가 없는 로컬 서비스라면 비워 두세요. 믹스는 한 번, 목록은 두 번 서비스에 요청을 보내며 요금이 부과될 수 있습니다.",
       "test": "AI 서비스 테스트"
     }
   },
@@ -246,6 +246,11 @@
         "linux": "Pley의 Docker 이미지에 포함된 FFmpeg 또는 <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "macos": "Apple 실리콘용 Pley 앱에 포함된 FFmpeg 또는 Homebrew의 ffmpeg-full",
         "any": "Pley의 Docker 이미지, Windows 설치 프로그램 또는 Apple 실리콘용 앱에 포함된 FFmpeg, Windows의 <gyan>gyan.dev full 빌드</gyan>, Windows 및 Linux의 <jellyfin>jellyfin-ffmpeg</jellyfin>, 또는 Mac의 Homebrew ffmpeg-full"
+      },
+      "autoHandsOff": {
+        "both": "자동은 libplacebo로 톤 매핑하고, GPU가 따라가지 못하는 동안에는 Dolby Vision을 OpenCL에, HDR10을 Quick Sync에 맡깁니다. 항상 사용하려면 libplacebo를 선택하세요.",
+        "dolbyVision": "자동은 libplacebo로 톤 매핑하고, GPU가 따라가지 못하는 동안에는 Dolby Vision을 OpenCL에 맡깁니다. 항상 사용하려면 libplacebo를 선택하세요.",
+        "hdr10": "자동은 libplacebo로 톤 매핑하고, GPU가 따라가지 못하는 동안에는 HDR10을 Quick Sync에 맡깁니다. 항상 사용하려면 libplacebo를 선택하세요."
       }
     },
     "load": {

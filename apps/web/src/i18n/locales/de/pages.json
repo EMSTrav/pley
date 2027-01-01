@@ -673,5 +673,39 @@
     "code": "Raumcode",
     "join": "Beitreten",
     "home": "Zur Startseite"
+  },
+  "makeThemed": {
+    "open": "Playlist erstellen",
+    "openAdmin": "Sammlung erstellen",
+    "title": "Playlist erstellen",
+    "titleAdmin": "Sammlung erstellen",
+    "describe": "Sag, was hineinsoll. Pley sucht die Titel, in deren Name, Tagline, Genres oder Beschreibung diese Wörter stehen.",
+    "describeAi": "Sag, was hineinsoll. Ein KI-Dienst wählt, ordnet und benennt das Ganze, nur aus dieser Mediathek.",
+    "prompt": "Was soll hinein?",
+    "promptHint": "Pley sucht nach diesen Wörtern.",
+    "promptHintAi": "An den KI-Dienst gehen diese Wörter, die Titel und Jahre dieser Mediathek sowie Namen, Genres und Beschreibungen der Titel, die passen könnten.",
+    "example": {
+      "movies": "Weihnachtsfilme",
+      "shows": "Weihnachtsfolgen"
+    },
+    "keep": "Behalten als",
+    "keeps": {
+      "collection": {
+        "label": "Sammlung",
+        "movies": "Aus den Filmen dieser Mediathek, für alle",
+        "shows": "Aus den Serien dieser Mediathek, für alle"
+      },
+      "playlist": {
+        "label": "Deine Playlist",
+        "movies": "Aus den Filmen dieser Mediathek, nur für dich",
+        "shows": "Aus den Folgen dieser Mediathek, nur für dich"
+      }
+    },
+    "length": "Länge",
+    "upTo": "Bis zu {{length, number}}",
+    "make": "Erstellen",
+    "making": "Wird erstellt…",
+    "made_one": "{{title}}: {{count, number}} Titel",
+    "made_other": "{{title}}: {{count, number}} Titel"
   }
 }

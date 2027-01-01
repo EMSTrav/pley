@@ -104,17 +104,17 @@
       "thirdPartyHint": "Pleyの公式アプリは常にサインインできます。オンにすると、他の発行元のアプリを許可できるようになります。オフにすると、それらのアプリはサインアウトされます。"
     },
     "ai": {
-      "title": "AIミックス",
-      "description": "ミックスでは、曲の選択と並べ替え、名前付けをAIサービスに任せられます。送られるのは、ミックスを作る人のライブラリにある曲・アルバム・アーティストの名前だけで、ファイルやアカウントは送られません。オフのときはPleyがミックスを作ります。",
-      "mixes": "AIミックス",
+      "title": "AIミックスとリスト",
+      "description": "ミックスや、言葉から作るプレイリストとコレクションでは、内容の選択と並べ替え、名前付けをAIサービスに任せられます。送られるのは、作る人のライブラリにある曲・アルバム・アーティストの名前、または映画・番組・エピソードの名前とジャンル、あらすじだけで、ファイルやアカウントは送られません。オフのときはPleyが作ります。",
+      "mixes": "AIミックスとリスト",
       "mixesHint": "下にサービスのアドレスとモデルが必要です。",
-      "mixesToggle": "ミックスをAIサービスに任せる",
+      "mixesToggle": "ミックスとリストをAIサービスに任せる",
       "endpoint": "アドレス",
       "endpointHint": "OpenAIのチャットAPIに対応したサービスならどれでも使えます：OpenAI、OpenRouter、または自分のネットワーク上のOllamaやLM Studio（http://localhost:11434/v1）。",
       "model": "モデル",
       "modelHint": "サービスでの名前のとおりに（gpt-4o-mini、llama3.1など）。",
       "key": "APIキー",
-      "keyHint": "キーのいらないローカルのサービスなら空欄のままにします。ミックスを作るたびにサービスへのリクエストになり、料金がかかる場合があります。",
+      "keyHint": "キーのいらないローカルのサービスなら空欄のままにします。サービスへのリクエストはミックスごとに1回、リストごとに2回で、料金がかかる場合があります。",
       "test": "AIサービスをテスト"
     }
   },
@@ -246,6 +246,11 @@
         "linux": "PleyのDockerイメージに含まれるもの、または <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "macos": "PleyのAppleシリコン版アプリに含まれるもの、またはHomebrewのffmpeg-full",
         "any": "PleyのDockerイメージ、Windowsインストーラー、Appleシリコン版アプリに含まれるもの、Windowsでは <gyan>gyan.dev のフルビルド</gyan>、WindowsとLinuxでは <jellyfin>jellyfin-ffmpeg</jellyfin>、MacではHomebrewのffmpeg-full"
+      },
+      "autoHandsOff": {
+        "both": "自動ではlibplaceboでトーンマッピングし、GPUが追いつかない間はDolby VisionをOpenCLに、HDR10をQuick Syncに任せます。常に使うにはlibplaceboを選んでください。",
+        "dolbyVision": "自動ではlibplaceboでトーンマッピングし、GPUが追いつかない間はDolby VisionをOpenCLに任せます。常に使うにはlibplaceboを選んでください。",
+        "hdr10": "自動ではlibplaceboでトーンマッピングし、GPUが追いつかない間はHDR10をQuick Syncに任せます。常に使うにはlibplaceboを選んでください。"
       }
     },
     "load": {

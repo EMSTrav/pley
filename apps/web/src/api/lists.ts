@@ -568,3 +568,42 @@ export function useMakeMix() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: listKeys.playlists, exact: true }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Themed lists
+
+/** What making a themed list offers (`GET /api/themed`). */
+export interface ThemedInfo {
+  /** Whether an AI service chooses what fits, else Pley looks for the words. */
+  ai: boolean;
+  max_length: number;
+  max_prompt: number;
+}
+
+/** A themed list made: a playlist, or an administrator's collection. */
+export interface MadeThemedList {
+  playlist_id?: Id;
+  collection_id?: Id;
+  title: string;
+  item_count: number;
+  by_ai: boolean;
+}
+
+export function useThemedInfo(enabled = true) {
+  return useQuery({ queryKey: ["themed"], queryFn: () => api.get<ThemedInfo>("/api/themed"), enabled, staleTime: 60_000 });
+}
+
+/** Make a themed list of `libraryId`: one of the user's playlists, or a collection of the library. */
+export function useMakeThemedList(libraryId: Id) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ keep, prompt, length }: { keep: "playlist" | "collection"; prompt: string; length: number }) =>
+      keep === "collection"
+        ? api.post<MadeThemedList>(`/api/libraries/${libraryId}/collections/themed`, { prompt, length })
+        : api.post<MadeThemedList>("/api/themed", { library_id: libraryId, prompt, length }),
+    onSuccess: (made) =>
+      void qc.invalidateQueries({
+        queryKey: made.collection_id !== undefined ? listKeys.collections(libraryId) : listKeys.playlists,
+      }),
+  });
+}

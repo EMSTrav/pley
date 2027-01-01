@@ -105,17 +105,17 @@
       "thirdPartyHint": "Pley’in kendi uygulamaları her zaman oturum açabilir. Kişilerin diğer yayıncıların uygulamalarına izin verebilmesi için bunu açın; kapatmak bu uygulamaların oturumunu kapatır."
     },
     "ai": {
-      "title": "Yapay zekâ karışımları",
-      "description": "Karışımlar, şarkılarını seçip sıralaması ve adlandırması için bir yapay zekâ hizmetine başvurabilir. Hizmete yalnızca karışımı yapan kişinin kitaplıklarındaki şarkı, albüm ve sanatçı adları gönderilir; dosyalar ya da hesaplar asla gönderilmez. Kapalıyken karışımları Pley kendisi yapar.",
-      "mixes": "Yapay zekâ karışımları",
+      "title": "Yapay zekâ karışımları ve listeleri",
+      "description": "Karışımlar ile birkaç sözcükten yapılan çalma listeleri ve koleksiyonlar, içeriklerini seçip sıralaması ve adlandırması için bir yapay zekâ hizmetine başvurabilir. Hizmete, bunu yapan kişinin kitaplıklarındaki şarkı, albüm ve sanatçı adları ya da türleri ve özetleriyle film, dizi ve bölüm adları gönderilir; dosyalar ya da hesaplar asla gönderilmez. Kapalıyken bunları Pley kendisi yapar.",
+      "mixes": "Yapay zekâ karışımları ve listeleri",
       "mixesHint": "Aşağıda hizmetin adresi ve bir model gerekir.",
-      "mixesToggle": "Karışımlar için yapay zekâ hizmetine sor",
+      "mixesToggle": "Karışımlar ve listeler için yapay zekâ hizmetine sor",
       "endpoint": "Adres",
       "endpointHint": "OpenAI sohbet API’si olan her hizmet: OpenAI, OpenRouter ya da kendi ağındaki Ollama veya LM Studio (http://localhost:11434/v1).",
       "model": "Model",
       "modelHint": "Hizmetin verdiği adla, örneğin gpt-4o-mini veya llama3.1.",
       "key": "API anahtarı",
-      "keyHint": "Anahtarı olmayan yerel bir hizmet için boş bırak. Her karışım, hizmetin ücret alabileceği bir istektir.",
+      "keyHint": "Anahtarı olmayan yerel bir hizmet için boş bırak. Her karışım, hizmetin ücret alabileceği bir istektir, her liste ise iki.",
       "test": "Yapay zekâ hizmetini dene"
     }
   },
@@ -247,6 +247,11 @@
         "linux": "Pley’in Docker görüntüsüyle gelen ya da <jellyfin>jellyfin-ffmpeg</jellyfin>",
         "macos": "Pley’in Apple silicon uygulamasıyla gelen ya da Homebrew’un ffmpeg-full paketi",
         "any": "Pley’in Docker görüntüsüyle, Windows yükleyicisiyle veya Apple silicon uygulamasıyla gelen, Windows’ta <gyan>gyan.dev’in tam derlemesi</gyan>, Windows ve Linux’ta <jellyfin>jellyfin-ffmpeg</jellyfin> ya da Mac’te Homebrew’un ffmpeg-full paketi"
+      },
+      "autoHandsOff": {
+        "both": "Otomatik, ton eşlemeyi libplacebo ile yapar; GPU buna yetişemediğinde Dolby Vision’ı OpenCL’e, HDR10’u Quick Sync’e bırakır. Her zaman kullanmak için libplacebo’yu seç.",
+        "dolbyVision": "Otomatik, ton eşlemeyi libplacebo ile yapar; GPU buna yetişemediğinde Dolby Vision’ı OpenCL’e bırakır. Her zaman kullanmak için libplacebo’yu seç.",
+        "hdr10": "Otomatik, ton eşlemeyi libplacebo ile yapar; GPU buna yetişemediğinde HDR10’u Quick Sync’e bırakır. Her zaman kullanmak için libplacebo’yu seç."
       }
     },
     "load": {

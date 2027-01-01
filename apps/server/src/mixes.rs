@@ -79,7 +79,7 @@ impl Ai {
     }
 
     /// The service's answer to `system` and `user`, which is asked to be JSON.
-    async fn chat(&self, system: &str, user: &str) -> anyhow::Result<String> {
+    pub(crate) async fn chat(&self, system: &str, user: &str) -> anyhow::Result<String> {
         let http = reqwest::Client::builder().timeout(AI_TIMEOUT).build()?;
         let body = serde_json::json!({
             "model": self.model,
@@ -324,13 +324,7 @@ pub fn ai_prompt(
                   you are given, by their numbers, and answer with JSON alone: \
                   {\"title\": \"the mix's name\", \"tracks\": [numbers, in the order they play]}."
         .to_owned();
-    let language_name = match language {
-        "fr" => "French",
-        "es" => "Spanish",
-        "zh-CN" => "Simplified Chinese",
-        "zh-TW" => "Traditional Chinese",
-        _ => "English",
-    };
+    let language_name = language_name(language);
     let mut user = format!(
         "Make a mix of about {length} tracks that starts from these artists: {}. Mix in the other artists \
          listed, keep a good flow from track to track, and don't play one artist twice in a row. Name the mix \
@@ -357,8 +351,19 @@ pub fn ai_prompt(
     (system, user)
 }
 
+/// The name of `language` (as [`crate::i18n`] has them), for an AI service.
+pub(crate) fn language_name(language: &str) -> &'static str {
+    match language {
+        "fr" => "French",
+        "es" => "Spanish",
+        "zh-CN" => "Simplified Chinese",
+        "zh-TW" => "Traditional Chinese",
+        _ => "English",
+    }
+}
+
 /// The JSON object in what an AI service said (some wrap it in a code block).
-fn json_in(said: &str) -> Option<serde_json::Value> {
+pub(crate) fn json_in(said: &str) -> Option<serde_json::Value> {
     let start = said.find('{')?;
     let end = said.rfind('}')?;
     serde_json::from_str(said.get(start..=end)?).ok()

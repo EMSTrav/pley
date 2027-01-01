@@ -15,8 +15,14 @@ describes how they are made.
   makes a playlist of their songs and those of the artists most like them.
   An AI service can choose, order and name the songs instead, from your
   library alone: any with OpenAI's chat API, OpenAI, OpenRouter or a local
-  Ollama included, set up in Settings → Server → AI mixes. It's off by
-  default.
+  Ollama included, set up in Settings → Server → AI mixes and lists.
+  It's off by default.
+- Themed lists: Make a playlist on a movie or TV library takes a few words
+  ("Christmas episodes") and keeps a playlist of the movies or episodes
+  that fit them; administrators can make a collection of the library's
+  movies or shows instead. With the AI service on, it picks, orders and
+  names them; without it, Pley lists what has those words in its name,
+  tagline, genres or summary.
 - Shows and seasons have a Shuffle button, which plays their episodes in a
   random order, each once; a show's leaves out its Specials. The player's
   Shuffle does the same from the episode playing, and turned off goes on
@@ -38,6 +44,18 @@ describes how they are made.
 
 - When several libraries are scanned, the files of the next are read while the
   details of the one before are still being fetched.
+- When Pley won't start on a database another build changed, a test build
+  say, its log says so and where the copy from before that upgrade is.
+
+### Fixed
+
+- A transcode in the browser no longer jumps between sizes every few seconds
+  after a seek.
+- A Live TV channel whose provider drops a moment of sound no longer stops
+  playing in a browser.
+- Settings → Transcoder says when Automatic tone mapping hands Dolby Vision to
+  OpenCL or HDR10 to Quick Sync, which it does where the GPU can't keep up
+  with libplacebo.
 
 ## [0.2.2] - 2027-01-01
 

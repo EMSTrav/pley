@@ -313,6 +313,45 @@ paths:
                 examples:
                   - restored: 1
         default: {$ref: '#/components/responses/Error'}
+  /api/libraries/{id}/collections/themed:
+    post:
+      operationId: createThemedCollection
+      tags: [Collections]
+      summary: Make a collection from a few words
+      description: |
+        Makes a collection of the library's movies or shows that fit the words, in the order
+        chosen: by an AI service when one is set up, else by how many of the words each has in its
+        name, tagline, genres or summary.
+
+        `400` for a library that isn't of movies or TV shows, a `prompt` that is empty or too long,
+        a `length` out of range, or when nothing fits.
+      security: [{session: [admin]}]
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prompt]
+              properties:
+                prompt:
+                  type: string
+                  description: What the collection holds, such as `Christmas movies`.
+                length:
+                  type: [integer, "null"]
+                  description: The most titles it holds.
+              examples:
+                - {prompt: Christmas movies, length: 25}
+      responses:
+        '201':
+          description: The new collection.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MadeThemedList'}
+        default: {$ref: '#/components/responses/Error'}
+
   /api/libraries/{id}/rows/order:
     put:
       operationId: reorderLibraryRows

@@ -54,6 +54,60 @@ paths:
               schema: {$ref: '#/components/schemas/MadeMix'}
         default: {$ref: '#/components/responses/Error'}
 
+  /api/themed:
+    get:
+      operationId: getThemedListOptions
+      tags: [Playlists]
+      summary: Get what making a themed list offers
+      security: [{session: []}, {app: [library]}]
+      responses:
+        '200':
+          description: The limits, and whether an AI service helps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThemedListOptions'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createThemedPlaylist
+      tags: [Playlists]
+      summary: Make a playlist from a few words
+      description: |
+        Makes a playlist of the movies of a movie library, or the episodes of a TV library, that fit
+        the words, and keeps it among the profile's playlists. An AI service chooses, orders and
+        names them when an administrator set one up. When it doesn't answer, Pley lists what has
+        those words in its name, tagline, genres or summary.
+
+        `400` for a library of another kind, a `prompt` that is empty or too long, a `length` out of
+        range, or when nothing fits. `404` for a library the profile can't open.
+      security: [{session: []}, {app: [playlists]}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [library_id, prompt]
+              properties:
+                library_id:
+                  type: integer
+                  format: int64
+                  description: The movie or TV library to choose from.
+                prompt:
+                  type: string
+                  description: What the playlist holds, such as `Christmas episodes`.
+                length:
+                  type: [integer, "null"]
+                  description: The most titles it holds, up to `max_length`.
+              examples:
+                - {library_id: 2, prompt: Christmas episodes, length: 25}
+      responses:
+        '201':
+          description: The new playlist.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MadeThemedList'}
+        default: {$ref: '#/components/responses/Error'}
+
   /api/playlists:
     get:
       operationId: listPlaylists
@@ -322,6 +376,53 @@ components:
         - playlist_id: 12
           title: Harbor Lights Mix
           item_count: 50
+          by_ai: false
+
+    ThemedListOptions:
+      type: object
+      description: What making a list from a few words offers.
+      required: [ai, max_length, max_prompt]
+      properties:
+        ai:
+          type: boolean
+          description: Whether an AI service chooses what fits.
+        max_length:
+          type: integer
+          description: The most titles a list holds.
+        max_prompt:
+          type: integer
+          description: The most characters `prompt` may have.
+      examples:
+        - ai: false
+          max_length: 100
+          max_prompt: 200
+
+    MadeThemedList:
+      type: object
+      description: A list made from a few words, kept as a playlist or a collection.
+      required: [title, item_count, by_ai]
+      properties:
+        playlist_id:
+          type: integer
+          format: int64
+          description: The playlist's id. Left out for a collection.
+        collection_id:
+          type: integer
+          format: int64
+          description: The collection's id. Left out for a playlist.
+        title:
+          type: string
+          description: Its name.
+        item_count:
+          type: integer
+          description: How many titles it holds.
+        by_ai:
+          type: boolean
+          description: Whether an AI service chose them.
+      examples:
+        - playlist_id: 21
+          title: Christmas episodes
+          item_count: 25
           by_ai: false
 
     PlaylistList:

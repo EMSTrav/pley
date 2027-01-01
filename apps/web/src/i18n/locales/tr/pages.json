@@ -673,5 +673,39 @@
     "code": "Oda kodu",
     "join": "Katıl",
     "home": "Ana sayfaya git"
+  },
+  "makeThemed": {
+    "open": "Çalma listesi yap",
+    "openAdmin": "Koleksiyon yap",
+    "title": "Çalma listesi yap",
+    "titleAdmin": "Koleksiyon yap",
+    "describe": "İçinde ne olacağını yaz. Pley; adında, sloganında, türlerinde ya da özetinde bu sözcükler geçenleri bulur.",
+    "describeAi": "İçinde ne olacağını yaz. Bir yapay zekâ hizmeti yalnızca bu kitaplıktan seçer, sıralar ve ad verir.",
+    "prompt": "İçinde ne olsun?",
+    "promptHint": "Pley bu sözcükleri arar.",
+    "promptHintAi": "Yapay zekâ hizmetine bu sözcükler, bu kitaplıktaki adlar ve yıllar ile uyabileceklerin adları, türleri ve özetleri gönderilir.",
+    "example": {
+      "movies": "Yılbaşı filmleri",
+      "shows": "Yılbaşı bölümleri"
+    },
+    "keep": "Şöyle sakla",
+    "keeps": {
+      "collection": {
+        "label": "Koleksiyon",
+        "movies": "Bu kitaplığın filmlerinden, herkes için",
+        "shows": "Bu kitaplığın dizilerinden, herkes için"
+      },
+      "playlist": {
+        "label": "Çalma listen",
+        "movies": "Bu kitaplığın filmlerinden, yalnızca senin için",
+        "shows": "Bu kitaplığın bölümlerinden, yalnızca senin için"
+      }
+    },
+    "length": "Uzunluk",
+    "upTo": "En fazla {{length, number}}",
+    "make": "Yap",
+    "making": "Yapılıyor…",
+    "made_one": "{{title}}: {{count, number}} içerik",
+    "made_other": "{{title}}: {{count, number}} içerik"
   }
 }
