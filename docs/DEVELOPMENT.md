@@ -50,7 +50,10 @@ One worker runs the scans (`apps/server/src/library/scanner.rs`). It reads the
 files of one library at a time and, beside that, looks up the titles of one
 whose files it has read: the next library's files don't wait for the metadata
 sources. A library is never in both at once, and one that looks nothing up
-waits for no other's.
+waits for no other's. `libraries.details_pending` keeps which ones still have
+new titles to look up once their files are read: a server that stops before
+then, however it stops, scans those libraries and looks them up when it starts
+again.
 
 - **What a scan looks at** (`scope.rs`). A change has only the folder it is in
   scanned again, a movie's, a show's, an artist's or an author's, or the files

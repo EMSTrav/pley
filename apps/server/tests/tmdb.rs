@@ -34,6 +34,11 @@ struct Tmdb {
     down: Arc<AtomicBool>,
     /// Requests wait, as for a slow TMDB, until this is let go.
     held: Arc<AtomicBool>,
+    /// Requests that name this wait, until it's empty.
+    held_for: Arc<Mutex<&'static str>>,
+    /// Requests are never answered, as far as a server that is killed while
+    /// it waits for them can tell.
+    unanswered: Arc<AtomicBool>,
     /// Requests for a show's seasons fail, the others don't.
     seasons_down: Arc<AtomicBool>,
 }
@@ -328,7 +333,14 @@ async fn tmdb(State(mock): State<Tmdb>, uri: Uri, Query(query): Query<Vec<(Strin
     if !query.iter().any(|(k, v)| k == "api_key" && v == KEY) {
         return (StatusCode::UNAUTHORIZED, axum::Json(json!({"status_code": 7}))).into_response();
     }
-    while mock.held.load(Ordering::SeqCst) {
+    if mock.unanswered.load(Ordering::SeqCst) {
+        std::future::pending::<()>().await;
+    }
+    let waits = || {
+        let named = *mock.held_for.lock();
+        mock.held.load(Ordering::SeqCst) || (!named.is_empty() && uri.to_string().contains(named))
+    };
+    while waits() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     if mock.down.load(Ordering::SeqCst) || (mock.seasons_down.load(Ordering::SeqCst) && path.contains("/season/")) {
@@ -486,6 +498,110 @@ async fn a_scan_that_looks_nothing_up_waits_for_no_details() {
     assert!(app.state.scanner.is_scanning(movies));
     mock.held.store(false, Ordering::SeqCst);
     app.wait_for_scans().await;
+}
+
+/// A server that stops while TMDB is asked about one library's titles, with
+/// another's still waiting, fetches both when it starts again, and nothing
+/// of a library that has its own.
+#[tokio::test]
+async fn details_a_restart_cut_short_are_fetched_after_it() {
+    use pley::events::ScanPhase;
+
+    let (mut app, mock, admin, _movies) = world().await;
+    use_key(&app, &admin, KEY).await;
+    mock.unanswered.store(true, Ordering::SeqCst);
+    mock.requests.lock().clear();
+    app.media_file("asked/Alien Nation (1988).mkv", 1024);
+    app.media_file("waiting/Br\u{fc}no (2009).mkv", 2048);
+    let mut added = Vec::new();
+    for (name, rel) in [("Asked", "asked"), ("Waiting", "waiting")] {
+        let body = json!({"name": name, "kind": "movies", "paths": [app.media_path(rel)]});
+        let r = app.post("/api/libraries", &admin, body).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+        added.push(r.body["id"].as_i64().unwrap());
+    }
+    let scanner = app.state.scanner.clone();
+    eventually("TMDB is asked about one, and the other waits", async || {
+        !mock.requests.lock().is_empty()
+            && added.iter().all(|&id| scanner.status_of(id).is_some_and(|s| s.phase == ScanPhase::Metadata))
+    })
+    .await;
+    let scanned: Vec<Option<i64>> =
+        sqlx::query_scalar("SELECT scanned_at FROM libraries ORDER BY id").fetch_all(&app.state.db.read).await.unwrap();
+    assert!(scanned.iter().all(Option::is_some), "their files were scanned: {scanned:?}");
+
+    mock.unanswered.store(false, Ordering::SeqCst);
+    mock.requests.lock().clear();
+    app.media_file("waiting/Added Since (1999).mkv", 3072);
+    app.restart().await;
+    for (library, title) in [(added[0], "Alien Nation"), (added[1], "Br\u{fc}no")] {
+        let id = app.ids(library, &admin).await[title];
+        let item = refreshed(&app, &admin, id, |item| !item["summary"].is_null()).await;
+        assert_eq!(item["summary"], json!(format!("The story of {title}.")));
+    }
+    app.wait_for_scans().await;
+    let asked = mock.requests.lock().clone();
+    assert!(
+        app.ids(added[1], &admin).await.contains_key("Added Since"),
+        "what was added while it was stopped is there"
+    );
+    for other in ["Nothing", "/movie/348", "/movie/679"] {
+        assert!(!asked.iter().any(|r| r.contains(other)), "Movies had its details: {asked:?}");
+    }
+
+    // Once: the next restart has nothing left to fetch.
+    mock.requests.lock().clear();
+    app.restart().await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    app.wait_for_scans().await;
+    assert_eq!(*mock.requests.lock(), Vec::<String>::new());
+}
+
+/// What a restart is to fetch: a library's details, from when its files are
+/// scanned, or they alone are asked for, until they came. A scan of files
+/// only leaves them, and so does one the server stops during.
+#[tokio::test]
+async fn only_a_scan_that_fetches_details_settles_them() {
+    let (app, mock, admin, movies) = world().await;
+    let pending = async || -> bool {
+        sqlx::query_scalar("SELECT details_pending FROM libraries WHERE id = ?")
+            .bind(movies)
+            .fetch_one(&app.state.db.write)
+            .await
+            .unwrap()
+    };
+    assert!(!pending().await, "no source to ask");
+    use_key(&app, &admin, KEY).await;
+    assert!(!pending().await);
+
+    app.media_file("movies/Alien Nation (1988).mkv", 4096);
+    *mock.held_for.lock() = "Nation";
+    app.state.scanner.enqueue(movies, false);
+    eventually("its details are asked for", async || mock.requests.lock().iter().any(|r| r.contains("Nation"))).await;
+    assert!(pending().await, "they aren't there yet");
+    *mock.held_for.lock() = "";
+    app.wait_for_scans().await;
+    assert!(!pending().await);
+
+    sqlx::query("UPDATE libraries SET details_pending = 1").execute(&app.state.db.write).await.unwrap();
+    app.state.scanner.enqueue_files(movies);
+    app.wait_for_scans().await;
+    assert!(pending().await, "a scan of files only");
+
+    sqlx::query("UPDATE libraries SET details_pending = 0").execute(&app.state.db.write).await.unwrap();
+    app.media_file("movies/Br\u{fc}no (2009).mkv", 5000);
+    app.state.scanner.enqueue_files(movies);
+    app.wait_for_scans().await;
+    assert!(!pending().await, "nothing asked for them");
+    mock.held.store(true, Ordering::SeqCst);
+    mock.requests.lock().clear();
+    app.state.scanner.enqueue_metadata(movies);
+    eventually("TMDB is asked", async || !mock.requests.lock().is_empty()).await;
+    assert!(pending().await, "asked for alone");
+    app.state.db.read.close().await;
+    mock.held.store(false, Ordering::SeqCst);
+    app.wait_for_scans().await;
+    assert!(pending().await, "the server stopped before they were there");
 }
 
 #[tokio::test]

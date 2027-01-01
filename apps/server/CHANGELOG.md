@@ -13,6 +13,8 @@ describes how they are made.
 
 - When several libraries are scanned, the files of the next are read while the
   details of the one before are still being fetched.
+- Details that a scan had yet to fetch when the server stopped are fetched when
+  it starts again, rather than by the next scan.
 
 ## [0.2.2] - 2027-01-01
 

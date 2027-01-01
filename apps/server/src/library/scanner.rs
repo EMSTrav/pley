@@ -550,6 +550,23 @@ impl Scanner {
         self.request(ScanRequest::new(library_id, false, false, true, false), false);
     }
 
+    /// Scans the libraries whose details the server stopped before it
+    /// fetched: their turn hadn't come, or wasn't over. Their files too, for
+    /// what changed since: it would wait until all those details came. Only
+    /// titles that have none are looked up.
+    async fn resume(&self) -> sqlx::Result<()> {
+        let waiting: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM libraries WHERE details_pending = 1 AND kind <> 'recordings'
+             ORDER BY position, name COLLATE NOCASE, id",
+        )
+        .fetch_all(&self.db.read)
+        .await?;
+        for library in waiting {
+            self.enqueue(library, false);
+        }
+        Ok(())
+    }
+
     /// Queues `req`; `first` when it's the library's first scan.
     fn request(&self, req: ScanRequest, first: bool) {
         let library_id = req.library_id;
@@ -617,6 +634,9 @@ impl Scanner {
         // two, the seek previews of the first would start beside the next.
         // A later scan, with no first scan to come, lets it go.
         let mut hold = None;
+        if let Err(err) = self.resume().await {
+            tracing::warn!("details left to fetch weren't looked for: {err}");
+        }
         loop {
             take_requests(&mut rx, &mut pending);
             if fetching.is_none()
@@ -832,12 +852,19 @@ impl Scanner {
             return Ok(None);
         }
         self.events.send(ServerEvent::ScanStarted { library_id });
+        // A scan of files says so itself, as it ends.
+        if !req.files && req.metadata && !req.refetch {
+            sqlx::query("UPDATE libraries SET details_pending = 1 WHERE id = ? AND details_pending = 0")
+                .bind(library_id)
+                .execute(&self.db.write)
+                .await?;
+        }
         let nothing = || (Totals::default(), Phases { changed: Some(0), ..Default::default() }, 0, 0);
         let (totals, phases, processed, total) = match scope {
             _ if idle => nothing(),
             // All of the library, where the part that changed isn't enough.
             mut scope if req.files => loop {
-                if let Some(scanned) = self.scan_files(&lib, force, scope.take(), req.meanwhile).await? {
+                if let Some(scanned) = self.scan_files(&lib, force, scope.take(), req.meanwhile, req.metadata).await? {
                     break scanned;
                 }
                 if req.meanwhile {
@@ -901,6 +928,20 @@ impl Scanner {
             Ok(_) => {}
             Err(err) => tracing::warn!("giving titles of library {library_id} their watch state back failed: {err}"),
         }
+        // Nothing of it is left for a restart to fetch ([`Self::resume`]),
+        // unless this was a scan of files only, or the server is stopping:
+        // the database refuses reads from then on, and the titles' details
+        // with them.
+        if req.metadata
+            && !self.db.read.is_closed()
+            && let Err(err) =
+                sqlx::query("UPDATE libraries SET details_pending = 0 WHERE id = ? AND details_pending = 1")
+                    .bind(library_id)
+                    .execute(&self.db.write)
+                    .await
+        {
+            tracing::warn!("library {library_id}: its details are fetched again after a restart: {err}");
+        }
         if totals.removed > 0 || totals.moved > 0 {
             self.metadata.prune_people().await;
         }
@@ -938,13 +979,15 @@ impl Scanner {
     /// phases' times, and the files probed of those to probe; `None`, with
     /// nothing written, when that part isn't enough: a file may have moved
     /// to or from the rest of the library ([`Scope::missed`],
-    /// [`half_a_move`]), or may yet, `meanwhile`.
+    /// [`half_a_move`]), or may yet, `meanwhile`. With `details`, those of
+    /// the titles come next: kept, for a server that stops before they do.
     async fn scan_files(
         &self,
         lib: &LibraryRow,
         force: bool,
         scope: Option<Scope>,
         meanwhile: bool,
+        details: bool,
     ) -> anyhow::Result<Option<(Totals, Phases, u64, u64)>> {
         let library_id = lib.id;
         let kind = lib.kind();
@@ -1613,10 +1656,13 @@ impl Scanner {
         // The periodic scan, of the whole library, is due on time however
         // often parts of it change.
         sqlx::query(
-            "UPDATE libraries SET scanned_at = ?1, walked_at = CASE WHEN ?2 THEN ?1 ELSE walked_at END WHERE id = ?3",
+            "UPDATE libraries SET scanned_at = ?1, walked_at = CASE WHEN ?2 THEN ?1 ELSE walked_at END,
+                    details_pending = details_pending OR ?3
+             WHERE id = ?4",
         )
         .bind(now())
         .bind(scope.is_none())
+        .bind(details)
         .bind(library_id)
         .execute(&mut *tx)
         .await?;
