@@ -30,6 +30,8 @@ use crate::prefetch::ContainerIndex;
 use crate::source::Source;
 use crate::webvtt::TextCodec;
 
+pub mod packets;
+
 const EBML: u32 = 0x1A45_DFA3;
 const SEGMENT: u32 = 0x1853_8067;
 const SEEK_HEAD: u32 = 0x114D_9B74;
