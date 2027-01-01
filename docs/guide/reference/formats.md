@@ -75,6 +75,7 @@ sound, find your app:
 - Samsung TVs also play AC-4.
 - Roku plays AAC in stereo only.
 - APE, DSD and WMA music is converted everywhere but in Kodi.
+- Music in DTS or TrueHD is always converted on the web and in the desktop app.
 
 ## Subtitles each app shows
 
