@@ -6135,6 +6135,8 @@ interface SystemInfo {
     tonemapping: string[];          // available tone mappers, by the setting's names: ["libplacebo", "opencl",
                                     // "zscale"] ("zscale": the CPU's, tonemap_lut, tonemapx or zimg's)
     dolby_vision: boolean;          // Dolby Vision profile 5 can be tone-mapped correctly
+    dolby_vision_on_opencl: boolean; // Automatic tone maps Dolby Vision on OpenCL where the GPU can't keep up with libplacebo
+    quick_sync_tonemap: boolean;    // …and HDR10 with Quick Sync's scaler
     chromaprint: boolean;           // audio fingerprints find intros and credits; without, only chapters and TheIntroDB
     throttling: boolean;            // FFmpeg can throttle transcodes (6.1 and newer)
     rockchip_chip_unknown: boolean; // Rockchip's MPP can't read the device tree it tells the chip by (a
