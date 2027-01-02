@@ -8,6 +8,17 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Italian (Italiano).
+- A movie's or show's page shows its tagline above the summary, and More
+  always offers Full summary when there is one.
+
+### Fixed
+
+- On a movie's or show's page, a long title has two lines, and a short summary
+  leaves no gap above the buttons.
+
 ## [0.1.28] - 2027-01-01
 
 ### Changed

@@ -8,6 +8,15 @@ describes how they are made.
 
 ## [Unreleased]
 
+### Added
+
+- Italian, with dates, numbers and counts written the Italian way.
+- A movie's or show's page shows its tagline above the summary.
+
+### Fixed
+
+- A title too long for its page ends in "…" instead of losing its last words.
+
 ## [0.1.25] - 2027-01-01
 
 ### Fixed
