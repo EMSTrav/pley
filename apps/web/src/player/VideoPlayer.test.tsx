@@ -820,7 +820,12 @@ describe("VideoPlayer in Automatic", () => {
     requests.filter((r) => r.method === "POST" && r.path === "/api/playback").map((r) => r.body as Record<string, unknown>);
 
   beforeEach(() => forgetNetwork());
-  afterEach(() => forgetNetwork());
+  afterEach(() => {
+    forgetNetwork();
+    videoCaps().audio_codecs = [];
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   /** A 20 Mbps 1080p file, played as it is (`remux`: into HLS, its audio converted); `more`: other answers of the server's. */
   function render20(more: Parameters<typeof mockApi>[0] = {}, remux = false) {
@@ -960,6 +965,35 @@ describe("VideoPlayer in Automatic", () => {
     await waitFor(() => expect(starts(requests)).toHaveLength(3));
     expect(starts(requests)[2]).toMatchObject({ mode: "auto", max_bitrate: null });
     expect(JSON.parse(window.localStorage.getItem("pley.quality")!)).toBe("4m");
+  });
+
+  it("steps down to a lower quality from a remux that DTS the browser can't decode came to", async () => {
+    vi.stubGlobal("MediaError", { MEDIA_ERR_NETWORK: 2, MEDIA_ERR_DECODE: 3, MEDIA_ERR_SRC_NOT_SUPPORTED: 4 });
+    videoCaps().audio_codecs = ["aac", "dts"];
+    const item = detail();
+    item.files[0]!.bitrate = 20_000_000;
+    item.files[0]!.streams = [makeStream({ index: 1, kind: "audio", codec: "dts", default: true })];
+    const requests = serve([session("d1", { method: "direct", hls: false, url: "/api/files/3/stream" }), session("r2", { method: "remux" }), session("t3")], {
+      "DELETE /api/playback/d1": () => undefined,
+      "DELETE /api/playback/r2": () => undefined,
+    });
+    const { container } = renderWithProviders(<VideoPlayer item={item} startMs={60_000} fileId={null} audio={null} sub={null} />);
+    const video = container.querySelector("video")!;
+    await waitFor(() => expect(video.getAttribute("src")).toBe("/api/files/3/stream"));
+    playing(video);
+    Object.defineProperty(video, "error", { configurable: true, value: { code: 3, message: "" } });
+    act(() => void video.dispatchEvent(new Event("error")));
+    await waitFor(() => expect(hlsInstances[0]?.calls).toContain("attachMedia"));
+    Object.defineProperty(video, "error", { configurable: true, value: null });
+    playing(video, 0);
+    // Long enough after the fallback for a wait to count.
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() + 60_000);
+    segments(16);
+    act(() => void video.dispatchEvent(new Event("waiting")));
+    await waitFor(() => expect(starts(requests)).toHaveLength(3), { timeout: 4_000 });
+    expect(starts(requests)[1]).toMatchObject({ mode: "remux", max_bitrate: null });
+    expect(starts(requests)[2]).toMatchObject({ mode: "transcode", max_bitrate: 12_000 });
   });
 
   it("keeps a quality picked before, Original included: a slow network waits", async () => {
